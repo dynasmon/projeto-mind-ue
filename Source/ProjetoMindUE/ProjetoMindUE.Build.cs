@@ -10,5 +10,6 @@ public class ProjetoMindUE : ModuleRules
 		PublicIncludePaths.Add("ProjetoMindUE");
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json" });
 	}
 }

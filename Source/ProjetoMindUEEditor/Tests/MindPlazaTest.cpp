@@ -1,0 +1,589 @@
+#include "Components/BoxReflectionCaptureComponent.h"
+#include "Components/BrushComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Data/MindUnits.h"
+#include "Engine/BlockingVolume.h"
+#include "Engine/BoxReflectionCapture.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/PointLight.h"
+#include "Engine/SpotLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
+#include "Import/MindJson.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/AutomationTest.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "StaticMeshAttributes.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "Tests/MindLeaves.h"
+#include "World/MindDummySpawn.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	constexpr EAutomationTestFlags MindPlazaFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+	const TCHAR* const PlazaMap = TEXT("/Game/Mind/Maps/L_Praca");
+
+	/** Objetos do JSON que não viram ator. Os grupos são pastas do nível. */
+	const TMap<FString, FString> WithoutActor = {
+		{ TEXT("Cenario"), TEXT("Node3D") },
+		{ TEXT("Aderecos"), TEXT("Node3D") },
+		{ TEXT("Luzes"), TEXT("Node3D") },
+		{ TEXT("Marcadores"), TEXT("Node3D") },
+		{ TEXT("Colisao"), TEXT("StaticBody3D") },
+		{ TEXT("Colisao8"), TEXT("StaticBody3D") },
+		{ TEXT("Colisao24"), TEXT("StaticBody3D") },
+		// a chuva e os respingos serão um sistema Niagara, na Fase 3
+		{ TEXT("Chuva"), TEXT("MultiMeshInstance3D") },
+		{ TEXT("Respingos"), TEXT("MultiMeshInstance3D") },
+	};
+
+	/** Valores de praca_extra.json que não têm o que conferir no nível. */
+	const TMap<FString, FString> WithoutPlace = {
+		{ TEXT("lod_bias"), TEXT("o Nanite escolhe o detalhe sozinho") },
+		{ TEXT("shadow_blur"), TEXT("a penumbra sai do tamanho da fonte de luz") },
+		{ TEXT("shadow_caster_mask"), TEXT("vale do outro lado: as peças da camada 2 não fazem sombra") },
+		{ TEXT("directional_shadow_max_distance"), TEXT("os mapas de sombra virtuais cobrem a vista toda") },
+		{ TEXT("directional_shadow_mode"), TEXT("os mapas de sombra virtuais cobrem a vista toda") },
+		{ TEXT("directional_shadow_split_1"), TEXT("os mapas de sombra virtuais cobrem a vista toda") },
+		{ TEXT("sky_mode"), TEXT("o céu é um material e não lê as luzes") },
+		{ TEXT("ambient_mode"), TEXT("a captura só entra se o Lumen estiver desligado") },
+		{ TEXT("box_projection"), TEXT("a captura em caixa já projeta assim") },
+		{ TEXT("cull_mask"), TEXT("a captura só entra se o Lumen estiver desligado") },
+		{ TEXT("max_distance"), TEXT("a captura só entra se o Lumen estiver desligado") },
+		{ TEXT("mesh_lod_threshold"), TEXT("o Nanite escolhe o detalhe sozinho") },
+	};
+
+	/** Compara o nível com praca.json e praca_extra.json, um objeto por vez. */
+	class FPlazaCheck
+	{
+	public:
+		explicit FPlazaCheck(const UWorld* World)
+		{
+			for (TActorIterator<AActor> It(World); It; ++It)
+			{
+				if (It->ActorHasTag(TEXT("Praca")))
+				{
+					const FString Key = It->Tags.IsValidIndex(1) ? It->Tags[1].ToString() : FString();
+					if (Key.IsEmpty() || Actors.Contains(Key))
+					{
+						Errors.Add(FString::Printf(TEXT("%s: ator sem nome ou repetido"), *It->GetActorLabel()));
+					}
+					Actors.Add(Key, *It);
+				}
+			}
+			const TSharedPtr<FJsonObject> Plaza = FMindJson::Load(TEXT("praca.json"));
+			for (const TSharedPtr<FJsonValue>& Object : Plaza->GetArrayField(TEXT("objetos")))
+			{
+				Objects.Add(Object->AsObject()->GetStringField(TEXT("nome")), Object);
+			}
+			Extra = FMindJson::Load(TEXT("praca_extra.json"));
+			Meshes = FMindJson::Load(TEXT("malhas.json"));
+			Reference = FMindJson::Load(TEXT("iluminacao.json"))->GetObjectField(TEXT("referencia_m"));
+		}
+
+		FMindLeaves DataOf(const FString& Key) const { return FMindLeaves(Objects.FindRef(Key)); }
+		FMindLeaves ExtraOf(const FString& Key) const { return FMindLeaves(Extra->TryGetField(Key)); }
+
+		void Check(FMindLeaves Data, FMindLeaves More)
+		{
+			Name = Data.Text(TEXT("nome"));
+			const FString Type = Data.Text(TEXT("tipo"));
+			const FVector Position = Data.Vector(TEXT("unreal.pos_cm"));
+			const FQuat Rotation = Data.Quat(TEXT("unreal.quat_xyzw"));
+			const FVector Scale = Data.Vector(TEXT("unreal.escala"));
+			const FQuat Source = Data.Quat(TEXT("godot.quat_xyzw"));
+			Near(TEXT("posição nos dois sistemas"), MindUnits::Position(Data.Vector(TEXT("godot.pos"))), Position, 0.01);
+			Near(TEXT("rotação nos dois sistemas"), MindUnits::Rotation(Source), Rotation, 1e-5);
+			Near(TEXT("escala nos dois sistemas"), MindUnits::Scale(Data.Vector(TEXT("godot.escala"))), Scale, 1e-5);
+
+			AActor* Actor = Actors.FindRef(Name);
+			if (const FString* Expected = WithoutActor.Find(Name))
+			{
+				Same(TEXT("tipo"), Type, *Expected);
+				Near(TEXT("grupo na origem"), Position, FVector::ZeroVector, 0.0);
+				Near(TEXT("grupo sem giro"), Rotation, FQuat::Identity, 0.0);
+				Near(TEXT("grupo sem escala"), Scale, FVector::OneVector, 0.0);
+				Body(Data, More);
+			}
+			else if (!Actor)
+			{
+				Fail(TEXT("não está no nível"));
+				return;
+			}
+			else
+			{
+				Near(TEXT("posição"), Actor->GetActorLocation(), Position, 0.01);
+				Hierarchy(*Actor);
+				for (int32 Index = 0; Data.Has(FString::Printf(TEXT("grupos.%d"), Index)); ++Index)
+				{
+					const FString Group = Data.Text(FString::Printf(TEXT("grupos.%d"), Index));
+					True(TEXT("grupo ") + Group, Actor->ActorHasTag(*Group));
+				}
+				FVector ExpectedScale = Scale;
+				if (Type == TEXT("MeshInstance3D"))
+				{
+					Near(TEXT("rotação"), Actor->GetActorQuat(), Rotation, 1e-4);
+					Mesh(Cast<AStaticMeshActor>(Actor), Data, More, ExpectedScale);
+				}
+				else if (Type == TEXT("CollisionShape3D"))
+				{
+					Near(TEXT("rotação"), Actor->GetActorQuat(), Rotation, 1e-4);
+					Collision(Cast<ABlockingVolume>(Actor), Data, FTransform(Rotation, Position, Scale));
+				}
+				else if (Type == TEXT("ReflectionProbe"))
+				{
+					Near(TEXT("rotação"), Actor->GetActorQuat(), Rotation, 1e-4);
+					Probe(Cast<ABoxReflectionCapture>(Actor), More, ExpectedScale);
+				}
+				else
+				{
+					// luzes e marcadores: a frente é a da Unreal, +X
+					Near(TEXT("direção"), Actor->GetActorForwardVector(), Data.Vector(TEXT("unreal.direcao")), 1e-4);
+					Near(TEXT("giro em volta da direção"), Actor->GetActorQuat(), MindUnits::LookRotation(Source).Quaternion(), 1e-4);
+					if (Type == TEXT("Marker3D"))
+					{
+						Marker(*Actor, Data);
+					}
+					else
+					{
+						Light(*Actor, Type, Data, More);
+					}
+				}
+				Near(TEXT("escala"), Actor->GetActorScale3D(), ExpectedScale, 1e-4);
+			}
+
+			for (const TPair<FString, FString>& Pair : WithoutPlace)
+			{
+				NumSkipped += More.Drop(Pair.Key);
+			}
+			for (FMindLeaves* Leaves : { &Data, &More })
+			{
+				NumValues += Leaves->NumTaken();
+				for (const FString& Problem : Leaves->Problems())
+				{
+					Fail(Problem);
+				}
+			}
+		}
+
+		TMap<FString, AActor*> Actors;
+		TMap<FString, TSharedPtr<FJsonValue>> Objects;
+		TSharedPtr<FJsonObject> Extra;
+		TArray<FString> Errors;
+		int32 NumValues = 0;
+		int32 NumSkipped = 0;
+
+	private:
+		void Fail(const FString& Reason) { Errors.Add(Name + TEXT(": ") + Reason); }
+
+		void True(const FString& What, bool bValue)
+		{
+			if (!bValue)
+			{
+				Fail(What);
+			}
+		}
+
+		void Same(const FString& What, const FString& Actual, const FString& Expected)
+		{
+			if (Actual != Expected)
+			{
+				Fail(FString::Printf(TEXT("%s: %s, esperado %s"), *What, *Actual, *Expected));
+			}
+		}
+
+		void Near(const FString& What, double Actual, double Expected, double Tolerance)
+		{
+			if (!(FMath::Abs(Actual - Expected) <= Tolerance))
+			{
+				Fail(FString::Printf(TEXT("%s: %.6g, esperado %.6g"), *What, Actual, Expected));
+			}
+		}
+
+		void Near(const FString& What, const FVector& Actual, const FVector& Expected, double Tolerance)
+		{
+			if (!Actual.Equals(Expected, Tolerance))
+			{
+				Fail(FString::Printf(TEXT("%s: %s, esperado %s"), *What, *Actual.ToString(), *Expected.ToString()));
+			}
+		}
+
+		/** Componente por componente: comparar só o ângulo deixaria passar um quaternion fora do tamanho. */
+		void Near(const FString& What, const FQuat& Actual, const FQuat& Expected, double Tolerance)
+		{
+			if (!Actual.Equals(Expected, Tolerance))
+			{
+				Fail(FString::Printf(TEXT("%s: %s, esperado %s"), *What, *Actual.ToString(), *Expected.ToString()));
+			}
+		}
+
+		void Channels(const FLightingChannels& Actual, bool bFirst, bool bSecond)
+		{
+			True(TEXT("canais de luz"), bool(Actual.bChannel0) == bFirst && bool(Actual.bChannel1) == bSecond && !Actual.bChannel2);
+		}
+
+		void Hierarchy(const AActor& Actor)
+		{
+			FString Parent, Leaf;
+			Name.Split(TEXT("/"), &Parent, &Leaf, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+			const AActor* Expected = Parent.IsEmpty() ? nullptr : Actors.FindRef(Parent);
+			True(TEXT("preso ao objeto de cima"), Actor.GetAttachParentActor() == Expected);
+			if (!Expected)
+			{
+				Same(TEXT("pasta"), Actor.GetFolderPath().ToString(), Parent.IsEmpty() ? FString(TEXT("Praca")) : TEXT("Praca/") + Parent);
+			}
+		}
+
+		/** Os corpos do original só dizem as camadas; cada forma dentro deles tem de seguir. */
+		void Body(FMindLeaves& Data, FMindLeaves& More)
+		{
+			if (!Data.Has(TEXT("camadas")))
+			{
+				return;
+			}
+			const int32 Layers = Data.Integer(TEXT("camadas"));
+			if (More.Has(TEXT("collision_layer")))
+			{
+				Near(TEXT("camadas nos dois arquivos"), More.Number(TEXT("collision_layer")), Layers, 0.0);
+			}
+			int32 Shapes = 0;
+			for (const TPair<FString, AActor*>& Pair : Actors)
+			{
+				if (Pair.Key.StartsWith(Name + TEXT("/")))
+				{
+					++Shapes;
+					Responses(Cast<ABlockingVolume>(Pair.Value), Layers);
+				}
+			}
+			True(TEXT("corpo com formas"), Shapes > 0);
+		}
+
+		/** Camadas do original: 1 = mundo, 8 = câmera, 16 = parede em que dá para se agarrar. */
+		void Responses(const ABlockingVolume* Volume, int32 Layers)
+		{
+			if (!Volume)
+			{
+				Fail(TEXT("não é um volume de colisão"));
+				return;
+			}
+			const UBrushComponent* Brush = Volume->GetBrushComponent();
+			const auto Blocks = [Brush](ECollisionChannel Channel) { return Brush->GetCollisionResponseToChannel(Channel) == ECR_Block; };
+			True(TEXT("colisão ligada"), Brush->GetCollisionEnabled() == ECollisionEnabled::QueryAndPhysics);
+			True(TEXT("segura os corpos (camada 1)"), Blocks(ECC_Pawn) == bool(Layers & 1) && Blocks(ECC_Visibility) == bool(Layers & 1) && Blocks(ECC_PhysicsBody) == bool(Layers & 1));
+			True(TEXT("segura a câmera (camada 8)"), Blocks(ECC_Camera) == bool(Layers & 8));
+			True(TEXT("parede agarrável (camada 16)"), Blocks(ECC_GameTraceChannel1) == bool(Layers & 16));
+			True(TEXT("camadas conhecidas"), (Layers & ~(1 | 8 | 16)) == 0);
+		}
+
+		void Collision(const ABlockingVolume* Volume, FMindLeaves& Data, const FTransform& Transform)
+		{
+			Responses(Volume, Data.Integer(TEXT("colisao.camadas")));
+			const UBodySetup* Setup = Volume ? Volume->GetBrushComponent()->BrushBodySetup : nullptr;
+			if (!Setup || Setup->AggGeom.ConvexElems.Num() != 1 || Setup->AggGeom.GetElementCount() != 1)
+			{
+				Fail(TEXT("não é um sólido convexo só"));
+				return;
+			}
+			// os vértices que a física usa, já no mundo
+			TArray<FVector> Points = Setup->AggGeom.ConvexElems[0].VertexData;
+			for (FVector& Point : Points)
+			{
+				Point = Volume->GetBrushComponent()->GetComponentTransform().TransformPosition(Point);
+			}
+			TArray<FVector> Expected;
+			const FString Shape = Data.Text(TEXT("colisao.forma"));
+			if (Shape == TEXT("BoxShape3D"))
+			{
+				const FVector Size = Data.Vector(TEXT("colisao.unreal_tamanho_cm"));
+				Near(TEXT("tamanho nos dois sistemas"), MindUnits::Scale(Data.Vector(TEXT("colisao.tamanho_m"))) * MindUnits::CmPerMeter, Size, 0.01);
+				for (int32 Corner = 0; Corner < 8; ++Corner)
+				{
+					Expected.Add(Size * 0.5 * FVector(Corner & 1 ? 1.0 : -1.0, Corner & 2 ? 1.0 : -1.0, Corner & 4 ? 1.0 : -1.0));
+				}
+			}
+			else if (Shape == TEXT("ConvexPolygonShape3D"))
+			{
+				for (int32 Index = 0; Data.Has(FString::Printf(TEXT("colisao.pontos.%d.0"), Index)); ++Index)
+				{
+					Expected.Add(MindUnits::Position(Data.Vector(FString::Printf(TEXT("colisao.pontos.%d"), Index))));
+				}
+			}
+			else if (Shape == TEXT("CylinderShape3D"))
+			{
+				const double Radius = Data.Number(TEXT("colisao.raio_m")) * MindUnits::CmPerMeter;
+				const double Height = Data.Number(TEXT("colisao.altura_m")) * MindUnits::CmPerMeter;
+				Near(TEXT("24 lados"), Points.Num(), 48, 0.0);
+				for (const FVector& Point : Points)
+				{
+					const FVector Local = Transform.InverseTransformPosition(Point);
+					Near(TEXT("raio"), Local.Size2D(), Radius, 0.05);
+					Near(TEXT("altura"), FMath::Abs(Local.Z), Height / 2.0, 0.05);
+				}
+			}
+			else
+			{
+				Fail(TEXT("forma desconhecida: ") + Shape);
+			}
+			if (Expected.Num() > 0)
+			{
+				Near(TEXT("quantidade de vértices"), Points.Num(), Expected.Num(), 0.0);
+				for (const FVector& Point : Expected)
+				{
+					const FVector World = Transform.TransformPosition(Point);
+					True(TEXT("vértice em ") + World.ToString(), Points.ContainsByPredicate([&World](const FVector& Other) { return Other.Equals(World, 0.05); }));
+				}
+			}
+
+			// e a forma existe mesmo na cena da física
+			FVector Center = FVector::ZeroVector;
+			for (const FVector& Point : Points)
+			{
+				Center += Point / Points.Num();
+			}
+			True(TEXT("corpo na cena da física"), const_cast<UBrushComponent*>(Volume->GetBrushComponent())->OverlapComponent(Center, FQuat::Identity, FCollisionShape::MakeSphere(0.5f)));
+		}
+
+		void Mesh(const AStaticMeshActor* Actor, FMindLeaves& Data, FMindLeaves& More, FVector& Scale)
+		{
+			const UStaticMeshComponent* Component = Actor ? Actor->GetStaticMeshComponent() : nullptr;
+			const UStaticMesh* Asset = Component ? Component->GetStaticMesh() : nullptr;
+			if (!Asset)
+			{
+				Fail(TEXT("sem malha"));
+				return;
+			}
+			const FString Key = Data.Text(TEXT("malha"));
+			const TMap<FString, FString> Primitives = { { TEXT("PlaneMesh"), TEXT("Plane") }, { TEXT("QuadMesh"), TEXT("Plane") }, { TEXT("CylinderMesh"), TEXT("SM_light_cone") } };
+			const FString* Primitive = Primitives.Find(Key);
+			Same(TEXT("malha"), Asset->GetName(), Primitive ? *Primitive : TEXT("SM_") + Key);
+
+			const FVector Local = Asset->GetBoundingBox().GetSize();
+			if (Data.Has(TEXT("tamanho_m")))
+			{
+				// largura e fundo, em X e Y; a malha do motor é um quadrado de 1 m
+				const FVector2D Size(Data.Number(TEXT("tamanho_m.0")), Data.Number(TEXT("tamanho_m.1")));
+				Scale *= FVector(Size * MindUnits::CmPerMeter / FVector2D(Local), 1.0);
+			}
+			if (Data.Has(TEXT("cilindro_m")))
+			{
+				const double Top = Data.Number(TEXT("cilindro_m.0")) * MindUnits::CmPerMeter;
+				const double Bottom = Data.Number(TEXT("cilindro_m.1")) * MindUnits::CmPerMeter;
+				const double Height = Data.Number(TEXT("cilindro_m.2")) * MindUnits::CmPerMeter;
+				Near(TEXT("tamanho do feixe"), Local, FVector(Bottom * 2.0, Bottom * 2.0, Height), 0.1);
+				double Highest = 0.0;
+				const TVertexAttributesConstRef<FVector3f> Vertices = FStaticMeshConstAttributes(*Asset->GetMeshDescription(0)).GetVertexPositions();
+				for (const FVertexID Vertex : Asset->GetMeshDescription(0)->Vertices().GetElementIDs())
+				{
+					Highest = Vertices[Vertex].Z > 0.0f ? FMath::Max(Highest, double(Vertices[Vertex].Size2D())) : Highest;
+				}
+				Near(TEXT("raio da boca do feixe"), Highest, Top, 0.1);
+			}
+
+			const TSharedPtr<FJsonObject>* Summary = nullptr;
+			Meshes->TryGetObjectField(Key, Summary);
+			int32 Count = 0;
+			for (; Data.Has(FString::Printf(TEXT("materiais.%d"), Count)); ++Count)
+			{
+				// o JSON segue a ordem das partes do GLB; a Unreal guarda o nome de cada parte
+				const int32 Slot = Summary ? Component->GetMaterialIndex(*(*Summary)->GetArrayField(TEXT("materiais"))[Count]->AsString()) : Count;
+				const UMaterialInterface* Material = Component->GetMaterial(Slot);
+				Same(FString::Printf(TEXT("material %d"), Count), Material ? Material->GetName() : FString(TEXT("nenhum")), TEXT("MI_") + FPaths::GetBaseFilename(Data.Text(FString::Printf(TEXT("materiais.%d"), Count))));
+			}
+			Near(TEXT("quantidade de materiais"), Component->GetNumMaterials(), Count, 0.0);
+
+			const int32 Layer = More.Has(TEXT("layers")) ? More.Integer(TEXT("layers")) : 1;
+			const bool bShadow = !More.Has(TEXT("cast_shadow")) || More.Integer(TEXT("cast_shadow")) == 1;
+			True(TEXT("camada conhecida"), Layer == 1 || Layer == 2);
+			Channels(Component->LightingChannels, true, Layer == 2);
+			True(TEXT("faz sombra"), bool(Component->CastShadow) == (bShadow && Layer != 2));
+			True(TEXT("malha sem colisão: quem segura são os volumes"), Component->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+			True(TEXT("feixe falso escondido"), Actor->IsHidden() == Actor->ActorHasTag(TEXT("feixe_falso")));
+
+			const TArray<float>& Own = Component->GetDefaultCustomPrimitiveData().Data;
+			const auto OwnValue = [&](const FString& What, int32 Index, double Expected) { Near(What, Own.IsValidIndex(Index) ? Own[Index] : -1.0f, Expected, 1e-5); };
+			for (const TCHAR* Field : { TEXT("instance_shader_parameters/lamp_color"), TEXT("shader_parameter/color") })
+			{
+				if (More.Has(Field))
+				{
+					const FLinearColor Color = MindUnits::Color(More.Color(Field));
+					for (int32 Channel = 0; Channel < 4; ++Channel)
+					{
+						OwnValue(FString::Printf(TEXT("cor própria, canal %d"), Channel), Channel, Color.Component(Channel));
+					}
+				}
+			}
+			if (More.Has(TEXT("instance_shader_parameters/lamp_power")))
+			{
+				OwnValue(TEXT("força da luminária"), 4, More.Number(TEXT("instance_shader_parameters/lamp_power")));
+			}
+			if (More.Has(TEXT("shader_parameter/seed")))
+			{
+				OwnValue(TEXT("semente da chama"), 0, More.Number(TEXT("shader_parameter/seed")));
+			}
+			if (More.Has(TEXT("extra_cull_margin")))
+			{
+				Near(TEXT("folga para não sumir na borda da tela"), (Component->BoundsScale - 1.0) * Local.X / 2.0, More.Number(TEXT("extra_cull_margin")) * MindUnits::CmPerMeter, 0.01);
+			}
+		}
+
+		void Light(AActor& Actor, const FString& Type, FMindLeaves& Data, FMindLeaves& More)
+		{
+			const TMap<FString, UClass*> Classes = { { TEXT("OmniLight3D"), APointLight::StaticClass() }, { TEXT("SpotLight3D"), ASpotLight::StaticClass() }, { TEXT("DirectionalLight3D"), ADirectionalLight::StaticClass() } };
+			const ULightComponent* Component = Actor.FindComponentByClass<ULightComponent>();
+			if (!Component || Classes.FindRef(Type) != Actor.GetClass())
+			{
+				Fail(TEXT("não é a luz do tipo ") + Type);
+				return;
+			}
+			const FLinearColor Srgb(Data.Number(TEXT("luz.cor.r")), Data.Number(TEXT("luz.cor.g")), Data.Number(TEXT("luz.cor.b")), Data.Number(TEXT("luz.cor.a")));
+			Same(TEXT("cor"), Component->LightColor.ToHex(), Srgb.ToFColor(false).ToHex());
+			Same(TEXT("cor em hexadecimal"), Component->LightColor.ToHex().ToLower(), Data.Text(TEXT("luz.cor.hex")));
+			True(TEXT("faz sombra"), bool(Component->CastShadows) == Data.Bool(TEXT("luz.sombra")));
+			Near(TEXT("brilho na neblina"), Component->VolumetricScatteringIntensity, Data.Number(TEXT("luz.nevoa")), 1e-5);
+			const int32 Mask = More.Has(TEXT("light_cull_mask")) ? More.Integer(TEXT("light_cull_mask")) : 1;
+			True(TEXT("máscara conhecida"), Mask == 1 || Mask == 2);
+			Channels(Component->LightingChannels, Mask == 1, Mask == 2);
+			True(TEXT("sem temperatura por cima da cor"), !Component->bUseTemperature);
+
+			const double Energy = Data.Number(TEXT("luz.energia"));
+			if (const UDirectionalLightComponent* Sun = Cast<UDirectionalLightComponent>(Component))
+			{
+				Near(TEXT("intensidade em lux"), Sun->Intensity, MindUnits::Lux(Energy), 1e-4);
+				Near(TEXT("tamanho no céu, em graus"), Sun->LightSourceAngle, More.Has(TEXT("light_angular_distance")) ? More.Number(TEXT("light_angular_distance")) : 0.0, 1e-5);
+				return;
+			}
+
+			const UPointLightComponent* Lamp = CastChecked<UPointLightComponent>(Component);
+			// os nomes repetidos da Godot (@SpotLight3D@2) são outros focos do mesmo tipo
+			FString Kind = FPaths::GetCleanFilename(Name);
+			Kind = Kind.StartsWith(TEXT("@Spot")) ? TEXT("FocoFachada") : Kind.StartsWith(TEXT("@Omni")) ? TEXT("BrilhoCampanario") : Kind;
+			double Distance = 0.0;
+			True(TEXT("distância de referência em iluminacao.json"), Reference->TryGetNumberField(Kind, Distance));
+			const double Candelas = MindUnits::Candelas(Energy, Data.Number(TEXT("luz.atenuacao")), Distance);
+			True(TEXT("intensidade em candelas"), Lamp->IntensityUnits == ELightUnits::Candelas && Lamp->bUseInverseSquaredFalloff);
+			Near(TEXT("intensidade"), Lamp->Intensity / Candelas, 1.0, 1e-4);
+			Near(TEXT("alcance"), Lamp->AttenuationRadius, Data.Number(TEXT("luz.alcance_m")) * MindUnits::CmPerMeter, 0.01);
+			Near(TEXT("tamanho da fonte"), Lamp->SourceRadius, More.Has(TEXT("light_size")) ? More.Number(TEXT("light_size")) * MindUnits::CmPerMeter : 0.0, 1e-3);
+			if (const USpotLightComponent* Spot = Cast<USpotLightComponent>(Component))
+			{
+				const double Angle = Data.Number(TEXT("luz.angulo"));
+				Near(TEXT("abertura"), Spot->OuterConeAngle, Angle, 1e-4);
+				Near(TEXT("miolo"), Spot->InnerConeAngle, MindUnits::SpotInnerAngle(Angle, More.Number(TEXT("spot_angle_attenuation"))), 1e-3);
+				const FString Projector = Data.Text(TEXT("luz.projetor"));
+				Same(TEXT("imagem projetada"), GetNameSafe(Spot->LightFunctionMaterial), Projector.IsEmpty() ? FString(TEXT("None")) : TEXT("M_RoseLight"));
+				if (Spot->LightFunctionMaterial)
+				{
+					UTexture* Image = nullptr;
+					Spot->LightFunctionMaterial->GetTextureParameterValue(FName(TEXT("Tex")), Image);
+					Same(TEXT("textura projetada"), GetNameSafe(Image), TEXT("T_") + FPaths::GetBaseFilename(Projector));
+				}
+			}
+		}
+
+		void Marker(const AActor& Actor, FMindLeaves& Data)
+		{
+			if (!Actor.ActorHasTag(TEXT("boneco_spawn")))
+			{
+				True(TEXT("início do jogador"), Actor.IsA<APlayerStart>());
+				return;
+			}
+			const AMindDummySpawn* Spawn = Cast<AMindDummySpawn>(&Actor);
+			Near(TEXT("vida do boneco"), Spawn ? Spawn->Hp : -1, Data.Number(TEXT("meta.hp")), 0.0);
+			Same(TEXT("modelo do boneco"), Spawn ? Spawn->Model.ToString() : FString(), Data.Text(TEXT("meta.modelo")));
+		}
+
+		void Probe(const ABoxReflectionCapture* Actor, FMindLeaves& More, FVector& Scale)
+		{
+			if (!Actor)
+			{
+				Fail(TEXT("não é uma captura de reflexo"));
+				return;
+			}
+			Scale *= MindUnits::Scale(More.Vector(TEXT("size"))) * MindUnits::CmPerMeter / 2.0;
+			Near(TEXT("centro da captura"), Actor->GetCaptureComponent()->CaptureOffset, MindUnits::Position(More.Vector(TEXT("origin_offset"))), 0.01);
+		}
+
+		TSharedPtr<FJsonObject> Meshes;
+		TSharedPtr<FJsonObject> Reference;
+		FString Name;
+	};
+
+	UWorld* OpenPlaza()
+	{
+		FAutomationEditorCommonUtils::LoadMap(PlazaMap);
+		return GEditor->GetEditorWorldContext().World();
+	}
+}
+
+/** Os 244 objetos de praca.json, e o que o extrator tirou a mais da cena original, contra o nível. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaObjectsTest, "ProjetoMind.Praca.Objetos", MindPlazaFlags)
+bool FMindPlazaObjectsTest::RunTest(const FString&)
+{
+	FPlazaCheck Check(OpenPlaza());
+	TestEqual(TEXT("objetos no JSON"), Check.Objects.Num(), 244);
+	int32 Expected = 0;
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Check.Objects)
+	{
+		Check.Check(Check.DataOf(Pair.Key), Check.ExtraOf(Pair.Key));
+		Expected += Check.DataOf(Pair.Key).Num() + Check.ExtraOf(Pair.Key).Num();
+	}
+	TestEqual(TEXT("valores conferidos mais os sem lugar no nível"), Check.NumValues + Check.NumSkipped, Expected);
+	for (const auto& Pair : Check.Extra->Values)
+	{
+		TestTrue(FString(*Pair.Key) + TEXT(" está em praca.json"), Check.Objects.Contains(FString(*Pair.Key)));
+	}
+	for (const TPair<FString, AActor*>& Pair : Check.Actors)
+	{
+		TestTrue(Pair.Key + TEXT(" veio de praca.json ou do ambiente"), Check.Objects.Contains(Pair.Key) || Pair.Key.StartsWith(TEXT("Ambiente/")));
+	}
+	for (const FString& Error : Check.Errors)
+	{
+		AddError(Error);
+	}
+	AddInfo(FString::Printf(TEXT("%d valores conferidos, %d sem lugar no nível"), Check.NumValues, Check.NumSkipped));
+	return true;
+}
+
+/** Teste do teste: com um único valor do JSON trocado por vez, a comparação tem de reclamar todas as vezes. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaSensitivityTest, "ProjetoMind.Praca.PercebeCadaValor", MindPlazaFlags)
+bool FMindPlazaSensitivityTest::RunTest(const FString&)
+{
+	FPlazaCheck Check(OpenPlaza());
+	int32 Changed = 0;
+	const auto Try = [&](const FString& Object, bool bExtra)
+	{
+		const FMindLeaves Intact = bExtra ? Check.ExtraOf(Object) : Check.DataOf(Object);
+		for (const FString& Key : Intact.Keys())
+		{
+			if (bExtra && WithoutPlace.Contains(Key))
+			{
+				continue;
+			}
+			FMindLeaves Wrong = Intact;
+			Wrong.Corrupt(Key);
+			Check.Errors.Reset();
+			Check.Check(bExtra ? Check.DataOf(Object) : Wrong, bExtra ? Wrong : Check.ExtraOf(Object));
+			if (Check.Errors.IsEmpty())
+			{
+				AddError(FString::Printf(TEXT("%s: trocar %s não foi percebido"), *Object, *Key));
+			}
+			++Changed;
+		}
+	};
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Check.Objects)
+	{
+		Try(Pair.Key, false);
+		Try(Pair.Key, true);
+	}
+	TestTrue(TEXT("trocou valores"), Changed > 6700);
+	AddInfo(FString::Printf(TEXT("%d valores trocados, um por vez"), Changed));
+	return true;
+}
+
+#endif

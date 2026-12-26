@@ -24,7 +24,7 @@ float MindSpecular(float Specular)
 /** A Unreal guarda a cor de vértice em sRGB; os pesos do original são lineares. */
 float3 MindVertexWeights(float3 VertexColor)
 {
-	return VertexColor <= 0.04045 ? VertexColor / 12.92 : pow((VertexColor + 0.055) / 1.055, 2.4);
+	return select(VertexColor <= 0.04045, VertexColor / 12.92, pow((VertexColor + 0.055) / 1.055, 2.4));
 }
 
 /** Normal da textura mais ou menos marcada: 0 é liso, 1 é a textura, acima disso exagera. */

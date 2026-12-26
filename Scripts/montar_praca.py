@@ -1,0 +1,215 @@
+"""Monta o nível da praça a partir de Dados/praca.json.
+
+    Scripts\\mind.ps1 montar
+
+Refaz só os atores marcados com a etiqueta "Praca": o que for acrescentado à mão no nível fica.
+Cada ator leva também a etiqueta com o nome do objeto no JSON (é por ela que os testes o encontram) e a dos grupos dele.
+"""
+import math
+import os
+import sys
+
+import unreal
+
+sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts"))
+from mind_comum import MALHAS, MATERIAIS, aviso, carregar, cor_de_luz, dados, editor, linear
+
+NIVEL = "/Game/Mind/Maps/L_Praca"
+CM = 100.0
+OBJETOS = dados("praca.json")["objetos"]
+EXTRA = dados("praca_extra.json")
+AMBIENTE = dados("ambiente.json")
+LUZ = dados("iluminacao.json")
+PERFIS = {1: "Praca", 9: "PracaCamera", 25: "PracaParede"}
+# formas que a Godot gera por código: plano do chão, quadro da chama e tronco de cone dos feixes
+PRIMITIVAS = {"PlaneMesh": "/Engine/BasicShapes/Plane", "QuadMesh": "/Engine/BasicShapes/Plane", "CylinderMesh": f"{MALHAS}/SM_light_cone"}
+# grupos sem conteúdo próprio viram pastas; a chuva é da próxima fase (Niagara)
+SEM_ATOR = {"Node3D", "StaticBody3D", "MultiMeshInstance3D"}
+
+praca = unreal.MindPlazaLibrary
+niveis = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+atores = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+canais = lambda *ligados: unreal.LightingChannels(*[canal in ligados for canal in range(3)])
+
+
+def ajustar(alvo, **valores):
+    for chave, valor in valores.items():
+        alvo.set_editor_property(chave, valor)
+
+
+def transformacao(objeto):
+    u = objeto["unreal"]
+    return unreal.Transform(location=u["pos_cm"], rotation=unreal.Quat(*u["quat_xyzw"]).rotator(), scale=u["escala"])
+
+
+def rotulo(nome):
+    """Nome no editor. A Godot chama os repetidos de "@SpotLight3D@2": aqui ganham um nome que diz o que são."""
+    ultimo = nome.split("/")[-1]
+    return {"@SpotLight3D": "FocoFachada", "@OmniLight3D": "BrilhoCampanario"}.get(ultimo.rsplit("@", 1)[0], ultimo) + ("_" + ultimo.rsplit("@", 1)[1] if ultimo.startswith("@") else "")
+
+
+def nascer(objeto, classe, rotacao=None):
+    u = objeto["unreal"]
+    ator = atores.spawn_actor_from_class(classe, unreal.Vector(*u["pos_cm"]), rotacao or unreal.Quat(*u["quat_xyzw"]).rotator())
+    if not ator:
+        raise RuntimeError(f"não criou {objeto['nome']}")
+    nome = objeto["nome"]
+    ator.set_actor_label(rotulo(nome))
+    ajustar(ator, tags=["Praca", nome, *objeto.get("grupos", [])])
+    ator.set_folder_path("Praca/" + "/".join(nome.split("/")[:-1]))
+    return ator
+
+
+def malha(objeto):
+    nome, extra = objeto["nome"], EXTRA.get(objeto["nome"], {})
+    ator = nascer(objeto, unreal.StaticMeshActor)
+    escala = list(objeto["unreal"]["escala"])
+    if objeto["malha"] == "PlaneMesh":
+        escala = [e * lado for e, lado in zip(escala, [*objeto["tamanho_m"][:1], objeto["tamanho_m"][-1], 1.0])]
+    ator.set_actor_scale3d(unreal.Vector(*escala))
+    componente = ator.static_mesh_component
+    ajustar(componente, static_mesh=carregar(PRIMITIVAS.get(objeto["malha"]) or f"{MALHAS}/SM_{objeto['malha']}"))
+    if objeto["malha"] in PRIMITIVAS:
+        componente.set_material(0, carregar(f"{MATERIAIS}/MI_{objeto['materiais'][0].split('/')[-1].removesuffix('.tres')}"))
+    # quem segura o corpo e a câmera são os volumes, não as malhas
+    componente.set_collision_profile_name("NoCollision")
+    # camada 2 do original (prédios, catedral, muros, portas): recebe os focos da fachada e não faz sombra da lua, que nasce atrás dela
+    fundo = extra.get("layers") == 2
+    ajustar(componente, lighting_channels=canais(0, 1) if fundo else canais(0), cast_shadow=not fundo and extra.get("cast_shadow", 1) != 0, can_ever_affect_navigation=False)
+
+    # dados próprios da peça: cor e força da luminária, cor do feixe, semente da chama
+    cor = extra.get("instance_shader_parameters/lamp_color") or extra.get("shader_parameter/color")
+    if cor:
+        cor = linear(cor)
+        componente.set_default_custom_primitive_data_vector4(0, unreal.Vector4(cor.r, cor.g, cor.b, cor.a))
+    if "instance_shader_parameters/lamp_power" in extra:
+        componente.set_default_custom_primitive_data_float(4, extra["instance_shader_parameters/lamp_power"])
+    if "shader_parameter/seed" in extra:
+        componente.set_default_custom_primitive_data_float(0, extra["shader_parameter/seed"])
+        ajustar(componente, bounds_scale=3.0)  # a chama fica de pé no material; a malha é um plano deitado
+    if "feixe_falso" in objeto.get("grupos", []):
+        ajustar(ator, hidden=True)  # só aparece quando a neblina volumétrica estiver desligada
+    return ator
+
+
+def luz(objeto):
+    dado, extra, tipo = objeto["luz"], EXTRA.get(objeto["nome"], {}), objeto["tipo"]
+    classe = {"OmniLight3D": unreal.PointLight, "SpotLight3D": unreal.SpotLight, "DirectionalLight3D": unreal.DirectionalLight}[tipo]
+    ator = nascer(objeto, classe, praca.look_rotation(unreal.Quat(*objeto["godot"]["quat_xyzw"])))
+    c = ator.light_component
+    c.set_mobility(unreal.ComponentMobility.MOVABLE)
+    ajustar(c, light_color=cor_de_luz(dado["cor"]), cast_shadows=dado["sombra"], volumetric_scattering_intensity=dado["nevoa"], use_temperature=False,
+            lighting_channels=canais(1) if extra.get("light_cull_mask") == 2 else canais(0))
+    if tipo == "DirectionalLight3D":
+        ajustar(c, intensity=praca.lux(dado["energia"]), atmosphere_sun_light=False, light_source_angle=extra.get("light_angular_distance", 0.0))
+        return ator
+    nome = {"@SpotLight3D": "FocoFachada", "@OmniLight3D": "BrilhoCampanario"}.get(objeto["nome"].split("/")[-1].rsplit("@", 1)[0], objeto["nome"].split("/")[-1])
+    ajustar(c, intensity_units=unreal.LightUnits.CANDELAS, attenuation_radius=dado["alcance_m"] * CM, use_inverse_squared_falloff=True, source_radius=extra.get("light_size", 0.0) * CM,
+            intensity=praca.candelas(dado["energia"], dado["atenuacao"], LUZ["referencia_m"][nome]))
+    if tipo == "SpotLight3D":
+        ajustar(c, outer_cone_angle=dado["angulo"], inner_cone_angle=praca.spot_inner_angle(dado["angulo"], extra.get("spot_angle_attenuation", 1.0)))
+        if dado["projetor"]:
+            ajustar(c, light_function_material=carregar(f"{MATERIAIS}/M_RoseLight"))
+    return ator
+
+
+def colisao(objeto):
+    forma = objeto["colisao"]
+    ator = nascer(objeto, unreal.BlockingVolume)
+    if forma["forma"] == "BoxShape3D":
+        praca.set_box(ator, unreal.Vector(*forma["unreal_tamanho_cm"]))
+    elif forma["forma"] == "CylinderShape3D":
+        praca.set_cylinder(ator, forma["raio_m"], forma["altura_m"])
+    else:
+        praca.set_convex(ator, [unreal.Vector(*ponto) for ponto in forma["pontos"]])
+    ator.brush_component.set_collision_profile_name(PERFIS[forma["camadas"]])
+    return ator
+
+
+def marcador(objeto):
+    rotacao = praca.look_rotation(unreal.Quat(*objeto["godot"]["quat_xyzw"]))
+    if "boneco_spawn" not in objeto.get("grupos", []):
+        return nascer(objeto, unreal.PlayerStart, rotacao)
+    ator = nascer(objeto, unreal.MindDummySpawn, rotacao)
+    ajustar(ator, hp=objeto["meta"]["hp"], model=objeto["meta"]["modelo"])
+    return ator
+
+
+def sonda(objeto):
+    """Reflexo fixo, para quando o Lumen estiver desligado."""
+    ator = nascer(objeto, unreal.BoxReflectionCapture)
+    x, y, z = EXTRA["Sonda"]["size"]
+    ator.set_actor_scale3d(unreal.Vector(x * CM / 2, z * CM / 2, y * CM / 2))
+    deslocamento = EXTRA["Sonda"]["origin_offset"]
+    ajustar(ator.capture_component, capture_offset=unreal.Vector(deslocamento[0] * CM, deslocamento[2] * CM, deslocamento[1] * CM), box_transition_distance=100.0)
+    return ator
+
+
+def avulso(classe, nome, posicao=(0, 0, 0)):
+    """Ator que o JSON não traz: céu, neblina, ajuste de imagem e volume de navegação."""
+    ator = atores.spawn_actor_from_class(classe, unreal.Vector(*posicao))
+    ator.set_actor_label(nome)
+    ajustar(ator, tags=["Praca", "Ambiente/" + nome])
+    ator.set_folder_path("Praca/Ambiente")
+    return ator
+
+
+def ambiente():
+    ceu = avulso(unreal.StaticMeshActor, "Ceu")
+    ceu.set_actor_scale3d(unreal.Vector(2000, 2000, 2000))
+    c = ceu.static_mesh_component
+    ajustar(c, static_mesh=carregar("/Engine/BasicShapes/Sphere"), cast_shadow=False, affect_dynamic_indirect_lighting=False, affect_distance_field_lighting=False, visible_in_ray_tracing=False, can_ever_affect_navigation=False)
+    c.set_material(0, carregar(f"{MATERIAIS}/MI_sky"))
+    c.set_collision_profile_name("NoCollision")
+
+    luz_do_ceu = avulso(unreal.SkyLight, "LuzDoCeu", (0, 0, 1000)).light_component
+    luz_do_ceu.set_mobility(unreal.ComponentMobility.MOVABLE)
+    ajustar(luz_do_ceu, real_time_capture=True, intensity=1.0, lower_hemisphere_is_black=False, volumetric_scattering_intensity=AMBIENTE["volumetric_fog_ambient_inject"])
+
+    n = LUZ["neblina"]
+    neblina = avulso(unreal.ExponentialHeightFog, "Neblina").component
+    cor, forca = linear(AMBIENTE["fog_light_color"]), AMBIENTE["fog_light_energy"]
+    ajustar(neblina, fog_density=n["densidade"], fog_height_falloff=n["queda_com_altura"], fog_inscattering_luminance=unreal.LinearColor(cor.r * forca, cor.g * forca, cor.b * forca, 1.0), fog_cutoff_distance=n["sem_neblina_depois_de_m"] * CM,
+            enable_volumetric_fog=True, volumetric_fog_scattering_distribution=AMBIENTE["volumetric_fog_anisotropy"], volumetric_fog_albedo=cor_de_luz(AMBIENTE["volumetric_fog_albedo"]),
+            volumetric_fog_extinction_scale=n["extincao_volumetrica"], volumetric_fog_distance=n["alcance_volumetrico_m"] * CM)
+
+    imagem = avulso(unreal.PostProcessVolume, "Imagem")
+    ajustar(imagem, unbound=True)
+    ajustes = imagem.settings
+    saturacao, contraste = AMBIENTE["adjustment_saturation"], AMBIENTE["adjustment_contrast"]
+    for chave, valor in dict(
+            auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False,
+            auto_exposure_bias=math.log2(1.2 * LUZ["exposicao"]),  # a exposição da Unreal divide por 1,2
+            bloom_intensity=LUZ["brilho"], vignette_intensity=0.0, motion_blur_amount=0.0, lens_flare_intensity=0.0, scene_fringe_intensity=0.0,
+            local_exposure_highlight_contrast_scale=1.0, local_exposure_shadow_contrast_scale=1.0,
+            color_saturation=unreal.Vector4(saturacao, saturacao, saturacao, 1.0), color_contrast=unreal.Vector4(contraste, contraste, contraste, 1.0)).items():
+        ajustar(ajustes, **{"override_" + chave: True, chave: valor})
+    ajustar(imagem, settings=ajustes)
+
+    # os mesmos limites da malha de navegação original: de (-19, -1, -21,5) a (19, 2,2, 23,5) em metros da Godot
+    limites = avulso(unreal.NavMeshBoundsVolume, "Navegacao", (0, 100, 60))
+    praca.set_box(limites, unreal.Vector(3800, 4500, 320))
+
+
+MONTAR = {"MeshInstance3D": malha, "OmniLight3D": luz, "SpotLight3D": luz, "DirectionalLight3D": luz, "CollisionShape3D": colisao, "Marker3D": marcador, "ReflectionProbe": sonda}
+
+if editor.does_asset_exist(NIVEL):
+    niveis.load_level(NIVEL)
+    atores.destroy_actors([a for a in atores.get_all_level_actors() if "Praca" in [str(t) for t in a.tags]])
+elif not niveis.new_level(NIVEL, False):
+    raise RuntimeError(f"não criou {NIVEL}")
+
+feitos = {}
+for objeto in OBJETOS:
+    if objeto["tipo"] in SEM_ATOR:
+        continue
+    ator = MONTAR[objeto["tipo"]](objeto)
+    pai = feitos.get(objeto["nome"].rpartition("/")[0])
+    if pai:
+        ator.attach_to_actor(pai, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
+    feitos[objeto["nome"]] = ator
+ambiente()
+poligonos = praca.build_navigation(unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world())
+if not niveis.save_current_level():
+    raise RuntimeError(f"não gravou {NIVEL}")
+aviso(f"praça montada: {len(feitos)} dos {len(OBJETOS)} objetos viraram atores, navegação com {poligonos} polígonos")

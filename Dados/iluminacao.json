@@ -1,0 +1,21 @@
+{
+ "sobre": "Escolhas nossas, não do original: a que distância cada luz imita a da Godot (ver MindUnits::Candelas) e a neblina refeita para a Unreal.",
+ "referencia_m": {
+  "BrilhoCampanario": 4.0,
+  "FocoFachada": 14.0,
+  "Foco": 3.9,
+  "Halo": 3.4,
+  "LuzBeco": 3.0,
+  "LuzChama": 2.4,
+  "LuzRosacea": 22.0
+ },
+ "exposicao": 1.15,
+ "brilho": 0.55,
+ "neblina": {
+  "densidade": 0.02,
+  "queda_com_altura": 0.05,
+  "extincao_volumetrica": 6.0,
+  "alcance_volumetrico_m": 56.0,
+  "sem_neblina_depois_de_m": 400.0
+ }
+}

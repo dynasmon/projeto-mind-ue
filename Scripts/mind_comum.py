@@ -30,6 +30,13 @@ def linear(cor):
     return unreal.LinearColor(*[c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in canais[:3]], canais[3])
 
 
+def cor_de_luz(cor):
+    """As luzes guardam a cor em sRGB de 8 bits, a mesma conta que a Godot faz."""
+    canais = [cor[c] for c in "rgb"] if isinstance(cor, dict) else cor[:3]
+    r, g, b = (round(c * 255) for c in canais)
+    return unreal.Color(b=b, g=g, r=r, a=255)
+
+
 def marca(*partes):
     """Impressão digital de tudo o que define um asset. Se não mudou, o asset não é refeito nem regravado."""
     conta = hashlib.sha1()
