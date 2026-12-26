@@ -7,6 +7,6 @@ public class ProjetoMindUEEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
-		ExtraModuleNames.Add("ProjetoMindUE");
+		ExtraModuleNames.AddRange(new string[] { "ProjetoMindUE", "ProjetoMindUEEditor" });
 	}
 }

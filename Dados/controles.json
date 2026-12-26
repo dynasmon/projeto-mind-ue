@@ -1,0 +1,200 @@
+{
+  "move_forward": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "W - Physical",
+      "Up",
+      "Joypad Motion on Axis 1 (Left Stick Y-Axis, Joystick 0 Y-Axis) with Value -1.00"
+    ]
+  },
+  "move_back": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "S - Physical",
+      "Down",
+      "Joypad Motion on Axis 1 (Left Stick Y-Axis, Joystick 0 Y-Axis) with Value 1.00"
+    ]
+  },
+  "move_left": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "A - Physical",
+      "Left",
+      "Joypad Motion on Axis 0 (Left Stick X-Axis, Joystick 0 X-Axis) with Value -1.00"
+    ]
+  },
+  "move_right": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "D - Physical",
+      "Right",
+      "Joypad Motion on Axis 0 (Left Stick X-Axis, Joystick 0 X-Axis) with Value 1.00"
+    ]
+  },
+  "look_up": {
+    "zona_morta": 0.119999997317791,
+    "eventos": [
+      "Joypad Motion on Axis 3 (Right Stick Y-Axis, Joystick 1 Y-Axis) with Value -1.00"
+    ]
+  },
+  "look_down": {
+    "zona_morta": 0.119999997317791,
+    "eventos": [
+      "Joypad Motion on Axis 3 (Right Stick Y-Axis, Joystick 1 Y-Axis) with Value 1.00"
+    ]
+  },
+  "look_left": {
+    "zona_morta": 0.119999997317791,
+    "eventos": [
+      "Joypad Motion on Axis 2 (Right Stick X-Axis, Joystick 1 X-Axis) with Value -1.00"
+    ]
+  },
+  "look_right": {
+    "zona_morta": 0.119999997317791,
+    "eventos": [
+      "Joypad Motion on Axis 2 (Right Stick X-Axis, Joystick 1 X-Axis) with Value 1.00"
+    ]
+  },
+  "run": {
+    "zona_morta": 0.400000005960464,
+    "eventos": [
+      "Shift",
+      "Joypad Motion on Axis 4 (Joystick 2 X-Axis, Left Trigger, Sony L2, Xbox LT) with Value 1.00"
+    ]
+  },
+  "crouch": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "Ctrl"
+    ]
+  },
+  "crouch_toggle": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "C - Physical",
+      "Joypad Button 8 (Right Stick, Sony R3, Xbox R/RS)"
+    ]
+  },
+  "jump": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "Space - Physical",
+      "Joypad Button 0 (Bottom Action, Sony Cross, Xbox A, Nintendo B)"
+    ]
+  },
+  "dash": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "E - Physical",
+      "Joypad Button 1 (Right Action, Sony Circle, Xbox B, Nintendo A)"
+    ]
+  },
+  "attack": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "Left Mouse Button",
+      "Joypad Button 2 (Left Action, Sony Square, Xbox X, Nintendo Y)"
+    ]
+  },
+  "shoot": {
+    "zona_morta": 0.400000005960464,
+    "eventos": [
+      "Right Mouse Button",
+      "Joypad Motion on Axis 5 (Joystick 2 Y-Axis, Right Trigger, Sony R2, Xbox RT) with Value 1.00"
+    ]
+  },
+  "skill_1": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "1 - Physical",
+      "Joypad Button 10 (Right Shoulder, Sony R1, Xbox RB)"
+    ]
+  },
+  "skill_2": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "2 - Physical",
+      "Joypad Button 9 (Left Shoulder, Sony L1, Xbox LB)"
+    ]
+  },
+  "skill_3": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "3 - Physical",
+      "Joypad Button 11 (D-pad Up)"
+    ]
+  },
+  "skill_q": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "Q - Physical",
+      "Joypad Button 3 (Top Action, Sony Triangle, Xbox Y, Nintendo X)"
+    ]
+  },
+  "weapon_next": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "Mouse Wheel Down",
+      "Joypad Button 14 (D-pad Right)"
+    ]
+  },
+  "weapon_prev": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "Mouse Wheel Up",
+      "Joypad Button 13 (D-pad Left)"
+    ]
+  },
+  "inventory": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "I - Physical",
+      "Tab",
+      "Joypad Button 4 (Back, Sony Select, Xbox Back, Nintendo -)"
+    ]
+  },
+  "pause": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "Escape",
+      "Joypad Button 6 (Start, Xbox Menu, Nintendo +)"
+    ]
+  },
+  "foot_ik": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "L - Physical"
+    ]
+  },
+  "debug_skeleton": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "K - Physical"
+    ]
+  },
+  "toggle_fps": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "F3"
+    ]
+  },
+  "toggle_fullscreen": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "F11"
+    ]
+  },
+  "toggle_hud": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "F2"
+    ]
+  },
+  "special": {
+    "zona_morta": 0.200000002980232,
+    "eventos": [
+      "R - Physical",
+      "Joypad Button 7 (Left Stick, Sony L3, Xbox L/LS)"
+    ]
+  }
+}

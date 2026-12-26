@@ -1,0 +1,2405 @@
+{
+  "abyss": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/abyss.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "beam": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/beam.gdshader",
+    "parametros": {}
+  },
+  "blade_trail": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/blade_trail.gdshader",
+    "parametros": {
+      "tex": "res://assets/fx/slash.png"
+    }
+  },
+  "blood": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/blood.gdshader",
+    "parametros": {}
+  },
+  "bolt": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/bolt.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "boots": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_cloth.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/boots_albedo.png",
+      "normal_tex": "res://assets/hero/tex/boots_normal.png",
+      "orm_tex": "res://assets/hero/tex/boots_orm.png",
+      "absorb": 0.2,
+      "wet_rough": 0.28
+    }
+  },
+  "briefs": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_cloth.gdshader",
+    "parametros": {
+      "tint": {
+        "r": 0.03,
+        "g": 0.03,
+        "b": 0.035,
+        "a": 1.0,
+        "hex": "080809ff"
+      },
+      "roughness_mul": 0.75,
+      "absorb": 0.1
+    }
+  },
+  "brow": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "transparency": 2,
+      "alpha_scissor_threshold": 0.35,
+      "cull_mode": 2,
+      "albedo_texture": "res://assets/hero/tex/brow_albedo.png",
+      "roughness": 0.7
+    }
+  },
+  "casual": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_cloth.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/casual_albedo.png",
+      "normal_tex": "res://assets/hero/tex/casual_normal.png",
+      "orm_tex": "res://assets/hero/tex/casual_orm.png",
+      "specular": 0.35,
+      "absorb": 0.22,
+      "wet_rough": 0.5,
+      "backlight_amount": 0.12,
+      "rim_amount": 0.12
+    }
+  },
+  "cath_dark": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "albedo_color": {
+        "r": 0.004,
+        "g": 0.004,
+        "b": 0.006,
+        "a": 1.0,
+        "hex": "010102ff"
+      },
+      "metallic_specular": 0.0
+    }
+  },
+  "cath_iron": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/rust_diff.jpg",
+      "normal_tex": "res://assets/env/tex/rust_nor.jpg",
+      "arm_tex": "res://assets/env/tex/rust_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.11,
+        "a": 1.0,
+        "hex": "1a1a1cff"
+      },
+      "desaturate": 0.8,
+      "metal_mul": 0.6,
+      "vertex_ao": 1.0,
+      "grime": 0.2
+    }
+  },
+  "cath_lancet": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/stained_glass.gdshader",
+    "parametros": {
+      "tex": "res://assets/env/tex/lancet_glass.png",
+      "noise_tex": "res://assets/fx/noise.png",
+      "energy": 1.5
+    }
+  },
+  "cath_roof": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/slate_diff.jpg",
+      "normal_tex": "res://assets/env/tex/slate_nor.jpg",
+      "arm_tex": "res://assets/env/tex/slate_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.5,
+        "g": 0.54,
+        "b": 0.62,
+        "a": 1.0,
+        "hex": "808a9eff"
+      },
+      "uv_scale": [
+        0.45,
+        0.45
+      ],
+      "vertex_ao": 1.0,
+      "grime": 0.4
+    }
+  },
+  "cath_rose": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/stained_glass.gdshader",
+    "parametros": {
+      "tex": "res://assets/env/tex/rose_glass.png",
+      "noise_tex": "res://assets/fx/noise.png",
+      "energy": 5.0
+    }
+  },
+  "cath_trim": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/stone_trim_diff.jpg",
+      "normal_tex": "res://assets/env/tex/stone_trim_nor.jpg",
+      "arm_tex": "res://assets/env/tex/stone_trim_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.44,
+        "g": 0.44,
+        "b": 0.48,
+        "a": 1.0,
+        "hex": "70707aff"
+      },
+      "desaturate": 0.6,
+      "uv_scale": [
+        0.42,
+        0.42
+      ],
+      "normal_strength": 1.2,
+      "vertex_ao": 1.0,
+      "edge_wear": 0.55,
+      "grime": 0.7
+    }
+  },
+  "cath_wall": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/stone_wall_diff.jpg",
+      "normal_tex": "res://assets/env/tex/stone_wall_nor.jpg",
+      "arm_tex": "res://assets/env/tex/stone_wall_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.5,
+        "g": 0.51,
+        "b": 0.56,
+        "a": 1.0,
+        "hex": "80828fff"
+      },
+      "desaturate": 0.62,
+      "uv_scale": [
+        0.26,
+        0.26
+      ],
+      "normal_strength": 1.35,
+      "vertex_ao": 1.0,
+      "edge_wear": 0.35,
+      "grime": 0.85
+    }
+  },
+  "coat": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_cloth.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/coat_albedo.png",
+      "normal_tex": "res://assets/hero/tex/coat_normal.png",
+      "orm_tex": "res://assets/hero/tex/coat_orm.png",
+      "use_lining": true,
+      "normal_strength": 1.1,
+      "absorb": 0.15,
+      "wet_rough": 0.3,
+      "rim_amount": 0.2
+    }
+  },
+  "crescent": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/crescent.gdshader",
+    "parametros": {
+      "tex": "res://assets/fx/slash.png",
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "dm_burlap": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/dummy.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/hessian_diff.jpg",
+      "normal_tex": "res://assets/env/tex/hessian_nor.jpg",
+      "arm_tex": "res://assets/env/tex/hessian_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.8,
+        "g": 0.72,
+        "b": 0.62,
+        "a": 1.0,
+        "hex": "ccb89eff"
+      },
+      "uv_scale": [
+        2.2,
+        2.2
+      ],
+      "absorb": 0.45
+    }
+  },
+  "dm_pal": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/dummy.gdshader",
+    "parametros": {
+      "use_palette": true,
+      "normal_tex": "res://assets/weapons/metal_normal.png",
+      "arm_tex": "res://assets/weapons/metal_orm.png",
+      "noise_tex": "res://assets/fx/noise.png",
+      "pal_color": [
+        {
+          "r": 0.5,
+          "g": 0.51,
+          "b": 0.54,
+          "a": 1.0,
+          "hex": "80828aff"
+        },
+        {
+          "r": 0.8,
+          "g": 0.81,
+          "b": 0.84,
+          "a": 1.0,
+          "hex": "cccfd6ff"
+        },
+        {
+          "r": 0.075,
+          "g": 0.075,
+          "b": 0.085,
+          "a": 1.0,
+          "hex": "131316ff"
+        },
+        {
+          "r": 0.52,
+          "g": 0.36,
+          "b": 0.17,
+          "a": 1.0,
+          "hex": "855c2bff"
+        },
+        {
+          "r": 0.1,
+          "g": 0.055,
+          "b": 0.035,
+          "a": 1.0,
+          "hex": "1a0e09ff"
+        },
+        {
+          "r": 0.45,
+          "g": 0.01,
+          "b": 0.03,
+          "a": 1.0,
+          "hex": "730308ff"
+        },
+        {
+          "r": 0.05,
+          "g": 0.012,
+          "b": 0.016,
+          "a": 1.0,
+          "hex": "0d0304ff"
+        },
+        {
+          "r": 0.17,
+          "g": 0.075,
+          "b": 0.035,
+          "a": 1.0,
+          "hex": "2b1309ff"
+        },
+        {
+          "r": 0.74,
+          "g": 0.68,
+          "b": 0.56,
+          "a": 1.0,
+          "hex": "bdad8fff"
+        },
+        {
+          "r": 0.8,
+          "g": 0.81,
+          "b": 0.83,
+          "a": 1.0,
+          "hex": "cccfd4ff"
+        },
+        {
+          "r": 0.028,
+          "g": 0.028,
+          "b": 0.032,
+          "a": 1.0,
+          "hex": "070708ff"
+        },
+        {
+          "r": 0.4,
+          "g": 0.3,
+          "b": 0.18,
+          "a": 1.0,
+          "hex": "664d2eff"
+        },
+        {
+          "r": 0.42,
+          "g": 0.36,
+          "b": 0.26,
+          "a": 1.0,
+          "hex": "6b5c42ff"
+        },
+        {
+          "r": 0.6,
+          "g": 0.46,
+          "b": 0.2,
+          "a": 1.0,
+          "hex": "997533ff"
+        },
+        {
+          "r": 0.2,
+          "g": 0.19,
+          "b": 0.185,
+          "a": 1.0,
+          "hex": "33302fff"
+        },
+        {
+          "r": 0.42,
+          "g": 0.035,
+          "b": 0.045,
+          "a": 1.0,
+          "hex": "6b090bff"
+        }
+      ],
+      "pal_mr": [
+        [
+          1.0,
+          0.3,
+          0.5,
+          0.0
+        ],
+        [
+          1.0,
+          0.16,
+          0.25,
+          0.0
+        ],
+        [
+          1.0,
+          0.4,
+          0.6,
+          0.0
+        ],
+        [
+          1.0,
+          0.32,
+          0.4,
+          0.0
+        ],
+        [
+          0.0,
+          0.62,
+          0.9,
+          0.0
+        ],
+        [
+          0.0,
+          0.08,
+          0.0,
+          1.0
+        ],
+        [
+          1.0,
+          0.34,
+          0.2,
+          1.0
+        ],
+        [
+          0.0,
+          0.42,
+          0.5,
+          0.0
+        ],
+        [
+          0.0,
+          0.38,
+          0.2,
+          0.0
+        ],
+        [
+          1.0,
+          0.13,
+          0.2,
+          0.0
+        ],
+        [
+          1.0,
+          0.32,
+          0.3,
+          0.0
+        ],
+        [
+          0.0,
+          0.9,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.92,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.85,
+          0.6,
+          0.0
+        ],
+        [
+          1.0,
+          0.55,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.7,
+          0.6,
+          0.0
+        ]
+      ]
+    }
+  },
+  "dm_stone": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/dummy.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/stone_trim_diff.jpg",
+      "normal_tex": "res://assets/env/tex/stone_trim_nor.jpg",
+      "arm_tex": "res://assets/env/tex/stone_trim_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.42,
+        "g": 0.41,
+        "b": 0.42,
+        "a": 1.0,
+        "hex": "6b696bff"
+      },
+      "uv_scale": [
+        0.8,
+        0.8
+      ],
+      "absorb": 0.35
+    }
+  },
+  "dm_wood": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/dummy.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/wood_diff.jpg",
+      "normal_tex": "res://assets/env/tex/wood_nor.jpg",
+      "arm_tex": "res://assets/env/tex/wood_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.8,
+        "g": 0.66,
+        "b": 0.55,
+        "a": 1.0,
+        "hex": "cca88cff"
+      },
+      "uv_scale": [
+        1.1,
+        1.1
+      ],
+      "absorb": 0.4
+    }
+  },
+  "eclipse": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/eclipse.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "eye": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "transparency": 2,
+      "albedo_texture": "res://assets/hero/tex/eye_albedo.png",
+      "metallic_specular": 0.8,
+      "roughness": 0.06
+    }
+  },
+  "fac_glass": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/window.gdshader",
+    "parametros": {}
+  },
+  "fac_objects": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/fac_objects_diff.jpg",
+      "normal_tex": "res://assets/env/tex/fac_objects_nor.jpg",
+      "arm_tex": "res://assets/env/tex/fac_objects_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.62,
+        "g": 0.6,
+        "b": 0.6,
+        "a": 1.0,
+        "hex": "9e9999ff"
+      },
+      "desaturate": 0.35,
+      "grime": 0.4
+    }
+  },
+  "fac_plaster": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/fac_plaster_diff.jpg",
+      "normal_tex": "res://assets/env/tex/fac_plaster_nor.jpg",
+      "arm_tex": "res://assets/env/tex/fac_plaster_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.62,
+        "g": 0.58,
+        "b": 0.6,
+        "a": 1.0,
+        "hex": "9e9499ff"
+      },
+      "desaturate": 0.72,
+      "grime": 0.85,
+      "wet_rough": 0.3
+    }
+  },
+  "fac_trim1": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/fac_trim_01_diff.jpg",
+      "normal_tex": "res://assets/env/tex/fac_trim_01_nor.jpg",
+      "arm_tex": "res://assets/env/tex/fac_trim_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.66,
+        "g": 0.64,
+        "b": 0.64,
+        "a": 1.0,
+        "hex": "a8a3a3ff"
+      },
+      "desaturate": 0.45,
+      "grime": 0.7
+    }
+  },
+  "fac_trim2": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/fac_trim_02_diff.jpg",
+      "normal_tex": "res://assets/env/tex/fac_trim_02_nor.jpg",
+      "arm_tex": "res://assets/env/tex/fac_trim_02_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.66,
+        "g": 0.64,
+        "b": 0.64,
+        "a": 1.0,
+        "hex": "a8a3a3ff"
+      },
+      "desaturate": 0.45,
+      "grime": 0.7
+    }
+  },
+  "flame": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/flame.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "fx_chain": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_mesh.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png",
+      "body": {
+        "r": 0.04,
+        "g": 0.004,
+        "b": 0.008,
+        "a": 1.0,
+        "hex": "0a0102ff"
+      },
+      "gloss": 0.8,
+      "veins": 0.8,
+      "span": 1.0,
+      "rises": false
+    }
+  },
+  "fx_drop": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "transparency": 1,
+      "cull_mode": 2,
+      "shading_mode": 0,
+      "vertex_color_use_as_albedo": true,
+      "albedo_color": {
+        "r": 0.55,
+        "g": 0.66,
+        "b": 0.88,
+        "a": 0.55,
+        "hex": "8ca8e08c"
+      }
+    }
+  },
+  "fx_flare": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_sprite.gdshader",
+    "parametros": {
+      "tex": "res://assets/fx/flare.png",
+      "energy": 4.0
+    }
+  },
+  "fx_glow": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_sprite.gdshader",
+    "parametros": {
+      "tex": "res://assets/fx/glow.png",
+      "energy": 2.0
+    }
+  },
+  "fx_impact": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_sprite.gdshader",
+    "parametros": {
+      "tex": "res://assets/fx/impact.png",
+      "energy": 3.2
+    }
+  },
+  "fx_lance": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_mesh.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png",
+      "body": {
+        "r": 0.06,
+        "g": 0.004,
+        "b": 0.01,
+        "a": 1.0,
+        "hex": "0f0103ff"
+      },
+      "gloss": 1.0,
+      "veins": 1.0,
+      "span": 3.0,
+      "rises": false
+    }
+  },
+  "fx_moon": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_mesh.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png",
+      "body": {
+        "r": 0.1,
+        "g": 0.12,
+        "b": 0.16,
+        "a": 1.0,
+        "hex": "1a1f29ff"
+      },
+      "gloss": 0.9,
+      "veins": 1.2,
+      "span": 1.0,
+      "rises": false
+    }
+  },
+  "fx_particle": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_particle.gdshader",
+    "parametros": {}
+  },
+  "fx_ring": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_sprite.gdshader",
+    "parametros": {
+      "tex": "res://assets/fx/ring.png",
+      "energy": 2.2,
+      "soft_push": 0.25,
+      "noise_tex": "res://assets/fx/noise.png",
+      "rough": 0.9
+    }
+  },
+  "fx_skull": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_skull.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "fx_smoke": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "transparency": 1,
+      "shading_mode": 2,
+      "vertex_color_use_as_albedo": true,
+      "albedo_texture": "res://assets/fx/smoke.png",
+      "disable_receive_shadows": true,
+      "billboard_mode": 3,
+      "proximity_fade_enabled": true,
+      "proximity_fade_distance": 0.4
+    }
+  },
+  "fx_spire": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_mesh.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png",
+      "body": {
+        "r": 0.018,
+        "g": 0.018,
+        "b": 0.024,
+        "a": 1.0,
+        "hex": "050506ff"
+      },
+      "gloss": 0.55,
+      "veins": 0.55,
+      "glow": 0.34,
+      "span": 5.6
+    }
+  },
+  "fx_straw": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "cull_mode": 2,
+      "vertex_color_use_as_albedo": true,
+      "roughness": 0.9
+    }
+  },
+  "fx_thorn": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/fx_mesh.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png",
+      "body": {
+        "r": 0.05,
+        "g": 0.004,
+        "b": 0.008,
+        "a": 1.0,
+        "hex": "0d0102ff"
+      },
+      "gloss": 0.95,
+      "veins": 0.55,
+      "span": 2.4
+    }
+  },
+  "gate": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/gate.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "ghost": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/ghost.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "glass": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/glass.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "gloves": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_cloth.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/gloves_albedo.png",
+      "normal_tex": "res://assets/hero/tex/gloves_normal.png",
+      "orm_tex": "res://assets/hero/tex/gloves_orm.png",
+      "absorb": 0.2,
+      "wet_rough": 0.3
+    }
+  },
+  "ground": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/ground.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/cobble_diff.jpg",
+      "normal_tex": "res://assets/env/tex/cobble_nor.jpg",
+      "arm_tex": "res://assets/env/tex/cobble_arm.jpg",
+      "height_tex": "res://assets/env/tex/cobble_disp.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "ripple_tex": "res://assets/fx/ripples.png"
+    }
+  },
+  "ground_mark": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/ground_mark.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "hair_long": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_hair.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/hair_long_albedo.png",
+      "normal_tex": "res://assets/hero/tex/hair_long_normal.png",
+      "tex_size": [
+        2048.0,
+        2048.0
+      ],
+      "scissor": 0.38
+    }
+  },
+  "hair_mid": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_hair.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/hair_mid_albedo.png",
+      "normal_tex": "res://assets/hero/tex/hair_mid_normal.png",
+      "tex_size": [
+        1024.0,
+        1024.0
+      ],
+      "scissor": 0.4
+    }
+  },
+  "hair_short": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_hair.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/hair_short_albedo.png",
+      "normal_tex": "res://assets/hero/tex/hair_short_normal.png",
+      "tex_size": [
+        1024.0,
+        1024.0
+      ],
+      "scissor": 0.42
+    }
+  },
+  "lash": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "transparency": 2,
+      "alpha_scissor_threshold": 0.35,
+      "cull_mode": 2,
+      "albedo_texture": "res://assets/hero/tex/lash_albedo.png",
+      "roughness": 0.7
+    }
+  },
+  "leather_brown": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_cloth.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/leather_albedo.jpg",
+      "normal_tex": "res://assets/hero/tex/leather_normal.jpg",
+      "orm_tex": "res://assets/hero/tex/leather_orm.jpg",
+      "tint": {
+        "r": 0.62,
+        "g": 0.46,
+        "b": 0.4,
+        "a": 1.0,
+        "hex": "9e7566ff"
+      },
+      "uv_scale": 1.6,
+      "absorb": 0.3,
+      "wet_rough": 0.34
+    }
+  },
+  "light_cone": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/light_cone.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "metal_dark": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "albedo_color": {
+        "r": 0.42,
+        "g": 0.4,
+        "b": 0.37,
+        "a": 1.0,
+        "hex": "6b665eff"
+      },
+      "metallic": 1.0,
+      "roughness": 0.34
+    }
+  },
+  "mon_eye": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/monster_eye.gdshader",
+    "parametros": {
+      "tex": "res://assets/monsters/tex/eye.png"
+    }
+  },
+  "mon_gear": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/monster.gdshader",
+    "parametros": {
+      "use_palette": true,
+      "normal_tex": "res://assets/weapons/metal_normal.png",
+      "orm_tex": "res://assets/weapons/metal_orm.png",
+      "noise_tex": "res://assets/fx/noise.png",
+      "pal_color": [
+        {
+          "r": 0.4,
+          "g": 0.4,
+          "b": 0.42,
+          "a": 1.0,
+          "hex": "66666bff"
+        },
+        {
+          "r": 0.72,
+          "g": 0.72,
+          "b": 0.74,
+          "a": 1.0,
+          "hex": "b8b8bdff"
+        },
+        {
+          "r": 0.05,
+          "g": 0.05,
+          "b": 0.06,
+          "a": 1.0,
+          "hex": "0d0d0fff"
+        },
+        {
+          "r": 0.42,
+          "g": 0.29,
+          "b": 0.13,
+          "a": 1.0,
+          "hex": "6b4a21ff"
+        },
+        {
+          "r": 0.105,
+          "g": 0.058,
+          "b": 0.036,
+          "a": 1.0,
+          "hex": "1b0f09ff"
+        },
+        {
+          "r": 0.45,
+          "g": 0.04,
+          "b": 0.02,
+          "a": 1.0,
+          "hex": "730a05ff"
+        },
+        {
+          "r": 0.05,
+          "g": 0.012,
+          "b": 0.016,
+          "a": 1.0,
+          "hex": "0d0304ff"
+        },
+        {
+          "r": 0.15,
+          "g": 0.085,
+          "b": 0.048,
+          "a": 1.0,
+          "hex": "26160cff"
+        },
+        {
+          "r": 0.62,
+          "g": 0.54,
+          "b": 0.39,
+          "a": 1.0,
+          "hex": "9e8a63ff"
+        },
+        {
+          "r": 0.7,
+          "g": 0.71,
+          "b": 0.73,
+          "a": 1.0,
+          "hex": "b3b5baff"
+        },
+        {
+          "r": 0.02,
+          "g": 0.018,
+          "b": 0.021,
+          "a": 1.0,
+          "hex": "050505ff"
+        },
+        {
+          "r": 0.26,
+          "g": 0.19,
+          "b": 0.11,
+          "a": 1.0,
+          "hex": "42301cff"
+        },
+        {
+          "r": 0.15,
+          "g": 0.125,
+          "b": 0.1,
+          "a": 1.0,
+          "hex": "26201aff"
+        },
+        {
+          "r": 0.42,
+          "g": 0.33,
+          "b": 0.17,
+          "a": 1.0,
+          "hex": "6b542bff"
+        },
+        {
+          "r": 0.105,
+          "g": 0.1,
+          "b": 0.098,
+          "a": 1.0,
+          "hex": "1b1a19ff"
+        },
+        {
+          "r": 0.155,
+          "g": 0.012,
+          "b": 0.02,
+          "a": 1.0,
+          "hex": "280305ff"
+        }
+      ],
+      "pal_mr": [
+        [
+          1.0,
+          0.36,
+          0.6,
+          0.0
+        ],
+        [
+          1.0,
+          0.2,
+          0.3,
+          0.0
+        ],
+        [
+          1.0,
+          0.44,
+          0.7,
+          0.0
+        ],
+        [
+          1.0,
+          0.36,
+          0.5,
+          0.0
+        ],
+        [
+          0.0,
+          0.62,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.08,
+          0.0,
+          1.0
+        ],
+        [
+          1.0,
+          0.34,
+          0.2,
+          1.0
+        ],
+        [
+          0.0,
+          0.74,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.42,
+          0.5,
+          0.0
+        ],
+        [
+          1.0,
+          0.16,
+          0.2,
+          0.0
+        ],
+        [
+          0.0,
+          0.72,
+          0.8,
+          0.0
+        ],
+        [
+          0.0,
+          0.9,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.92,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.85,
+          0.8,
+          0.0
+        ],
+        [
+          1.0,
+          0.55,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.82,
+          0.9,
+          0.0
+        ]
+      ]
+    }
+  },
+  "mon_goblin": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/monster.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/monsters/tex/goblin_albedo.png",
+      "normal_tex": "res://assets/monsters/tex/goblin_normal.png",
+      "orm_tex": "res://assets/monsters/tex/goblin_orm.png",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.64,
+        "g": 0.69,
+        "b": 0.52,
+        "a": 1.0,
+        "hex": "a3b085ff"
+      },
+      "desaturate": 0.24,
+      "height": 1.33
+    }
+  },
+  "mon_orc": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/monster.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/monsters/tex/orc_albedo.png",
+      "normal_tex": "res://assets/monsters/tex/orc_normal.png",
+      "orm_tex": "res://assets/monsters/tex/orc_orm.png",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.58,
+        "g": 0.65,
+        "b": 0.55,
+        "a": 1.0,
+        "hex": "94a68cff"
+      },
+      "desaturate": 0.24,
+      "height": 1.94
+    }
+  },
+  "orb": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/orb.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "petal": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "cull_mode": 2,
+      "vertex_color_use_as_albedo": true,
+      "roughness": 0.55,
+      "disable_receive_shadows": true
+    }
+  },
+  "pillar": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/pillar.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "portal_stone": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/monster.gdshader",
+    "parametros": {
+      "use_palette": true,
+      "normal_tex": "res://assets/weapons/metal_normal.png",
+      "orm_tex": "res://assets/weapons/metal_orm.png",
+      "noise_tex": "res://assets/fx/noise.png",
+      "pal_color": [
+        {
+          "r": 0.4,
+          "g": 0.4,
+          "b": 0.42,
+          "a": 1.0,
+          "hex": "66666bff"
+        },
+        {
+          "r": 0.72,
+          "g": 0.72,
+          "b": 0.74,
+          "a": 1.0,
+          "hex": "b8b8bdff"
+        },
+        {
+          "r": 0.05,
+          "g": 0.05,
+          "b": 0.058,
+          "a": 1.0,
+          "hex": "0d0d0fff"
+        },
+        {
+          "r": 0.42,
+          "g": 0.29,
+          "b": 0.13,
+          "a": 1.0,
+          "hex": "6b4a21ff"
+        },
+        {
+          "r": 0.105,
+          "g": 0.058,
+          "b": 0.036,
+          "a": 1.0,
+          "hex": "1b0f09ff"
+        },
+        {
+          "r": 0.45,
+          "g": 0.04,
+          "b": 0.02,
+          "a": 1.0,
+          "hex": "730a05ff"
+        },
+        {
+          "r": 0.05,
+          "g": 0.012,
+          "b": 0.016,
+          "a": 1.0,
+          "hex": "0d0304ff"
+        },
+        {
+          "r": 0.15,
+          "g": 0.085,
+          "b": 0.048,
+          "a": 1.0,
+          "hex": "26160cff"
+        },
+        {
+          "r": 0.62,
+          "g": 0.54,
+          "b": 0.39,
+          "a": 1.0,
+          "hex": "9e8a63ff"
+        },
+        {
+          "r": 0.7,
+          "g": 0.71,
+          "b": 0.73,
+          "a": 1.0,
+          "hex": "b3b5baff"
+        },
+        {
+          "r": 0.02,
+          "g": 0.018,
+          "b": 0.021,
+          "a": 1.0,
+          "hex": "050505ff"
+        },
+        {
+          "r": 0.26,
+          "g": 0.19,
+          "b": 0.11,
+          "a": 1.0,
+          "hex": "42301cff"
+        },
+        {
+          "r": 0.15,
+          "g": 0.125,
+          "b": 0.1,
+          "a": 1.0,
+          "hex": "26201aff"
+        },
+        {
+          "r": 0.42,
+          "g": 0.33,
+          "b": 0.17,
+          "a": 1.0,
+          "hex": "6b542bff"
+        },
+        {
+          "r": 0.105,
+          "g": 0.1,
+          "b": 0.098,
+          "a": 1.0,
+          "hex": "1b1a19ff"
+        },
+        {
+          "r": 0.155,
+          "g": 0.012,
+          "b": 0.02,
+          "a": 1.0,
+          "hex": "280305ff"
+        }
+      ],
+      "pal_mr": [
+        [
+          1.0,
+          0.36,
+          0.6,
+          0.0
+        ],
+        [
+          1.0,
+          0.2,
+          0.3,
+          0.0
+        ],
+        [
+          1.0,
+          0.44,
+          0.7,
+          0.0
+        ],
+        [
+          1.0,
+          0.36,
+          0.5,
+          0.0
+        ],
+        [
+          0.0,
+          0.62,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.08,
+          0.0,
+          1.0
+        ],
+        [
+          1.0,
+          0.34,
+          0.2,
+          1.0
+        ],
+        [
+          0.0,
+          0.74,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.42,
+          0.5,
+          0.0
+        ],
+        [
+          1.0,
+          0.16,
+          0.2,
+          0.0
+        ],
+        [
+          0.0,
+          0.72,
+          0.8,
+          0.0
+        ],
+        [
+          0.0,
+          0.9,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.92,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.85,
+          0.8,
+          0.0
+        ],
+        [
+          1.0,
+          0.55,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.82,
+          0.9,
+          0.0
+        ]
+      ],
+      "height": 6.5
+    }
+  },
+  "pp_barrel_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_barrel_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_barrel_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_barrel_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_cardboard_box_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_cardboard_box_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_cardboard_box_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_cardboard_box_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_covered_car": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_covered_car_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_covered_car_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_covered_car_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.52,
+        "g": 0.52,
+        "b": 0.56,
+        "a": 1.0,
+        "hex": "85858fff"
+      },
+      "desaturate": 0.4,
+      "grime": 0.35,
+      "porosity": 0.45,
+      "wet_rough": 0.3
+    }
+  },
+  "pp_exterior_aircon_unit_rusted_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_exterior_aircon_unit_rusted_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_exterior_aircon_unit_rusted_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_exterior_aircon_unit_rusted_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_exterior_aircon_unit_rusted_02": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "transparency": 2,
+      "cull_mode": 2,
+      "albedo_texture": "res://assets/env/props/tex/pp_exterior_aircon_unit_rusted_02_diff.png",
+      "metallic": 0.6,
+      "roughness": 0.55,
+      "normal_enabled": true,
+      "normal_texture": "res://assets/env/props/tex/pp_exterior_aircon_unit_rusted_02_nor.jpg"
+    }
+  },
+  "pp_fire_hydrant": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_fire_hydrant_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_fire_hydrant_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_fire_hydrant_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_gothic_statue": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_gothic_statue_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_gothic_statue_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_gothic_statue_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.5,
+        "g": 0.51,
+        "b": 0.56,
+        "a": 1.0,
+        "hex": "80828fff"
+      },
+      "desaturate": 0.5,
+      "grime": 0.75,
+      "porosity": 0.45,
+      "wet_rough": 0.24
+    }
+  },
+  "pp_industrial_wall_lamp": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_industrial_wall_lamp_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_industrial_wall_lamp_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_industrial_wall_lamp_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_industrial_wall_lamp_glass": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/lamp_glass.gdshader",
+    "parametros": {
+      "energy": 3.4,
+      "is_bulb": false
+    }
+  },
+  "pp_korean_public_payphone_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_korean_public_payphone_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_korean_public_payphone_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_korean_public_payphone_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_large_castle_door": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_large_castle_door_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_large_castle_door_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_large_castle_door_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.8,
+        "g": 0.66,
+        "b": 0.58,
+        "a": 1.0,
+        "hex": "cca894ff"
+      },
+      "grime": 0.3,
+      "porosity": 0.4,
+      "wet_rough": 0.3
+    }
+  },
+  "pp_large_iron_gate": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_large_iron_gate_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_large_iron_gate_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_large_iron_gate_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_metal_trash_can_rust": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_metal_trash_can_rust_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_metal_trash_can_rust_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_metal_trash_can_rust_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_modular_fire_escape_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_modular_fire_escape_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_modular_fire_escape_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_modular_fire_escape_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.45,
+        "g": 0.45,
+        "b": 0.5,
+        "a": 1.0,
+        "hex": "737380ff"
+      },
+      "grime": 0.2,
+      "porosity": 0.2,
+      "wet_rough": 0.25
+    }
+  },
+  "pp_modular_fire_escape_02": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_modular_fire_escape_02_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_modular_fire_escape_02_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_modular_fire_escape_02_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.45,
+        "g": 0.45,
+        "b": 0.5,
+        "a": 1.0,
+        "hex": "737380ff"
+      },
+      "grime": 0.2,
+      "porosity": 0.2,
+      "wet_rough": 0.25
+    }
+  },
+  "pp_old_tyre": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_old_tyre_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_old_tyre_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_old_tyre_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_security_light": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_security_light_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_security_light_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_security_light_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_security_light_bulb": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/lamp_glass.gdshader",
+    "parametros": {
+      "energy": 9.0,
+      "is_bulb": true
+    }
+  },
+  "pp_security_light_glass": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/lamp_glass.gdshader",
+    "parametros": {
+      "energy": 3.4,
+      "is_bulb": false
+    }
+  },
+  "pp_street_lamp_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_street_lamp_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_street_lamp_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_street_lamp_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_street_lamp_01_bulb": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/lamp_glass.gdshader",
+    "parametros": {
+      "energy": 9.0,
+      "is_bulb": true
+    }
+  },
+  "pp_street_lamp_01_glass": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/lamp_glass.gdshader",
+    "parametros": {
+      "energy": 3.4,
+      "is_bulb": false
+    }
+  },
+  "pp_trashbag": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_trashbag_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_trashbag_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_trashbag_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_utility_box_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_utility_box_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_utility_box_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_utility_box_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_water_manhole_cover": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_water_manhole_cover_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_water_manhole_cover_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_water_manhole_cover_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_wine_barrel_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_wine_barrel_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_wine_barrel_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_wine_barrel_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_wooden_crate_01": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_wooden_crate_01_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_wooden_crate_01_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_wooden_crate_01_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "pp_wooden_crate_02": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/props/tex/pp_wooden_crate_02_diff.jpg",
+      "normal_tex": "res://assets/env/props/tex/pp_wooden_crate_02_nor.jpg",
+      "arm_tex": "res://assets/env/props/tex/pp_wooden_crate_02_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.82,
+        "g": 0.82,
+        "b": 0.86,
+        "a": 1.0,
+        "hex": "d1d1dbff"
+      },
+      "grime": 0.25,
+      "porosity": 0.35,
+      "wet_rough": 0.18
+    }
+  },
+  "rain": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/rain.gdshader",
+    "parametros": {
+      "tex": "res://assets/fx/raindrop.png"
+    }
+  },
+  "raven": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/raven.gdshader",
+    "parametros": {}
+  },
+  "raven_flat": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "cull_mode": 2,
+      "albedo_color": {
+        "r": 0.02,
+        "g": 0.02,
+        "b": 0.03,
+        "a": 1.0,
+        "hex": "050508ff"
+      },
+      "roughness": 0.7,
+      "disable_receive_shadows": true
+    }
+  },
+  "ribbon": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/ribbon.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "rubble": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "cull_mode": 2,
+      "vertex_color_use_as_albedo": true,
+      "roughness": 0.9,
+      "disable_receive_shadows": true
+    }
+  },
+  "shock": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/shock.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "sigil": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/sigil.gdshader",
+    "parametros": {
+      "runes_tex": "res://assets/weapons/runes.png",
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "skin": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_skin.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/skin_albedo.png",
+      "normal_tex": "res://assets/hero/tex/skin_normal.png",
+      "orm_tex": "res://assets/hero/tex/skin_orm.png"
+    }
+  },
+  "splash": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/splash.gdshader",
+    "parametros": {}
+  },
+  "st_brick": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/brick_diff.jpg",
+      "normal_tex": "res://assets/env/tex/brick_nor.jpg",
+      "arm_tex": "res://assets/env/tex/brick_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.72,
+        "g": 0.66,
+        "b": 0.68,
+        "a": 1.0,
+        "hex": "b8a8adff"
+      },
+      "desaturate": 0.25,
+      "normal_strength": 1.3,
+      "vertex_ao": 1.0,
+      "grime": 0.6
+    }
+  },
+  "st_cable": {
+    "tipo": "StandardMaterial3D",
+    "parametros": {
+      "albedo_color": {
+        "r": 0.012,
+        "g": 0.012,
+        "b": 0.014,
+        "a": 1.0,
+        "hex": "030304ff"
+      },
+      "roughness": 0.45
+    }
+  },
+  "st_coals": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/coals.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png"
+    }
+  },
+  "st_coping": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/stone_trim_diff.jpg",
+      "normal_tex": "res://assets/env/tex/stone_trim_nor.jpg",
+      "arm_tex": "res://assets/env/tex/stone_trim_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.46,
+        "g": 0.45,
+        "b": 0.48,
+        "a": 1.0,
+        "hex": "75737aff"
+      },
+      "desaturate": 0.6,
+      "vertex_ao": 1.0,
+      "edge_wear": 0.5,
+      "grime": 0.5
+    }
+  },
+  "st_curb": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/stone_trim_diff.jpg",
+      "normal_tex": "res://assets/env/tex/stone_trim_nor.jpg",
+      "arm_tex": "res://assets/env/tex/stone_trim_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.42,
+        "g": 0.42,
+        "b": 0.45,
+        "a": 1.0,
+        "hex": "6b6b73ff"
+      },
+      "desaturate": 0.6,
+      "vertex_ao": 1.0,
+      "edge_wear": 0.4,
+      "grime": 0.3,
+      "wet_rough": 0.16
+    }
+  },
+  "st_granite": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/granite_diff.jpg",
+      "normal_tex": "res://assets/env/tex/granite_nor.jpg",
+      "arm_tex": "res://assets/env/tex/granite_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.74,
+        "g": 0.74,
+        "b": 0.78,
+        "a": 1.0,
+        "hex": "bdbdc7ff"
+      },
+      "desaturate": 0.5,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "vertex_ao": 1.0,
+      "grime": 0.1,
+      "porosity": 0.5,
+      "wet_rough": 0.12
+    }
+  },
+  "st_iron": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/env_pbr.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/env/tex/rust_diff.jpg",
+      "normal_tex": "res://assets/env/tex/rust_nor.jpg",
+      "arm_tex": "res://assets/env/tex/rust_arm.jpg",
+      "noise_tex": "res://assets/fx/noise.png",
+      "tint": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.11,
+        "a": 1.0,
+        "hex": "1a1a1cff"
+      },
+      "desaturate": 0.8,
+      "metal_mul": 0.6
+    }
+  },
+  "st_skyline": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/skyline.gdshader",
+    "parametros": {}
+  },
+  "suit": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/hero_cloth.gdshader",
+    "parametros": {
+      "albedo_tex": "res://assets/hero/tex/suit_albedo.png",
+      "normal_tex": "res://assets/hero/tex/suit_normal.png",
+      "orm_tex": "res://assets/hero/tex/suit_orm.png",
+      "specular": 0.35,
+      "absorb": 0.3,
+      "wet_rough": 0.5,
+      "rim_amount": 0.25
+    }
+  },
+  "weapon": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/weapon.gdshader",
+    "parametros": {
+      "pal_color": [
+        {
+          "r": 0.5,
+          "g": 0.51,
+          "b": 0.54,
+          "a": 1.0,
+          "hex": "80828aff"
+        },
+        {
+          "r": 0.8,
+          "g": 0.81,
+          "b": 0.84,
+          "a": 1.0,
+          "hex": "cccfd6ff"
+        },
+        {
+          "r": 0.075,
+          "g": 0.075,
+          "b": 0.085,
+          "a": 1.0,
+          "hex": "131316ff"
+        },
+        {
+          "r": 0.52,
+          "g": 0.36,
+          "b": 0.17,
+          "a": 1.0,
+          "hex": "855c2bff"
+        },
+        {
+          "r": 0.055,
+          "g": 0.03,
+          "b": 0.022,
+          "a": 1.0,
+          "hex": "0e0806ff"
+        },
+        {
+          "r": 0.45,
+          "g": 0.01,
+          "b": 0.03,
+          "a": 1.0,
+          "hex": "730308ff"
+        },
+        {
+          "r": 0.05,
+          "g": 0.012,
+          "b": 0.016,
+          "a": 1.0,
+          "hex": "0d0304ff"
+        },
+        {
+          "r": 0.17,
+          "g": 0.075,
+          "b": 0.035,
+          "a": 1.0,
+          "hex": "2b1309ff"
+        },
+        {
+          "r": 0.74,
+          "g": 0.68,
+          "b": 0.56,
+          "a": 1.0,
+          "hex": "bdad8fff"
+        },
+        {
+          "r": 0.8,
+          "g": 0.81,
+          "b": 0.83,
+          "a": 1.0,
+          "hex": "cccfd4ff"
+        },
+        {
+          "r": 0.028,
+          "g": 0.028,
+          "b": 0.032,
+          "a": 1.0,
+          "hex": "070708ff"
+        },
+        {
+          "r": 0.36,
+          "g": 0.27,
+          "b": 0.16,
+          "a": 1.0,
+          "hex": "5c4529ff"
+        },
+        {
+          "r": 0.42,
+          "g": 0.36,
+          "b": 0.26,
+          "a": 1.0,
+          "hex": "6b5c42ff"
+        },
+        {
+          "r": 0.55,
+          "g": 0.43,
+          "b": 0.2,
+          "a": 1.0,
+          "hex": "8c6e33ff"
+        },
+        {
+          "r": 0.12,
+          "g": 0.115,
+          "b": 0.11,
+          "a": 1.0,
+          "hex": "1f1d1cff"
+        },
+        {
+          "r": 0.35,
+          "g": 0.03,
+          "b": 0.04,
+          "a": 1.0,
+          "hex": "59080aff"
+        }
+      ],
+      "pal_mr": [
+        [
+          1.0,
+          0.3,
+          0.5,
+          0.0
+        ],
+        [
+          1.0,
+          0.16,
+          0.25,
+          0.0
+        ],
+        [
+          1.0,
+          0.4,
+          0.6,
+          0.0
+        ],
+        [
+          1.0,
+          0.32,
+          0.4,
+          0.0
+        ],
+        [
+          0.0,
+          0.62,
+          0.9,
+          0.0
+        ],
+        [
+          0.0,
+          0.08,
+          0.0,
+          1.0
+        ],
+        [
+          1.0,
+          0.34,
+          0.2,
+          1.0
+        ],
+        [
+          0.0,
+          0.42,
+          0.5,
+          0.0
+        ],
+        [
+          0.0,
+          0.38,
+          0.2,
+          0.0
+        ],
+        [
+          1.0,
+          0.13,
+          0.2,
+          0.0
+        ],
+        [
+          1.0,
+          0.32,
+          0.3,
+          0.0
+        ],
+        [
+          0.0,
+          0.9,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.92,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.85,
+          0.6,
+          0.0
+        ],
+        [
+          1.0,
+          0.55,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.7,
+          0.6,
+          0.0
+        ]
+      ],
+      "runes_tex": "res://assets/weapons/runes.png",
+      "detail_normal": "res://assets/weapons/metal_normal.png",
+      "detail_orm": "res://assets/weapons/metal_orm.png"
+    }
+  },
+  "wisp_fire": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/wisp.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png",
+      "energy": 2.6,
+      "dark": 0.0,
+      "soft": 0.5
+    }
+  },
+  "wisp_shade": {
+    "tipo": "ShaderMaterial",
+    "shader": "res://shaders/wisp.gdshader",
+    "parametros": {
+      "noise_tex": "res://assets/fx/noise.png",
+      "energy": 1.5,
+      "dark": 1.0,
+      "soft": 0.7
+    }
+  }
+}

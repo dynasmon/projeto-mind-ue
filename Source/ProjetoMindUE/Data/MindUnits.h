@@ -32,6 +32,13 @@ namespace MindUnits
 		return FRotationMatrix::MakeFromX(Direction(Godot.RotateVector(FVector(0.0, 0.0, -1.0)))).Rotator();
 	}
 
+	/** Cor da Godot (sRGB, como nos arquivos de imagem) para a cor linear dos materiais e luzes da Unreal. */
+	inline FLinearColor Color(const FLinearColor& Srgb)
+	{
+		const auto ToLinear = [](float C) { return C <= 0.04045f ? C / 12.92f : FMath::Pow((C + 0.055f) / 1.055f, 2.4f); };
+		return FLinearColor(ToLinear(Srgb.R), ToLinear(Srgb.G), ToLinear(Srgb.B), Srgb.A);
+	}
+
 	/** Guinada do personagem: na Godot a frente é (-sen, 0, -cos). */
 	inline double Yaw(double GodotRadians)
 	{

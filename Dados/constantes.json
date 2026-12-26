@@ -1,0 +1,2628 @@
+{
+  "scripts/combat/combat.gd": {
+    "COMBO_WINDOW": 3.2,
+    "SLOTS": [
+      "s1",
+      "s2",
+      "s3",
+      "sq"
+    ],
+    "SPECIAL_COST": 100.0,
+    "POINTS_PER_DAMAGE": 0.052
+  },
+  "scripts/combat/dummy.gd": {
+    "RADIUS": 0.62,
+    "LIFT_GRAVITY": 19.5,
+    "RESPAWN": 2.6,
+    "SOCKET_HEIGHT": 0.2
+  },
+  "scripts/combat/eclipse_mass.gd": {
+    "REACH": 13.0,
+    "RINGS": [
+      [
+        4.4,
+        8,
+        0.85
+      ],
+      [
+        7.8,
+        12,
+        1.2
+      ],
+      [
+        11.2,
+        16,
+        1.55
+      ]
+    ],
+    "RING_DAMAGE": 60,
+    "PULL_FROM": 1.95,
+    "PULL_TICK": 8,
+    "FALL": 3.45,
+    "FINAL_DAMAGE": 165,
+    "END": 4.35,
+    "HEIGHT": 2.3
+  },
+  "scripts/combat/mage.gd": {
+    "COMBO_RESET": 1.05,
+    "QUEUE_THRESHOLD": 0.12,
+    "AIM_ASSIST": 0.55,
+    "LIFESTEAL": 0.035,
+    "LIFESTEAL_CAP": 9.0,
+    "MOON_GUARD": 0.35,
+    "SPECIAL": {
+      "name": "Missa do Eclipse",
+      "icon": "eclipse"
+    }
+  },
+  "scripts/combat/requiem.gd": {
+    "REACH": 16.0,
+    "SLASHES": 18,
+    "SLASH_DAMAGE": 13,
+    "FINAL_DAMAGE": 120,
+    "VANISH": 0.42,
+    "CUTS_END": 1.85,
+    "CLICK": 2.62,
+    "END": 3.3,
+    "RED": {
+      "r": 1.0,
+      "g": 0.08235,
+      "b": 0.18824,
+      "a": 1.0,
+      "hex": "ff1530ff"
+    }
+  },
+  "scripts/combat/warrior.gd": {
+    "COMBO_RESET": 0.95,
+    "QUEUE_THRESHOLD": 0.08,
+    "PISTOL_COOLDOWN": 0.14,
+    "PISTOL_RANGE": 32.0,
+    "PISTOL_DAMAGE": 12,
+    "PISTOL_ASSIST": 0.38,
+    "SKILLS": {
+      "s1": 3.2,
+      "s2": 4.5,
+      "s3": 5.5,
+      "sq": 5.0
+    },
+    "NAMES": {
+      "s1": "Ascensão",
+      "s2": "Ciclone",
+      "s3": "Rajada",
+      "sq": "Onda Carmesim"
+    },
+    "SPECIAL": {
+      "name": "Réquiem Carmesim",
+      "icon": "requiem"
+    }
+  },
+  "scripts/core/conductor.gd": {
+    "LEVELS": 8,
+    "BEAT": 0.4,
+    "BAR": 1.6,
+    "RISE": 0.12,
+    "FALL": 1.6,
+    "HOLD": 3.2,
+    "PATIENCE": 1.2
+  },
+  "scripts/core/game.gd": {
+    "State": {
+      "LOADING": 0,
+      "MENU": 1,
+      "PLAYING": 2,
+      "PAUSED": 3,
+      "INVENTORY": 4,
+      "RESULT": 5
+    },
+    "Mode": {
+      "HORDE": 0,
+      "TRAINING": 1
+    },
+    "RANKS": [
+      "",
+      "D",
+      "C",
+      "B",
+      "A",
+      "S",
+      "SS",
+      "SSS"
+    ],
+    "RANK_WORDS": [
+      "",
+      "Desperto",
+      "Cortante",
+      "Brutal",
+      "Avassalador",
+      "Sanguinário",
+      "Sublime",
+      "Supremo"
+    ],
+    "RANK_COLORS": [
+      {
+        "r": 0.56078,
+        "g": 0.52157,
+        "b": 0.47059,
+        "a": 1.0,
+        "hex": "8f8578ff"
+      },
+      {
+        "r": 0.78824,
+        "g": 0.74118,
+        "b": 0.65098,
+        "a": 1.0,
+        "hex": "c9bda6ff"
+      },
+      {
+        "r": 0.49804,
+        "g": 0.65882,
+        "b": 1.0,
+        "a": 1.0,
+        "hex": "7fa8ffff"
+      },
+      {
+        "r": 0.37255,
+        "g": 0.83922,
+        "b": 0.57647,
+        "a": 1.0,
+        "hex": "5fd693ff"
+      },
+      {
+        "r": 1.0,
+        "g": 0.76078,
+        "b": 0.35294,
+        "a": 1.0,
+        "hex": "ffc25aff"
+      },
+      {
+        "r": 1.0,
+        "g": 0.51765,
+        "b": 0.25098,
+        "a": 1.0,
+        "hex": "ff8440ff"
+      },
+      {
+        "r": 1.0,
+        "g": 0.24706,
+        "b": 0.33333,
+        "a": 1.0,
+        "hex": "ff3f55ff"
+      },
+      {
+        "r": 0.87843,
+        "g": 0.36078,
+        "b": 1.0,
+        "a": 1.0,
+        "hex": "e05cffff"
+      }
+    ],
+    "STOP_SCALE": 0.04,
+    "STOP_MAX": 0.15,
+    "TASKS": {
+      "guerreiro": [
+        [
+          "move",
+          "Explore a praça"
+        ],
+        [
+          "combo",
+          "Encadeie os 3 golpes do combo"
+        ],
+        [
+          "dash",
+          "Esquive"
+        ],
+        [
+          "starter",
+          "Esquiva + golpe: Iniciador"
+        ],
+        [
+          "shoot",
+          "Acerte um tiro de pistola"
+        ],
+        [
+          "launch",
+          "Lance um boneco com Ascensão"
+        ],
+        [
+          "juggle",
+          "Acerte um alvo no ar 3 vezes"
+        ],
+        [
+          "wave",
+          "Corte com a Onda Carmesim"
+        ],
+        [
+          "double",
+          "Pulo duplo"
+        ],
+        [
+          "wall",
+          "Agarre uma parede e salte"
+        ],
+        [
+          "kill",
+          "Destrua um boneco"
+        ],
+        [
+          "rank",
+          "Alcance o estilo S"
+        ],
+        [
+          "special",
+          "Encha a barra e solte o Réquiem"
+        ]
+      ],
+      "mago": [
+        [
+          "move",
+          "Explore a praça"
+        ],
+        [
+          "m_combo",
+          "Encadeie as 4 magias do combo"
+        ],
+        [
+          "dash",
+          "Esquive"
+        ],
+        [
+          "m_starter",
+          "Esquiva + magia: Iniciador"
+        ],
+        [
+          "m_shoot",
+          "Acerte com o disparo contínuo"
+        ],
+        [
+          "m_area",
+          "Atinja 2 bonecos com uma só magia"
+        ],
+        [
+          "m_focus",
+          "Use os 3 focos: cajado, anel e manopla"
+        ],
+        [
+          "double",
+          "Pulo duplo"
+        ],
+        [
+          "wall",
+          "Agarre uma parede e salte"
+        ],
+        [
+          "kill",
+          "Destrua um boneco"
+        ],
+        [
+          "rank",
+          "Alcance o estilo S"
+        ],
+        [
+          "special",
+          "Encha a barra e solte a Missa do Eclipse"
+        ]
+      ]
+    },
+    "HITS_FOR": [
+      0,
+      6,
+      14,
+      24,
+      36,
+      50,
+      70,
+      95
+    ]
+  },
+  "scripts/core/presentation.gd": {
+    "SPELL_SFX": {
+      "lua": "moon_cast",
+      "plenilunio": "moon_pillar",
+      "minguante": "moon_nova",
+      "colunas": "moon_pillar",
+      "orbita": "moon_orbit",
+      "vitrais": "glass_open",
+      "eclipse": "eclipse_cast",
+      "agulhas": "needle",
+      "chicote": "blood_whip",
+      "espinhal": "thorns",
+      "rosa": "blood_burst",
+      "empalar": "thorns",
+      "valsa": "blood_waltz",
+      "correntes": "chains",
+      "lanca": "blood_lance",
+      "garra": "claw",
+      "palma": "thunder_clap",
+      "trovao": "thunder_near",
+      "investida": "thunder_clap",
+      "raio": "thunder_near",
+      "passo": "blink",
+      "gaiola": "cage",
+      "abismo": "abyss_rise"
+    },
+    "SPELL_SHAKE": {
+      "plenilunio": 0.24,
+      "colunas": 0.26,
+      "minguante": 0.2,
+      "espinhal": 0.26,
+      "empalar": 0.28,
+      "rosa": 0.2,
+      "trovao": 0.3,
+      "raio": 0.36,
+      "palma": 0.18,
+      "passo": 0.22,
+      "abismo": 0.26,
+      "lanca": 0.22,
+      "gaiola": 0.2
+    }
+  },
+  "scripts/core/settings.gd": {
+    "PATH": "user://settings.cfg",
+    "QUALITY_NAMES": [
+      "Baixa",
+      "Média",
+      "Alta",
+      "Ultra"
+    ],
+    "DEFAULTS": {
+      "video/quality": -1,
+      "video/auto_level": -1,
+      "video/auto_adapter": "",
+      "video/render_scale": 1.0,
+      "video/dynamic_resolution": true,
+      "video/fullscreen": true,
+      "video/vsync": true,
+      "video/fps_limit": 0,
+      "video/fov": 62.0,
+      "video/brightness": 1.0,
+      "video/show_fps": false,
+      "audio/master": 1.0,
+      "audio/music": 0.8,
+      "audio/sfx": 0.95,
+      "audio/ambience": 0.9,
+      "input/sensitivity": 1.0,
+      "input/invert_y": false,
+      "input/vibration": true,
+      "game/shake": 1.0,
+      "game/flashes": true,
+      "game/hitstop": true,
+      "game/aim_assist": true,
+      "game/damage_numbers": true,
+      "game/training": true,
+      "game/screen_fx": true,
+      "game/blood": true,
+      "horde/difficulty": 1,
+      "horde/record_0": "",
+      "horde/record_1": "",
+      "horde/record_2": "",
+      "horde/record_3": "",
+      "player/class": "guerreiro",
+      "player/focus": "staff",
+      "player/weapon": "sword_2m",
+      "player/hair": "long",
+      "player/chest": "camisa",
+      "player/legs": "calca",
+      "player/boots": true,
+      "player/gloves": false,
+      "player/holster": true
+    },
+    "REBINDABLE": {
+      "move_forward": "Avançar",
+      "move_back": "Recuar",
+      "move_left": "Esquerda",
+      "move_right": "Direita",
+      "run": "Correr",
+      "crouch": "Agachar",
+      "jump": "Pular",
+      "dash": "Esquiva",
+      "attack": "Atacar",
+      "shoot": "Atirar / canalizar",
+      "skill_1": "Habilidade 1",
+      "skill_2": "Habilidade 2",
+      "skill_3": "Habilidade 3",
+      "skill_q": "Habilidade 4",
+      "special": "Especial",
+      "inventory": "Arsenal"
+    },
+    "PIXEL_BUDGET": [
+      1440000.0,
+      2100000.0,
+      3700000.0,
+      8300000.0
+    ]
+  },
+  "scripts/core/sfx.gd": {
+    "DIR": "res://assets/audio/",
+    "BANK": {
+      "step": [
+        8,
+        -14.0,
+        0.08,
+        3,
+        0.07,
+        "Efeitos"
+      ],
+      "jump": [
+        3,
+        -10.0,
+        0.06,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "double_jump": [
+        2,
+        -8.5,
+        0.05,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "land": [
+        3,
+        -9.0,
+        0.06,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "land_heavy": [
+        2,
+        -6.0,
+        0.05,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "dash": [
+        3,
+        -7.0,
+        0.05,
+        1,
+        0.05,
+        "Efeitos"
+      ],
+      "evade": [
+        1,
+        -5.0,
+        0.02,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "latch": [
+        2,
+        -9.5,
+        0.06,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "swing_light": [
+        5,
+        -10.5,
+        0.07,
+        2,
+        0.03,
+        "Efeitos"
+      ],
+      "swing_mid": [
+        5,
+        -9.5,
+        0.07,
+        2,
+        0.03,
+        "Efeitos"
+      ],
+      "swing_heavy": [
+        4,
+        -8.0,
+        0.06,
+        2,
+        0.03,
+        "Efeitos"
+      ],
+      "starter": [
+        2,
+        -7.5,
+        0.04,
+        1,
+        0.05,
+        "Efeitos"
+      ],
+      "wave": [
+        2,
+        -5.5,
+        0.04,
+        2,
+        0.05,
+        "Efeitos"
+      ],
+      "spin": [
+        2,
+        -7.0,
+        0.04,
+        1,
+        0.05,
+        "Efeitos"
+      ],
+      "launcher": [
+        2,
+        -6.5,
+        0.04,
+        1,
+        0.05,
+        "Efeitos"
+      ],
+      "hit_blade": [
+        6,
+        -6.5,
+        0.06,
+        3,
+        0.02,
+        "Efeitos"
+      ],
+      "hit_heavy": [
+        5,
+        -5.0,
+        0.05,
+        3,
+        0.02,
+        "Efeitos"
+      ],
+      "hit_gun": [
+        5,
+        -9.5,
+        0.08,
+        3,
+        0.02,
+        "Efeitos"
+      ],
+      "flesh_blade": [
+        6,
+        -6.0,
+        0.06,
+        4,
+        0.02,
+        "Efeitos"
+      ],
+      "flesh_heavy": [
+        5,
+        -4.0,
+        0.05,
+        3,
+        0.03,
+        "Efeitos"
+      ],
+      "flesh_light": [
+        4,
+        -8.0,
+        0.08,
+        4,
+        0.02,
+        "Efeitos"
+      ],
+      "flesh_gun": [
+        5,
+        -7.0,
+        0.07,
+        4,
+        0.02,
+        "Efeitos"
+      ],
+      "flesh_magic": [
+        4,
+        -6.5,
+        0.07,
+        4,
+        0.03,
+        "Efeitos"
+      ],
+      "shot": [
+        6,
+        -4.5,
+        0.04,
+        6,
+        0.02,
+        "Efeitos"
+      ],
+      "ricochet": [
+        4,
+        -13.0,
+        0.1,
+        3,
+        0.03,
+        "Efeitos"
+      ],
+      "casing": [
+        6,
+        -21.0,
+        0.1,
+        3,
+        0.03,
+        "Efeitos"
+      ],
+      "player_hit": [
+        3,
+        -4.5,
+        0.05,
+        2,
+        0.05,
+        "Efeitos"
+      ],
+      "player_hit_heavy": [
+        2,
+        -3.0,
+        0.04,
+        1,
+        0.08,
+        "Efeitos"
+      ],
+      "hero_pain": [
+        5,
+        -5.0,
+        0.04,
+        1,
+        0.35,
+        "Efeitos"
+      ],
+      "hero_death": [
+        1,
+        -2.5,
+        0.0,
+        1,
+        1.0,
+        "Efeitos"
+      ],
+      "goblin_spot": [
+        4,
+        -11.0,
+        0.1,
+        3,
+        0.25,
+        "Efeitos"
+      ],
+      "goblin_atk": [
+        5,
+        -10.0,
+        0.1,
+        3,
+        0.1,
+        "Efeitos"
+      ],
+      "goblin_hurt": [
+        5,
+        -10.0,
+        0.12,
+        3,
+        0.1,
+        "Efeitos"
+      ],
+      "goblin_die": [
+        4,
+        -7.5,
+        0.08,
+        3,
+        0.06,
+        "Efeitos"
+      ],
+      "ork_spot": [
+        3,
+        -8.0,
+        0.07,
+        2,
+        0.4,
+        "Efeitos"
+      ],
+      "ork_atk": [
+        5,
+        -6.0,
+        0.06,
+        3,
+        0.12,
+        "Efeitos"
+      ],
+      "ork_hurt": [
+        4,
+        -7.5,
+        0.08,
+        2,
+        0.16,
+        "Efeitos"
+      ],
+      "ork_die": [
+        3,
+        -5.0,
+        0.05,
+        3,
+        0.1,
+        "Efeitos"
+      ],
+      "ork_roar": [
+        2,
+        -4.0,
+        0.04,
+        1,
+        1.2,
+        "Efeitos"
+      ],
+      "ork_step": [
+        4,
+        -11.0,
+        0.07,
+        3,
+        0.1,
+        "Efeitos"
+      ],
+      "club_swing": [
+        3,
+        -7.5,
+        0.06,
+        3,
+        0.06,
+        "Efeitos"
+      ],
+      "blade_swing": [
+        4,
+        -11.0,
+        0.08,
+        3,
+        0.04,
+        "Efeitos"
+      ],
+      "club_slam": [
+        3,
+        -5.0,
+        0.05,
+        2,
+        0.08,
+        "Efeitos"
+      ],
+      "body_fall": [
+        3,
+        -11.0,
+        0.08,
+        3,
+        0.05,
+        "Efeitos"
+      ],
+      "body_fall_big": [
+        2,
+        -7.0,
+        0.05,
+        2,
+        0.08,
+        "Efeitos"
+      ],
+      "shade": [
+        2,
+        -9.0,
+        0.08,
+        3,
+        0.1,
+        "Efeitos"
+      ],
+      "essence": [
+        3,
+        -9.0,
+        0.05,
+        3,
+        0.05,
+        "Efeitos"
+      ],
+      "hex_cast": [
+        1,
+        -7.5,
+        0.06,
+        2,
+        0.1,
+        "Efeitos"
+      ],
+      "hex_hit": [
+        1,
+        -6.5,
+        0.06,
+        3,
+        0.05,
+        "Efeitos"
+      ],
+      "hex_plague": [
+        1,
+        -7.0,
+        0.05,
+        2,
+        0.2,
+        "Efeitos"
+      ],
+      "portal_open": [
+        1,
+        -3.5,
+        0.04,
+        2,
+        0.15,
+        "Efeitos"
+      ],
+      "portal_close": [
+        1,
+        -6.0,
+        0.05,
+        2,
+        0.15,
+        "Efeitos"
+      ],
+      "portal_step": [
+        2,
+        -10.0,
+        0.08,
+        2,
+        0.12,
+        "Efeitos"
+      ],
+      "wave_start": [
+        1,
+        -4.0,
+        0.0,
+        1,
+        0.5,
+        "Interface"
+      ],
+      "wave_clear": [
+        1,
+        -4.0,
+        0.0,
+        1,
+        0.5,
+        "Interface"
+      ],
+      "count": [
+        1,
+        -7.0,
+        0.0,
+        2,
+        0.2,
+        "Interface"
+      ],
+      "victory": [
+        1,
+        -3.0,
+        0.0,
+        1,
+        1.0,
+        "Interface"
+      ],
+      "defeat": [
+        1,
+        -2.5,
+        0.0,
+        1,
+        1.0,
+        "Interface"
+      ],
+      "focus_draw": [
+        1,
+        -8.0,
+        0.04,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "focus_rest": [
+        1,
+        -10.0,
+        0.04,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "cast": [
+        3,
+        -11.0,
+        0.07,
+        2,
+        0.04,
+        "Efeitos"
+      ],
+      "moon_cast": [
+        3,
+        -7.5,
+        0.06,
+        3,
+        0.04,
+        "Efeitos"
+      ],
+      "moon_pillar": [
+        2,
+        -6.0,
+        0.05,
+        3,
+        0.06,
+        "Efeitos"
+      ],
+      "moon_nova": [
+        1,
+        -5.5,
+        0.04,
+        2,
+        0.08,
+        "Efeitos"
+      ],
+      "moon_orbit": [
+        1,
+        -7.0,
+        0.03,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "moon_ray": [
+        3,
+        -9.0,
+        0.05,
+        4,
+        0.03,
+        "Efeitos"
+      ],
+      "glass_open": [
+        1,
+        -5.5,
+        0.03,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "glass_hit": [
+        5,
+        -7.5,
+        0.09,
+        4,
+        0.03,
+        "Efeitos"
+      ],
+      "eclipse_cast": [
+        1,
+        -6.5,
+        0.03,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "eclipse_pull": [
+        1,
+        -4.0,
+        0.0,
+        1,
+        0.3,
+        "Efeitos"
+      ],
+      "eclipse_burst": [
+        1,
+        -4.5,
+        0.03,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "needle": [
+        4,
+        -8.0,
+        0.09,
+        4,
+        0.03,
+        "Efeitos"
+      ],
+      "blood_whip": [
+        2,
+        -5.5,
+        0.06,
+        2,
+        0.05,
+        "Efeitos"
+      ],
+      "thorns": [
+        2,
+        -5.0,
+        0.05,
+        2,
+        0.08,
+        "Efeitos"
+      ],
+      "blood_burst": [
+        1,
+        -4.5,
+        0.05,
+        2,
+        0.06,
+        "Efeitos"
+      ],
+      "blood_waltz": [
+        1,
+        -5.5,
+        0.04,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "chains": [
+        1,
+        -5.5,
+        0.04,
+        1,
+        0.15,
+        "Efeitos"
+      ],
+      "blood_lance": [
+        1,
+        -5.0,
+        0.04,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "claw": [
+        3,
+        -6.5,
+        0.07,
+        3,
+        0.04,
+        "Efeitos"
+      ],
+      "arc": [
+        5,
+        -7.5,
+        0.09,
+        4,
+        0.03,
+        "Efeitos"
+      ],
+      "thunder_clap": [
+        2,
+        -5.0,
+        0.05,
+        2,
+        0.06,
+        "Efeitos"
+      ],
+      "thunder_near": [
+        3,
+        -5.0,
+        0.05,
+        3,
+        0.06,
+        "Efeitos"
+      ],
+      "blink": [
+        1,
+        -5.5,
+        0.04,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "cage": [
+        1,
+        -5.5,
+        0.03,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "abyss_rise": [
+        1,
+        -5.5,
+        0.03,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "abyss_crush": [
+        1,
+        -4.5,
+        0.03,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "special_ready": [
+        1,
+        -5.5,
+        0.0,
+        1,
+        0.5,
+        "Interface"
+      ],
+      "requiem_start": [
+        1,
+        -2.5,
+        0.0,
+        1,
+        0.5,
+        "Efeitos"
+      ],
+      "requiem_vanish": [
+        1,
+        -5.5,
+        0.02,
+        1,
+        0.2,
+        "Efeitos"
+      ],
+      "requiem_cut": [
+        4,
+        -5.0,
+        0.05,
+        6,
+        0.02,
+        "Efeitos"
+      ],
+      "requiem_end": [
+        1,
+        -2.0,
+        0.0,
+        1,
+        0.5,
+        "Efeitos"
+      ],
+      "eclipse_start": [
+        1,
+        -2.0,
+        0.0,
+        1,
+        0.5,
+        "Efeitos"
+      ],
+      "bell": [
+        1,
+        -5.0,
+        0.0,
+        3,
+        0.2,
+        "Efeitos"
+      ],
+      "spires": [
+        3,
+        -4.5,
+        0.03,
+        3,
+        0.1,
+        "Efeitos"
+      ],
+      "eclipse_final": [
+        1,
+        -1.5,
+        0.0,
+        1,
+        0.5,
+        "Efeitos"
+      ],
+      "step_wet": [
+        6,
+        -17.0,
+        0.12,
+        3,
+        0.07,
+        "Efeitos"
+      ],
+      "cloth": [
+        4,
+        -20.0,
+        0.1,
+        2,
+        0.1,
+        "Efeitos"
+      ],
+      "straw": [
+        4,
+        -11.0,
+        0.1,
+        3,
+        0.02,
+        "Efeitos"
+      ],
+      "draw": [
+        3,
+        -12.0,
+        0.05,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "sheathe": [
+        2,
+        -15.0,
+        0.05,
+        1,
+        0.1,
+        "Efeitos"
+      ],
+      "dummy_land": [
+        4,
+        -8.0,
+        0.07,
+        3,
+        0.04,
+        "Efeitos"
+      ],
+      "dummy_die": [
+        3,
+        -4.0,
+        0.05,
+        2,
+        0.05,
+        "Efeitos"
+      ],
+      "dummy_back": [
+        2,
+        -13.0,
+        0.05,
+        2,
+        0.05,
+        "Efeitos"
+      ],
+      "thunder": [
+        3,
+        -3.0,
+        0.08,
+        2,
+        0.5,
+        "Ambiente"
+      ],
+      "rank": [
+        3,
+        -9.0,
+        0.0,
+        2,
+        0.05,
+        "Interface"
+      ],
+      "ready": [
+        1,
+        -20.0,
+        0.0,
+        2,
+        0.05,
+        "Interface"
+      ],
+      "denied": [
+        1,
+        -16.0,
+        0.0,
+        1,
+        0.12,
+        "Interface"
+      ],
+      "task": [
+        1,
+        -12.0,
+        0.0,
+        3,
+        0.1,
+        "Interface"
+      ],
+      "ui_move": [
+        2,
+        -20.0,
+        0.03,
+        2,
+        0.03,
+        "Interface"
+      ],
+      "ui_accept": [
+        1,
+        -12.0,
+        0.0,
+        3,
+        0.03,
+        "Interface"
+      ],
+      "ui_back": [
+        1,
+        -14.0,
+        0.0,
+        2,
+        0.03,
+        "Interface"
+      ],
+      "ui_open": [
+        1,
+        -13.0,
+        0.0,
+        1,
+        0.05,
+        "Interface"
+      ],
+      "ui_equip": [
+        2,
+        -11.0,
+        0.04,
+        2,
+        0.05,
+        "Interface"
+      ],
+      "ui_start": [
+        1,
+        -5.0,
+        0.0,
+        1,
+        0.1,
+        "Interface"
+      ],
+      "swell": [
+        2,
+        -7.0,
+        0.0,
+        2,
+        0.2,
+        "Musica"
+      ],
+      "surge": [
+        3,
+        -7.0,
+        0.0,
+        2,
+        0.2,
+        "Musica"
+      ]
+    },
+    "MUSIC": {
+      "menu": -1.5,
+      "combo": -4.0
+    }
+  },
+  "scripts/enemies/enemy.gd": {
+    "State": {
+      "OFF": 0,
+      "EMERGE": 1,
+      "HUNT": 2,
+      "ATTACK": 3,
+      "STAGGER": 4,
+      "AIR": 5,
+      "DOWN": 6,
+      "RISE": 7,
+      "DEAD": 8
+    },
+    "LIFT_GRAVITY": 19.5,
+    "LAYER": 4,
+    "DISSOLVE": 1.25,
+    "TOKEN_PATIENCE": 1.8,
+    "ABYSS": -5.0,
+    "THREAT": [
+      {
+        "r": 0.84706,
+        "g": 0.82353,
+        "b": 0.76863,
+        "a": 1.0,
+        "hex": "d8d2c4ff"
+      },
+      {
+        "r": 0.9098,
+        "g": 0.76078,
+        "b": 0.35294,
+        "a": 1.0,
+        "hex": "e8c25aff"
+      },
+      {
+        "r": 1.0,
+        "g": 0.54118,
+        "b": 0.23529,
+        "a": 1.0,
+        "hex": "ff8a3cff"
+      },
+      {
+        "r": 1.0,
+        "g": 0.2,
+        "b": 0.27843,
+        "a": 1.0,
+        "hex": "ff3347ff"
+      }
+    ]
+  },
+  "scripts/enemies/flex.gd": {
+    "BONES": [
+      [
+        "spine_01",
+        0.25
+      ],
+      [
+        "spine_02",
+        0.35
+      ],
+      [
+        "spine_03",
+        0.45
+      ],
+      [
+        "neck_01",
+        0.35
+      ],
+      [
+        "head",
+        0.5
+      ]
+    ],
+    "LEAN": [
+      0.3,
+      0.35,
+      0.35
+    ],
+    "LOOK": [
+      0.0,
+      0.0,
+      0.0,
+      0.4,
+      0.6
+    ]
+  },
+  "scripts/enemies/hexes.gd": {
+    "ORB_SPEED": 9.5,
+    "ORB_LIFE": 3.4,
+    "PLAGUE_DELAY": 1.15
+  },
+  "scripts/fx/blade_trail.gd": {
+    "LIFE": 0.2,
+    "MIN_STEP": 0.04,
+    "COLUMNS": [
+      0.0,
+      0.05,
+      0.16,
+      0.45,
+      1.0
+    ]
+  },
+  "scripts/fx/fx.gd": {
+    "COLORS": {
+      "": {
+        "r": 0.86667,
+        "g": 0.89804,
+        "b": 1.0,
+        "a": 1.0,
+        "hex": "dde5ffff"
+      },
+      "heavy": {
+        "r": 1.0,
+        "g": 0.35294,
+        "b": 0.43529,
+        "a": 1.0,
+        "hex": "ff5a6fff"
+      },
+      "starter": {
+        "r": 0.56078,
+        "g": 0.82745,
+        "b": 1.0,
+        "a": 1.0,
+        "hex": "8fd3ffff"
+      },
+      "gun": {
+        "r": 1.0,
+        "g": 0.86667,
+        "b": 0.58039,
+        "a": 1.0,
+        "hex": "ffdd94ff"
+      }
+    },
+    "LAYER": 4
+  },
+  "scripts/fx/mage_art.gd": {
+    "UP": [
+      0.0,
+      1.0,
+      0.0
+    ]
+  },
+  "scripts/fx/spell_fx.gd": {
+    "LAYER": 4,
+    "MOON": {
+      "r": 0.66275,
+      "g": 0.78431,
+      "b": 1.0,
+      "a": 1.0,
+      "hex": "a9c8ffff"
+    },
+    "BLOOD": {
+      "r": 1.0,
+      "g": 0.1098,
+      "b": 0.20392,
+      "a": 1.0,
+      "hex": "ff1c34ff"
+    },
+    "STORM": {
+      "r": 0.65882,
+      "g": 0.39608,
+      "b": 1.0,
+      "a": 1.0,
+      "hex": "a865ffff"
+    },
+    "HEX": {
+      "r": 0.37255,
+      "g": 0.90196,
+      "b": 0.23529,
+      "a": 1.0,
+      "hex": "5fe63cff"
+    },
+    "SHADE": {
+      "r": 0.32941,
+      "g": 0.40784,
+      "b": 1.0,
+      "a": 1.0,
+      "hex": "5468ffff"
+    },
+    "SHAPES": "res://assets/magic/shapes.glb",
+    "SKULL": 1.35,
+    "EMIT": {
+      "mote": {
+        "n": 34,
+        "life": 1.3,
+        "size": [
+          0.045,
+          0.045
+        ],
+        "mat": "fx_particle",
+        "shape": 0.6,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 40.0,
+        "v": [
+          0.4,
+          2.2
+        ],
+        "g": [
+          0.0,
+          0.8,
+          0.0
+        ],
+        "turb": 1.2,
+        "burst": 0.8
+      },
+      "flame": {
+        "n": 14,
+        "life": 0.85,
+        "size": [
+          1.0,
+          1.0
+        ],
+        "mat": "wisp_fire",
+        "shape": 0.35,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 55.0,
+        "v": [
+          0.6,
+          2.4
+        ],
+        "g": [
+          0.0,
+          1.8,
+          0.0
+        ],
+        "scale": [
+          0.55,
+          1.5
+        ],
+        "spin": 90.0,
+        "burst": 0.85
+      },
+      "shade": {
+        "n": 14,
+        "life": 1.25,
+        "size": [
+          1.1,
+          1.1
+        ],
+        "mat": "wisp_shade",
+        "shape": 0.4,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 60.0,
+        "v": [
+          0.4,
+          1.8
+        ],
+        "g": [
+          0.0,
+          1.3,
+          0.0
+        ],
+        "scale": [
+          0.6,
+          1.7
+        ],
+        "spin": 70.0,
+        "burst": 0.7
+      },
+      "wake": {
+        "n": 26,
+        "life": 0.6,
+        "size": [
+          0.42,
+          0.42
+        ],
+        "mat": "wisp_shade",
+        "shape": 0.1,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 80.0,
+        "v": [
+          0.1,
+          0.7
+        ],
+        "g": [
+          0.0,
+          0.7,
+          0.0
+        ],
+        "scale": [
+          0.75,
+          1.15
+        ],
+        "spin": 120.0,
+        "burst": 0.0
+      },
+      "lick": {
+        "n": 22,
+        "life": 0.42,
+        "size": [
+          0.4,
+          0.4
+        ],
+        "mat": "wisp_fire",
+        "shape": 0.12,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 50.0,
+        "v": [
+          0.2,
+          1.1
+        ],
+        "g": [
+          0.0,
+          1.4,
+          0.0
+        ],
+        "scale": [
+          0.95,
+          0.45
+        ],
+        "spin": 160.0,
+        "burst": 0.2
+      },
+      "miasma": {
+        "n": 24,
+        "life": 1.15,
+        "size": [
+          0.85,
+          0.85
+        ],
+        "mat": "wisp_shade",
+        "shape": 0.5,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 42.0,
+        "v": [
+          0.5,
+          2.8
+        ],
+        "g": [
+          0.0,
+          1.1,
+          0.0
+        ],
+        "scale": [
+          0.55,
+          1.5
+        ],
+        "spin": 80.0,
+        "burst": 0.75
+      },
+      "blood": {
+        "n": 26,
+        "life": 0.75,
+        "size": [
+          0.05,
+          0.12
+        ],
+        "mat": "blood",
+        "shape": 0.06,
+        "dir": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "spread": 38.0,
+        "v": [
+          2.2,
+          7.5
+        ],
+        "g": [
+          0.0,
+          -13.0,
+          0.0
+        ],
+        "align": true,
+        "shrink": true,
+        "burst": 1.0
+      },
+      "petal": {
+        "n": 26,
+        "life": 1.9,
+        "size": [
+          0.085,
+          0.11
+        ],
+        "mat": "petal",
+        "shape": 0.5,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 85.0,
+        "v": [
+          1.2,
+          4.2
+        ],
+        "g": [
+          0.0,
+          -1.6,
+          0.0
+        ],
+        "turb": 2.2,
+        "spin": 260.0,
+        "tumble": true,
+        "damp": 2.2,
+        "burst": 0.95
+      },
+      "feather": {
+        "n": 14,
+        "life": 2.4,
+        "mesh": "pena",
+        "mat": "raven_flat",
+        "shape": 0.6,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 90.0,
+        "v": [
+          0.8,
+          3.0
+        ],
+        "g": [
+          0.0,
+          -1.1,
+          0.0
+        ],
+        "turb": 1.6,
+        "spin": 160.0,
+        "tumble": true,
+        "damp": 2.0,
+        "scale": [
+          1.0,
+          1.0
+        ],
+        "burst": 0.95
+      },
+      "raven": {
+        "n": 12,
+        "life": 1.15,
+        "mesh": "corvo",
+        "mat": "raven",
+        "shape": 0.45,
+        "dir": [
+          0.0,
+          0.55,
+          -1.0
+        ],
+        "spread": 60.0,
+        "v": [
+          6.0,
+          12.0
+        ],
+        "g": [
+          0.0,
+          2.0,
+          0.0
+        ],
+        "face": true,
+        "scale": [
+          0.75,
+          0.6
+        ],
+        "burst": 0.85
+      },
+      "glass": {
+        "n": 20,
+        "life": 1.2,
+        "mesh": "caco_b",
+        "mat": "glass",
+        "shape": 0.35,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 75.0,
+        "v": [
+          2.0,
+          7.0
+        ],
+        "g": [
+          0.0,
+          -9.0,
+          0.0
+        ],
+        "spin": 420.0,
+        "tumble": true,
+        "scale": [
+          0.34,
+          0.2
+        ],
+        "burst": 1.0
+      },
+      "debris": {
+        "n": 16,
+        "life": 1.1,
+        "mesh": "pedra",
+        "mat": "rubble",
+        "shape": 0.5,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 48.0,
+        "v": [
+          2.5,
+          8.0
+        ],
+        "g": [
+          0.0,
+          -15.0,
+          0.0
+        ],
+        "spin": 500.0,
+        "tumble": true,
+        "scale": [
+          1.0,
+          0.7
+        ],
+        "burst": 1.0
+      },
+      "suck": {
+        "n": 46,
+        "life": 0.85,
+        "size": [
+          0.03,
+          0.26
+        ],
+        "mat": "fx_particle",
+        "ring": 1.0,
+        "dir": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "spread": 180.0,
+        "v": [
+          0.0,
+          0.1
+        ],
+        "g": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radial": -7.0,
+        "align": true,
+        "burst": 0.0
+      },
+      "bolt_spark": {
+        "n": 22,
+        "life": 0.38,
+        "size": [
+          0.018,
+          0.22
+        ],
+        "mat": "fx_particle",
+        "shape": 0.08,
+        "dir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "spread": 110.0,
+        "v": [
+          3.0,
+          10.0
+        ],
+        "g": [
+          0.0,
+          -9.0,
+          0.0
+        ],
+        "align": true,
+        "shrink": true,
+        "burst": 1.0
+      }
+    },
+    "PURE": [
+      "bolt",
+      "sigil",
+      "shock",
+      "shock_flat"
+    ]
+  },
+  "scripts/horde/horde.gd": {
+    "Phase": {
+      "OFF": 0,
+      "BREATH": 1,
+      "FIGHT": 2,
+      "OVER": 3
+    },
+    "RANKS": [
+      {
+        "id": "vigilia",
+        "rank": "E",
+        "name": "Vigília",
+        "waves": 5,
+        "par": 90.0,
+        "count": 0.7,
+        "alive": 6,
+        "queue": [
+          1,
+          1
+        ],
+        "hp": 0.8,
+        "damage": 0.6,
+        "speed": 0.9,
+        "heal": 0.45,
+        "essence": 1.4,
+        "color": {
+          "r": 0.41569,
+          "g": 0.65882,
+          "b": 1.0,
+          "a": 1.0,
+          "hex": "6aa8ffff"
+        },
+        "text": "Poucos goblins, golpes leves e tempo para respirar. O lugar certo para aprender uma classe nova."
+      },
+      {
+        "id": "penitencia",
+        "rank": "C",
+        "name": "Penitência",
+        "waves": 6,
+        "par": 125.0,
+        "count": 1.0,
+        "alive": 9,
+        "queue": [
+          2,
+          1
+        ],
+        "hp": 1.0,
+        "damage": 1.0,
+        "speed": 1.0,
+        "heal": 0.35,
+        "essence": 1.0,
+        "color": {
+          "r": 0.60392,
+          "g": 0.41961,
+          "b": 1.0,
+          "a": 1.0,
+          "hex": "9a6bffff"
+        },
+        "text": "O desafio padrão: hordas mistas, orks a partir da segunda e um chefe no fim."
+      },
+      {
+        "id": "martirio",
+        "rank": "A",
+        "name": "Martírio",
+        "waves": 7,
+        "par": 170.0,
+        "count": 1.45,
+        "alive": 13,
+        "queue": [
+          3,
+          2
+        ],
+        "hp": 1.18,
+        "damage": 1.35,
+        "speed": 1.08,
+        "heal": 0.25,
+        "essence": 0.8,
+        "color": {
+          "r": 0.87843,
+          "g": 0.3098,
+          "b": 0.81569,
+          "a": 1.0,
+          "hex": "e04fd0ff"
+        },
+        "text": "Hordas grandes e agressivas. Três atacam de cada vez e pouca vida volta entre uma e outra."
+      },
+      {
+        "id": "apocalipse",
+        "rank": "S",
+        "name": "Apocalipse",
+        "waves": 8,
+        "par": 235.0,
+        "count": 2.0,
+        "alive": 18,
+        "queue": [
+          4,
+          2
+        ],
+        "hp": 1.35,
+        "damage": 1.7,
+        "speed": 1.15,
+        "heal": 0.15,
+        "essence": 0.6,
+        "color": {
+          "r": 1.0,
+          "g": 0.18431,
+          "b": 0.24706,
+          "a": 1.0,
+          "hex": "ff2f3fff"
+        },
+        "text": "Portões vermelhos: o dobro de monstros, golpes que derrubam em poucos erros e guarda de honra para o chefe."
+      }
+    ],
+    "GATES": [
+      [
+        [
+          -10.4,
+          0.0,
+          -14.4
+        ],
+        [
+          0.62,
+          0.0,
+          0.78
+        ]
+      ],
+      [
+        [
+          10.4,
+          0.0,
+          -14.4
+        ],
+        [
+          -0.62,
+          0.0,
+          0.78
+        ]
+      ],
+      [
+        [
+          10.4,
+          0.0,
+          16.6
+        ],
+        [
+          -0.62,
+          0.0,
+          -0.78
+        ]
+      ],
+      [
+        [
+          -7.4,
+          0.0,
+          17.0
+        ],
+        [
+          0.45,
+          0.0,
+          -0.89
+        ]
+      ]
+    ],
+    "CLASSES": [
+      "goblin_ladino",
+      "goblin_lanceiro",
+      "goblin_xama",
+      "ork_bruto",
+      "ork_berserker",
+      "ork_chefe"
+    ],
+    "FIRST_BREATH": 3.2,
+    "BREATH": 7.0
+  },
+  "scripts/horde/portal.gd": {
+    "RISE": 1.0,
+    "TEAR": 0.75,
+    "DEPTH": 6.6,
+    "HALF": 1.55,
+    "SPRING": 2.25
+  },
+  "scripts/player/camera_rig.gd": {
+    "Mode": {
+      "FOLLOW": 0,
+      "SHOWCASE": 1,
+      "MENU": 2
+    },
+    "MOUSE_SENS": 0.0024,
+    "STICK_SPEED": [
+      3.1,
+      2.1
+    ],
+    "CAMERA_LAYER": 8,
+    "RADIUS": 0.22
+  },
+  "scripts/player/hero_animator.gd": {
+    "GAIT": {
+      "walk_relaxed": 0.95,
+      "jog": 5.2,
+      "sprint": 7.5,
+      "crouch_walk": 0.9
+    }
+  },
+  "scripts/player/hero_visual.gd": {
+    "Item": {
+      "SHIRT": 1,
+      "TERNO": 2,
+      "COAT": 4,
+      "TROUSERS": 8,
+      "BOOTS": 16,
+      "GLOVES": 32
+    },
+    "STAFF_SCALE": 0.88,
+    "DYNAMIC_LAYER": 4,
+    "CATALOG": {
+      "hair": [
+        [
+          "careca",
+          "Careca"
+        ],
+        [
+          "short",
+          "Cabelo Curto"
+        ],
+        [
+          "mid",
+          "Cabelo Médio"
+        ],
+        [
+          "long",
+          "Cabelo Longo"
+        ]
+      ],
+      "chest": [
+        [
+          "nenhum",
+          "Sem Camisa"
+        ],
+        [
+          "camisa",
+          "Camisa Aberta"
+        ],
+        [
+          "terno",
+          "Terno"
+        ],
+        [
+          "sobretudo",
+          "Sobretudo"
+        ]
+      ],
+      "legs": [
+        [
+          "cueca",
+          "Cueca"
+        ],
+        [
+          "calca",
+          "Calça Social"
+        ]
+      ],
+      "boots": [
+        [
+          false,
+          "Descalço"
+        ],
+        [
+          true,
+          "Botas Urbanas"
+        ]
+      ],
+      "gloves": [
+        [
+          false,
+          "Sem Luvas"
+        ],
+        [
+          true,
+          "Luvas"
+        ]
+      ]
+    },
+    "DEFAULT_LOOK": {
+      "hair": "long",
+      "chest": "camisa",
+      "legs": "calca",
+      "boots": true,
+      "gloves": false,
+      "holster": true
+    }
+  },
+  "scripts/player/player.gd": {
+    "State": {
+      "GROUND": 0,
+      "CROUCH": 1,
+      "AIR": 2,
+      "DASH": 3,
+      "LATCH": 4
+    },
+    "HEIGHT_STAND": 1.8,
+    "HEIGHT_CROUCH": 1.15,
+    "LATCH_LAYER": 16,
+    "ENEMY_LAYER": 4,
+    "DODGE_GRACE": 0.1,
+    "KNOCK_TIME": 0.72,
+    "KNOCK_CANCEL": 0.26,
+    "WEAPONS": [
+      "sword_1m",
+      "sword_2m",
+      "sword_heavy",
+      "staff",
+      "ring",
+      "glove"
+    ],
+    "CLASSES": {
+      "guerreiro": {
+        "name": "Guerreiro",
+        "hp": 130,
+        "weapon": "sword_2m",
+        "setting": "player/weapon",
+        "text": "Espadas, pistolas e contato direto. Mais vida e dano alto de perto."
+      },
+      "mago": {
+        "name": "Mago",
+        "hp": 115,
+        "weapon": "staff",
+        "setting": "player/focus",
+        "text": "Cajado, anel e manopla. Cada foco tem seu combo e quatro magias; menos vida, mais alcance e área."
+      }
+    }
+  },
+  "scripts/player/procedural_rig.gd": {
+    "ARM_REACH": 0.94,
+    "FOOT_HEIGHT": 0.085
+  },
+  "scripts/ui/credits_screen.gd": {
+    "TEXT": [
+      [
+        "#",
+        "Projeto Mind"
+      ],
+      [
+        "",
+        "Demo de ação em terceira pessoa, reconstruída em Godot a partir do protótipo original em Three.js."
+      ],
+      [
+        "#",
+        "Personagem"
+      ],
+      [
+        "",
+        "Corpo, rosto e parte das roupas: MakeHuman e MPFB2 (recursos CC0)"
+      ],
+      [
+        "",
+        "Terno e luvas: MRT (CC0)"
+      ],
+      [
+        "",
+        "Cabelo longo: o4saken_long01, por 04saken (CC BY 4.0, modificado)"
+      ],
+      [
+        "",
+        "Cabelos médio e curto: elvs_that_80s_babe_hair e elvs_maxwell_hair, por Elvaerwyn (CC BY, modificados)"
+      ],
+      [
+        "",
+        "Sobretudo e botas: Mindfront (Sweden) (CC BY 4.0, modificados)"
+      ],
+      [
+        "",
+        "Animações: Mesh2Motion (CC0), readaptadas ao esqueleto do jogo"
+      ],
+      [
+        "#",
+        "Inimigos"
+      ],
+      [
+        "",
+        "Corpos-base: MakeHuman e MPFB2 (CC0), esculpidos para o jogo  ·  Animações: Mesh2Motion (CC0), readaptadas"
+      ],
+      [
+        "",
+        "Presas, armas, armaduras, texturas e portais: modelagem e pintura próprias"
+      ],
+      [
+        "#",
+        "Cenário"
+      ],
+      [
+        "",
+        "Texturas e objetos digitalizados: Poly Haven (CC0)"
+      ],
+      [
+        "",
+        "Catedral, prédios, armas, focos do Mago, bonecos e ornamentos da interface: modelagem própria em Blender"
+      ],
+      [
+        "#",
+        "Música"
+      ],
+      [
+        "",
+        "Réquiem em Dó Menor: composição própria, em oito intensidades que acompanham o combo"
+      ],
+      [
+        "",
+        "Bateria: MuldjordKit, por Lars Muldjord / DrumGizmo (CC BY 4.0, mixada)"
+      ],
+      [
+        "",
+        "Guitarras: Guitar-TECHS, por Pedroza, Abreu, Corey e Roman (CC BY 4.0, reafinadas e amplificadas)"
+      ],
+      [
+        "",
+        "Baixo e voz: Karoryfer Samples (CC0)  ·  Piano: Splendid Grand Piano, por AKAI (domínio público)"
+      ],
+      [
+        "",
+        "Órgão, cordas, cravo, harpa, sinos e tímpanos: VCSL e VSCO 2 CE, por Versilian Studios (CC0)"
+      ],
+      [
+        "",
+        "Menu: Cathedral, por Umplix (CC0)"
+      ],
+      [
+        "#",
+        "Sons"
+      ],
+      [
+        "",
+        "Free Firearm Sound Library: Still North Media  ·  Swishes: artisticdude"
+      ],
+      [
+        "",
+        "Fantasy Weapons and Apparel: Vehicle  ·  Espadas: StarNinjas"
+      ],
+      [
+        "",
+        "Bibliotecas de metal, madeira, RPG, quebra e água: rubberduck"
+      ],
+      [
+        "",
+        "35 wooden cracks: Independent.nu  ·  Different steps: TinyWorlds  ·  Chuva: Kresiek The Furry"
+      ],
+      [
+        "",
+        "Golpes, trovões, vidro, sinos, vozes e animais: 105 gravações de 75 autores do Freesound, pela coleção FSD50K"
+      ],
+      [
+        "",
+        "Todos em CC0, obtidos em OpenGameArt.org e Freesound.org; a lista completa está em CREDITOS.md"
+      ],
+      [
+        "#",
+        "Fontes"
+      ],
+      [
+        "",
+        "UnifrakturCook: j. 'mach' wust e Peter Wiegel  ·  New Rocker: Pablo Impallari, Brenda Gallo e Rodrigo Fuenzalida"
+      ],
+      [
+        "",
+        "Grenze e Grenze Gotisch: Omnibus-Type (todas em SIL OFL 1.1)"
+      ],
+      [
+        "#",
+        "Tecnologia"
+      ],
+      [
+        "",
+        "Godot Engine (MIT)  ·  Blender (GPL, usado só como ferramenta)"
+      ]
+    ]
+  },
+  "scripts/ui/gate_menu.gd": {
+    "STATS": [
+      [
+        "Hordas",
+        0.0,
+        8.0
+      ],
+      [
+        "Inimigos",
+        0.5,
+        2.1
+      ],
+      [
+        "Força",
+        0.4,
+        1.8
+      ],
+      [
+        "Resistência",
+        0.6,
+        1.45
+      ]
+    ]
+  },
+  "scripts/ui/hud.gd": {
+    "NAME_AIM": 22.0
+  },
+  "scripts/ui/loading_screen.gd": {
+    "TIPS": [
+      "Esquiva seguida de golpe dispara o Iniciador, que lança o alvo e já conta como primeiro passo do combo.",
+      "Alternar golpes, tiros e habilidades sobe o estilo mais rápido do que repetir o mesmo ataque.",
+      "Alvos no ar rendem 30% mais estilo. Mantenha-os flutuando.",
+      "Esquivar no último instante atravessa o golpe, rende estilo e enche o Especial.",
+      "O círculo vermelho no chão se enche até a hora da pancada. Saia dele antes de fechar.",
+      "A onda de choque do Senhor da Guerra corre rente ao chão: pule.",
+      "O Xamã foge de perto e amaldiçoa de longe. Derrube-o primeiro.",
+      "Um golpe forte derrubou você? A esquiva levanta o personagem mais cedo.",
+      "Cada golpe rende pontos de combo. Com 100, o Especial está pronto.",
+      "No arsenal você troca de classe: o Guerreiro luta colado, o Mago limpa grupos de longe.",
+      "O Anel da Rosa devolve parte do dano como vida. A Manopla da Tempestade absorve parte dos golpes.",
+      "Enquanto giram, as luas da Órbita Lunar seguram parte dos golpes.",
+      "O Sol Negro junta os inimigos no mesmo ponto. Guarde a Chuva de Vitrais para logo depois."
+    ]
+  },
+  "scripts/ui/setting_row.gd": {
+    "Kind": {
+      "TOGGLE": 0,
+      "CHOICE": 1,
+      "SLIDER": 2,
+      "BIND": 3
+    },
+    "TRACK": 260.0
+  },
+  "scripts/ui/ui_kit.gd": {
+    "PANEL": {
+      "r": 0.036,
+      "g": 0.025,
+      "b": 0.031,
+      "a": 0.9,
+      "hex": "090608e6"
+    },
+    "IVORY": {
+      "r": 0.9451,
+      "g": 0.90196,
+      "b": 0.81176,
+      "a": 1.0,
+      "hex": "f1e6cfff"
+    },
+    "TEXT": {
+      "r": 0.8549,
+      "g": 0.81176,
+      "b": 0.73333,
+      "a": 1.0,
+      "hex": "dacfbbff"
+    },
+    "MUTED": {
+      "r": 0.61176,
+      "g": 0.56078,
+      "b": 0.50196,
+      "a": 1.0,
+      "hex": "9c8f80ff"
+    },
+    "CRIMSON": {
+      "r": 0.6902,
+      "g": 0.1098,
+      "b": 0.20392,
+      "a": 1.0,
+      "hex": "b01c34ff"
+    },
+    "CRIMSON_HOT": {
+      "r": 0.93333,
+      "g": 0.26667,
+      "b": 0.34902,
+      "a": 1.0,
+      "hex": "ee4459ff"
+    },
+    "MOON": {
+      "r": 0.66275,
+      "g": 0.76863,
+      "b": 1.0,
+      "a": 1.0,
+      "hex": "a9c4ffff"
+    },
+    "GOLD": {
+      "r": 0.82745,
+      "g": 0.6549,
+      "b": 0.36471,
+      "a": 1.0,
+      "hex": "d3a75dff"
+    },
+    "MOSS": {
+      "r": 0.56078,
+      "g": 0.83922,
+      "b": 0.64314,
+      "a": 1.0,
+      "hex": "8fd6a4ff"
+    },
+    "MOUSE": {
+      "LMB": [
+        -1,
+        "Esquerdo"
+      ],
+      "RMB": [
+        1,
+        "Direito"
+      ],
+      "MMB": [
+        0,
+        "Meio"
+      ]
+    },
+    "PAD": {
+      "←": [
+        -1.0,
+        0.0
+      ],
+      "→": [
+        1.0,
+        0.0
+      ],
+      "↑": [
+        0.0,
+        -1.0
+      ],
+      "↓": [
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "scripts/ui/world_overlay.gd": {
+    "MAX_NUMBERS": 40,
+    "STYLE": {
+      "": [
+        38,
+        "f1e6cf"
+      ],
+      "heavy": [
+        56,
+        "ff4a5c"
+      ],
+      "starter": [
+        50,
+        "9db9ff"
+      ],
+      "gun": [
+        29,
+        "f0c070"
+      ],
+      "tick": [
+        24,
+        "e6d2ff"
+      ]
+    },
+    "NAME_RANGE": 17.0
+  },
+  "scripts/world/world.gd": {
+    "RAIN_MAX": 5200,
+    "SPLASH_MAX": 1400
+  }
+}
