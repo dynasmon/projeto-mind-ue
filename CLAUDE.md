@@ -2,6 +2,9 @@
 
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
+## Estado
+Fases 0 e 1 fechadas em 26/12/2026: compila, abre, o MCP cria atores e os testes rodam pela linha de comando. Próxima: Fase 2 (dados e praça). Atualizar esta linha ao fechar cada fase.
+
 ## Onde está cada coisa
 - **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
 - **Bugs medidos e melhorias:** `C:\Users\natha\Project-Mind\migracao-ue\CORRECOES.md`. Ao portar uma função, portar a versão corrigida, que está em `correcoes-godot.patch`.
@@ -22,6 +25,14 @@ powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
 - `Content/Mind/`: tudo que é próprio ou livre (CC0). Pacotes de loja ficam nas pastas deles, fora de `Mind/`.
 - Testes: `ProjetoMind.<Grupo>.<Assunto>.<Caso>`. O filtro `ProjetoMind` roda todos.
 - `Config/DefaultEngine.ini` tem os mesmos padrões gráficos que a 5.8 grava em um projeto novo. Substrate e a faixa de luminância não mudam no meio do projeto.
+
+## Trabalhar no editor pelo MCP
+- Enviar **todos** os parâmetros, inclusive os opcionais (`null`, `""` ou `[]`). Sem eles a chamada é recusada.
+- Salvar o nível: `AssetTools.save_assets` com o caminho dele. `save_actor` só serve para níveis com um arquivo por ator.
+- Ver o resultado: `EditorAppToolset.CaptureViewport` (câmera à escolha) ou `CaptureEditorImage` (janela inteira).
+- Testar sem fechar o editor: `AutomationTestToolset.DiscoverTests` e depois `RunTests`.
+- Plano B, sem MCP: `UnrealEditor-Cmd.exe <projeto> -ExecutePythonScript=<arquivo.py> -unattended -nosplash -nosound -nopause`.
+- Malha `.glb` entra com os eixos e o tamanho certos, sem ajuste (conferido com `large_castle_door.glb`). Os `.glb` do pacote não trazem textura.
 
 ## Regras de trabalho
 - Commits sem linha de coautor. Só enviar ao GitHub quando o usuário pedir.
