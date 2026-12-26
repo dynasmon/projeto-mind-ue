@@ -1,0 +1,34 @@
+#pragma once
+
+// Os materiais da praça repetem as contas dos shaders originais (godot/shaders/*.gdshader), nos eixos e metros da Godot.
+// Só a entrada (posições) e a saída (normais) passam pelas trocas daqui.
+
+/** Posição da Unreal, em cm, para metros e eixos da Godot (Y para cima). */
+float3 MindMeters(float3 Position)
+{
+	return Position.xzy * 0.01;
+}
+
+/** Direção de um motor para o outro. A mesma troca serve nos dois sentidos. */
+float3 MindAxes(float3 Direction)
+{
+	return Direction.xzy;
+}
+
+/** `SPECULAR` da Godot (F0 = 0,16 s²) para o `Specular` da Unreal (F0 = 0,08 s). */
+float MindSpecular(float Specular)
+{
+	return 2.0 * Specular * Specular;
+}
+
+/** A Unreal guarda a cor de vértice em sRGB; os pesos do original são lineares. */
+float3 MindVertexWeights(float3 VertexColor)
+{
+	return VertexColor <= 0.04045 ? VertexColor / 12.92 : pow((VertexColor + 0.055) / 1.055, 2.4);
+}
+
+/** Normal da textura mais ou menos marcada: 0 é liso, 1 é a textura, acima disso exagera. */
+float3 MindNormalStrength(float3 Normal, float Strength)
+{
+	return normalize(lerp(float3(0.0, 0.0, 1.0), Normal, Strength));
+}

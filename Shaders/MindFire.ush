@@ -1,0 +1,61 @@
+#pragma once
+
+#include "/Project/MindCommon.ush"
+
+// coals.gdshader: brasas do braseiro.
+float3 MindCoals(float NoiseA, float NoiseB)
+{
+	const float N = NoiseA * NoiseB * 2.2;
+	return lerp(float3(0.7, 0.06, 0.01), float3(1.0, 0.42, 0.08), N) * (0.5 + N * 3.5);
+}
+
+/** UV das duas leituras do ruído, uma em XY e outra em ZW. */
+float4 MindCoalsUv(float3 WorldPosition, float Time)
+{
+	const float2 P = MindMeters(WorldPosition).xz;
+	return float4(P * 0.9 + Time * 0.05, P.yx * 1.7 - Time * 0.03);
+}
+
+// flame.gdshader: chama em um plano só, que gira no eixo vertical para a câmera. Tamanho em metros.
+float3 MindFlameOffset(float2 Uv, float3 Pivot, float3 CameraPosition, float3 WorldPosition, float2 Size)
+{
+	const float3 Right = normalize(cross(float3(0.0, 1.0, 0.0), MindAxes(CameraPosition - Pivot)));
+	const float3 Corner = Right * (Uv.x - 0.5) * Size.x + float3(0.0, (1.0 - Uv.y) * Size.y, 0.0);
+	return Pivot + MindAxes(Corner) * 100.0 - WorldPosition;
+}
+
+/** UV das duas leituras do ruído: chama larga em XY, línguas finas em ZW. */
+float4 MindFlameNoiseUv(float2 Uv, float Time, float Seed)
+{
+	const float2 P = float2(Uv.x - 0.5, 1.0 - Uv.y);
+	const float T = Time * 0.85 + Seed * 7.3;
+	return float4(P.x * 0.55 + Seed, P.y * 0.42 - T * 0.55, P.x * 1.25 - Seed, P.y * 0.85 - T * 0.95);
+}
+
+float3 MindFlame(float2 Uv, float NoiseWide, float NoiseFine, float Energy, out float Opacity)
+{
+	const float2 P = float2(Uv.x - 0.5, 1.0 - Uv.y);
+	const float N = NoiseWide * 0.62 + NoiseFine * 0.38;
+	const float X = P.x + (N - 0.5) * 0.42 * P.y;
+	const float Width = lerp(0.40, 0.03, pow(saturate(P.y), 0.72)) * smoothstep(-0.02, 0.10, P.y);
+	float F = 1.0 - smoothstep(Width * 0.25, Width + 0.05, abs(X));
+	F *= smoothstep(P.y * 0.95 - 0.10, P.y * 0.95 + 0.30, N + 0.14) * smoothstep(1.0, 0.55, P.y);
+	float3 C = lerp(float3(0.85, 0.10, 0.02), float3(1.0, 0.44, 0.10), smoothstep(0.10, 0.55, F));
+	C = lerp(C, float3(1.0, 0.86, 0.52), smoothstep(0.55, 1.0, F * (1.15 - P.y * 0.6)));
+	Opacity = saturate(F * 1.2);
+	return C * Energy * (0.4 + F);
+}
+
+// light_cone.gdshader: feixe falso dos lampiões, para quando a neblina volumétrica estiver desligada.
+float2 MindLightConeUv(float3 WorldPosition, float Time)
+{
+	const float3 P = MindMeters(WorldPosition);
+	return P.xz * 0.12 + float2(Time * 0.02, P.y * 0.1 - Time * 0.03);
+}
+
+float MindLightCone(float2 Uv, float3 Normal, float3 ToCamera, float Noise, float Strength)
+{
+	const float Facing = pow(abs(dot(Normal, ToCamera)), 1.8);
+	const float Length = pow(1.0 - Uv.y, 1.35) * smoothstep(0.0, 0.05, Uv.y);
+	return Facing * Length * Strength * lerp(0.6, 1.25, Noise);
+}

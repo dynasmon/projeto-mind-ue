@@ -1,0 +1,468 @@
+{
+ "Aderecos/ArCondicionado": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado10": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado2": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado3": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado4": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado5": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado6": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado7": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado8": {
+  "layers": 2.0
+ },
+ "Aderecos/ArCondicionado9": {
+  "layers": 2.0
+ },
+ "Aderecos/Arandela": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.6,
+  "layers": 2.0
+ },
+ "Aderecos/Arandela2": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.6,
+  "layers": 2.0
+ },
+ "Aderecos/Arandela3": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.6,
+  "layers": 2.0
+ },
+ "Aderecos/Arandela4": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.6,
+  "layers": 2.0
+ },
+ "Aderecos/Arandela5": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.6,
+  "layers": 2.0
+ },
+ "Aderecos/Arandela6": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.6,
+  "layers": 2.0
+ },
+ "Aderecos/Refletor": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.9,
+  "layers": 2.0
+ },
+ "Aderecos/Refletor2": {
+  "instance_shader_parameters/lamp_color": [
+   0.7254902,
+   0.8156863,
+   1.0,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.9,
+  "layers": 2.0
+ },
+ "Aderecos/Refletor3": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.9,
+  "layers": 2.0
+ },
+ "Aderecos/Refletor4": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.47843137,
+   0.3529412,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 0.9,
+  "layers": 2.0
+ },
+ "Aderecos/TampaBueiro": {
+  "cast_shadow": 0.0
+ },
+ "Aderecos/TampaBueiro2": {
+  "cast_shadow": 0.0
+ },
+ "Aderecos/TampaBueiro3": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Catedral": {
+  "layers": 2.0
+ },
+ "Cenario/Chao_00": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_01": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_02": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_03": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_10": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_11": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_12": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_13": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_20": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_21": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_22": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/Chao_23": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/PortaCentral": {
+  "layers": 2.0
+ },
+ "Cenario/PortaCentral2": {
+  "layers": 2.0
+ },
+ "Cenario/PortaLateral": {
+  "layers": 2.0
+ },
+ "Cenario/PortaLateral2": {
+  "layers": 2.0
+ },
+ "Cenario/PortaLateral3": {
+  "layers": 2.0
+ },
+ "Cenario/PortaLateral4": {
+  "layers": 2.0
+ },
+ "Cenario/Portao": {
+  "layers": 2.0
+ },
+ "Cenario/Predio_E1": {
+  "layers": 2.0,
+  "lod_bias": 0.8
+ },
+ "Cenario/Predio_E2": {
+  "layers": 2.0,
+  "lod_bias": 0.8
+ },
+ "Cenario/Predio_E3": {
+  "layers": 2.0,
+  "lod_bias": 0.8
+ },
+ "Cenario/Predio_S1": {
+  "layers": 2.0,
+  "lod_bias": 0.8
+ },
+ "Cenario/Predio_S2": {
+  "layers": 2.0,
+  "lod_bias": 0.8
+ },
+ "Cenario/Predio_W1": {
+  "layers": 2.0,
+  "lod_bias": 0.8
+ },
+ "Cenario/Predio_W2": {
+  "layers": 2.0,
+  "lod_bias": 0.8
+ },
+ "Cenario/Predio_W3": {
+  "layers": 2.0,
+  "lod_bias": 0.8
+ },
+ "Cenario/cables": {
+  "cast_shadow": 0.0,
+  "layers": 2.0
+ },
+ "Cenario/fire_escape": {
+  "layers": 2.0
+ },
+ "Cenario/fire_escape2": {
+  "layers": 2.0
+ },
+ "Cenario/sidewalk": {
+  "cast_shadow": 0.0
+ },
+ "Cenario/skyline": {
+  "cast_shadow": 0.0,
+  "layers": 2.0
+ },
+ "Cenario/walls": {
+  "layers": 2.0
+ },
+ "Chuva": {
+  "cast_shadow": 0.0,
+  "layers": 4.0
+ },
+ "Colisao24": {
+  "collision_layer": 25.0
+ },
+ "Colisao8": {
+  "collision_layer": 9.0
+ },
+ "ContraluzRubra": {
+  "sky_mode": 1.0
+ },
+ "Lua": {
+  "directional_shadow_max_distance": 32.0,
+  "directional_shadow_mode": 1.0,
+  "directional_shadow_split_1": 0.28,
+  "light_angular_distance": 0.6,
+  "shadow_blur": 1.2,
+  "shadow_caster_mask": 5.0
+ },
+ "Luzes/@SpotLight3D@2": {
+  "light_cull_mask": 2.0,
+  "spot_angle_attenuation": 0.6
+ },
+ "Luzes/@SpotLight3D@3": {
+  "light_cull_mask": 2.0,
+  "spot_angle_attenuation": 0.6
+ },
+ "Luzes/@SpotLight3D@4": {
+  "light_cull_mask": 2.0,
+  "spot_angle_attenuation": 0.6
+ },
+ "Luzes/Braseiro/Chama": {
+  "cast_shadow": 0.0,
+  "extra_cull_margin": 1.0,
+  "shader_parameter/seed": 0.77
+ },
+ "Luzes/Braseiro2/Chama": {
+  "cast_shadow": 0.0,
+  "extra_cull_margin": 1.0,
+  "shader_parameter/seed": 0.31
+ },
+ "Luzes/FocoFachada": {
+  "light_cull_mask": 2.0,
+  "spot_angle_attenuation": 0.6
+ },
+ "Luzes/Lampiao1": {
+  "instance_shader_parameters/lamp_color": [
+   0.6,
+   0.72156864,
+   1.0,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 1.0
+ },
+ "Luzes/Lampiao1/Feixe": {
+  "cast_shadow": 0.0,
+  "shader_parameter/color": [
+   0.6,
+   0.72156864,
+   1.0,
+   1.0
+  ]
+ },
+ "Luzes/Lampiao1/Foco": {
+  "light_size": 0.08,
+  "shadow_blur": 1.4,
+  "shadow_caster_mask": 1048575.0,
+  "spot_angle_attenuation": 0.9
+ },
+ "Luzes/Lampiao2": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 1.0
+ },
+ "Luzes/Lampiao2/Feixe": {
+  "cast_shadow": 0.0,
+  "shader_parameter/color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ]
+ },
+ "Luzes/Lampiao2/Foco": {
+  "light_size": 0.08,
+  "shadow_blur": 1.4,
+  "shadow_caster_mask": 1048575.0,
+  "spot_angle_attenuation": 0.9
+ },
+ "Luzes/Lampiao3": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 1.0
+ },
+ "Luzes/Lampiao3/Feixe": {
+  "cast_shadow": 0.0,
+  "shader_parameter/color": [
+   1.0,
+   0.7764706,
+   0.5019608,
+   1.0
+  ]
+ },
+ "Luzes/Lampiao3/Foco": {
+  "light_size": 0.08,
+  "shadow_blur": 1.4,
+  "shadow_caster_mask": 1048575.0,
+  "spot_angle_attenuation": 0.9
+ },
+ "Luzes/Lampiao4": {
+  "instance_shader_parameters/lamp_color": [
+   0.6,
+   0.72156864,
+   1.0,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 1.0
+ },
+ "Luzes/Lampiao4/Feixe": {
+  "cast_shadow": 0.0,
+  "shader_parameter/color": [
+   0.6,
+   0.72156864,
+   1.0,
+   1.0
+  ]
+ },
+ "Luzes/Lampiao4/Foco": {
+  "light_size": 0.08,
+  "shadow_blur": 1.4,
+  "shadow_caster_mask": 1048575.0,
+  "spot_angle_attenuation": 0.9
+ },
+ "Luzes/Lampiao5": {
+  "instance_shader_parameters/lamp_color": [
+   1.0,
+   0.3529412,
+   0.41568628,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 1.0
+ },
+ "Luzes/Lampiao5/Feixe": {
+  "cast_shadow": 0.0,
+  "shader_parameter/color": [
+   1.0,
+   0.3529412,
+   0.41568628,
+   1.0
+  ]
+ },
+ "Luzes/Lampiao5/Foco": {
+  "light_size": 0.08,
+  "shadow_blur": 1.4,
+  "shadow_caster_mask": 1048575.0,
+  "spot_angle_attenuation": 0.9
+ },
+ "Luzes/Lampiao6": {
+  "instance_shader_parameters/lamp_color": [
+   0.6,
+   0.72156864,
+   1.0,
+   1.0
+  ],
+  "instance_shader_parameters/lamp_power": 1.0
+ },
+ "Luzes/Lampiao6/Feixe": {
+  "cast_shadow": 0.0,
+  "shader_parameter/color": [
+   0.6,
+   0.72156864,
+   1.0,
+   1.0
+  ]
+ },
+ "Luzes/Lampiao6/Foco": {
+  "light_size": 0.08,
+  "shadow_blur": 1.4,
+  "shadow_caster_mask": 1048575.0,
+  "spot_angle_attenuation": 0.9
+ },
+ "Luzes/LuzRosacea": {
+  "spot_angle_attenuation": 0.25
+ },
+ "Respingos": {
+  "cast_shadow": 0.0,
+  "layers": 4.0
+ },
+ "Sonda": {
+  "ambient_mode": 0.0,
+  "box_projection": true,
+  "cull_mask": 1048571.0,
+  "max_distance": 90.0,
+  "mesh_lod_threshold": 4.0,
+  "origin_offset": [
+   0.0,
+   -0.6,
+   0.0
+  ],
+  "size": [
+   38.4,
+   34.0,
+   50.0
+  ]
+ }
+}

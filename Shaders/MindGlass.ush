@@ -1,0 +1,86 @@
+#pragma once
+
+#include "/Project/MindCommon.ush"
+
+// stained_glass.gdshader: vitral aceso por dentro. O alfa separa o vidro (1) do chumbo (0).
+float3 MindStainedGlass(
+	float4 Glass, float NoiseSlow, float NoiseFixed, float Energy, float Flicker, float Flash,
+	out float3 BaseColor, out float Metallic, out float Specular, out float Roughness)
+{
+	const float Mask = smoothstep(0.25, 0.75, Glass.a);
+	const float Glow = lerp(1.0 - Flicker, 1.0 + Flicker, NoiseSlow) * (0.72 + 0.56 * NoiseFixed);
+	BaseColor = lerp(0.02, Glass.rgb * 0.25, Mask);
+	Metallic = 1.0 - Mask;
+	Specular = MindSpecular(0.6);
+	Roughness = lerp(0.45, 0.10, Mask);
+	return Glass.rgb * Mask * Energy * Glow * (1.0 + Flash * 0.8);
+}
+
+float MindWindowHash(float N, float Seed)
+{
+	return frac(sin(N * 127.1 + Seed * 3.7) * 43758.5453);
+}
+
+// window.gdshader: cada módulo de 3 m da fachada mostra um cômodo com profundidade, sem geometria a mais.
+// Posições e normal no espaço da malha.
+float3 MindWindow(float3 LocalPosition, float3 LocalCamera, float3 LocalNormal, float3 Room, float LitChance, float Energy, float Seed, float3 WarmA, float3 WarmB, float3 Cold)
+{
+	const float3 Position = MindMeters(LocalPosition);
+	const float3 View = MindMeters(LocalPosition - LocalCamera);
+	const float3 N = MindAxes(LocalNormal);
+	const bool bSide = abs(N.x) > 0.5;
+
+	const float2 P = (bSide ? float2(-Position.z * sign(N.x), Position.y) : Position.xy) + float2(Room.x * 50.0, 0.0);
+	const float3 D = normalize(bSide ? float3(-View.z * sign(N.x), View.y, abs(View.x)) : float3(View.xy, abs(View.z)));
+	const float2 Cell = floor(P / Room.xy);
+	const float Id = Cell.x + Cell.y * 57.0 + (bSide ? 431.0 : 0.0);
+	const float2 Local = P - Cell * Room.xy;
+
+	// onde o olhar bate: parede do lado, piso ou teto, fundo
+	const float3 Inv = 1.0 / max(abs(D), 1e-4);
+	const float Tx = (D.x > 0.0 ? Room.x - Local.x : Local.x) * Inv.x;
+	const float Ty = (D.y > 0.0 ? Room.y - Local.y : Local.y) * Inv.y;
+	const float Tz = Room.z * Inv.z;
+	const float T = min(min(Tx, Ty), Tz);
+	const float3 Hit = float3(Local, 0.0) + D * T;
+
+	const float Rnd = MindWindowHash(Id, Seed);
+	const float Rnd2 = MindWindowHash(Id + 17.3, Seed);
+	const float Rnd3 = MindWindowHash(Id + 91.7, Seed);
+	const float3 Wall = lerp(float3(0.55, 0.42, 0.32), float3(0.42, 0.45, 0.50), Rnd2);
+	float3 C = Wall;
+	if (T == Tz)
+	{
+		// quadro e móvel no fundo
+		const float2 Frame = abs(Hit.xy - float2(Room.x * (0.35 + 0.3 * Rnd3), 1.55));
+		C *= 0.82;
+		C = lerp(C, float3(0.12, 0.07, 0.05), step(Frame.x, 0.42) * step(Frame.y, 0.30));
+		C = lerp(C, float3(0.16, 0.10, 0.07), step(Hit.y, 0.95) * step(abs(Hit.x - Room.x * (0.5 + 0.25 * (Rnd2 - 0.5))), 0.7));
+	}
+	else if (T == Ty)
+	{
+		C = D.y > 0.0 ? Wall * 1.25 : float3(0.20, 0.12, 0.08);
+	}
+
+	const float3 Lamp = float3(Room.x * 0.5, Room.y - 0.55, Room.z * 0.5);
+	const float3 ToLamp = Hit - Lamp;
+	const float3 LampColor = lerp(lerp(WarmA, WarmB, Rnd2), Cold, step(0.86, Rnd3));
+	float3 Lit = C * LampColor * 1.5 / (0.55 + dot(ToLamp, ToLamp) * 0.55);
+	const float3 Nearest = float3(Local, 0.0) + D * clamp(dot(Lamp - float3(Local, 0.0), D), 0.0, 9.0);
+	Lit += LampColor * smoothstep(0.20, 0.10, distance(Nearest, Lamp)) * 2.0;
+
+	// cortinas
+	const float Open = lerp(0.12, 0.52, Rnd3);
+	const float Curtain = step(Open, abs(frac(Local.x / Room.x) - 0.5) * 2.0) * step(0.25, Rnd2);
+	const float Fold = 0.72 + 0.28 * sin(Local.x * 42.0 + sin(Local.y * 2.0));
+	Lit = lerp(Lit, LampColor * lerp(float3(0.55, 0.16, 0.12), float3(0.62, 0.52, 0.40), step(0.6, Rnd3)) * Fold * 0.42, Curtain);
+	return lerp(float3(0.012, 0.015, 0.022) * 0.4, Lit * Energy, step(1.0 - LitChance, Rnd));
+}
+
+// lamp_glass.gdshader: vidro e lâmpada das luminárias, com a cor de cada uma.
+float3 MindLampGlass(float3 Normal, float3 ToCamera, float FrontFace, float3 LampColor, float LampPower, float Energy, float IsBulb, out float3 BaseColor)
+{
+	const float Facing = FrontFace > 0.0 ? pow(saturate(dot(Normal, ToCamera)), 0.8) : 0.0;
+	BaseColor = LampColor * 0.2;
+	return lerp(LampColor, 1.0, IsBulb > 0.5 ? 0.45 : 0.12 * Facing) * Energy * LampPower * lerp(0.55, 1.0, Facing);
+}

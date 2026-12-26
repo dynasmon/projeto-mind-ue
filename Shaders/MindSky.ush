@@ -1,0 +1,86 @@
+#pragma once
+
+#include "/Project/MindCommon.ush"
+
+// sky.gdshader: noite chuvosa com lua velada, nuvens em duas camadas, brilho vermelho da cidade no horizonte e relâmpagos.
+// As leituras do ruído saem em três nós separados: ver as UV aqui e em importar_arte.py.
+
+float3 MindSkyMoon(float3 MoonDirection)
+{
+	return normalize(MoonDirection);
+}
+
+/** Crateras da lua em XY e estrelas em ZW. */
+float4 MindSkyDetailUv(float3 ViewDirection, float3 MoonDirection)
+{
+	const float3 D = MindAxes(ViewDirection);
+	const float3 M = MindSkyMoon(MoonDirection);
+	const float2 Moon = float2(dot(D, normalize(cross(M, float3(0.0, 1.0, 0.0)))), D.y - M.y) * 9.0;
+	return float4(Moon * 0.9 + 0.2, D.xz / (max(D.y, 0.0) + 0.35) * 7.2);
+}
+
+/** Nuvens: `Layer` 0, 1 e 2 são as três oitavas. */
+float2 MindSkyCloudUv(float3 ViewDirection, float SkyTime, float Layer)
+{
+	const float3 D = MindAxes(ViewDirection);
+	const float2 Uv = D.xz / (max(D.y, -0.02) + 0.16);
+	return Layer < 0.5 ? Uv * 0.055 + SkyTime * float2(0.0016, 0.0007)
+		: Layer < 1.5 ? Uv * 0.13 + SkyTime * float2(0.0030, 0.0012) + 0.3
+		: Uv * 0.34 + SkyTime * float2(0.0042, 0.0020) + 0.7;
+}
+
+float3 MindSky(
+	float3 ViewDirection, float Crater, float Star, float CloudA, float CloudB, float CloudC,
+	float3 MoonDirection, float3 MoonColor, float3 Zenith, float3 Horizon, float3 City, float Cover, float Energy, float Flash)
+{
+	const float3 D = MindAxes(ViewDirection);
+	const float Up = max(D.y, 0.0);
+	const float Mu = max(dot(D, MindSkyMoon(MoonDirection)), 0.0);
+
+	float3 C = lerp(Horizon, Zenith, pow(Up, 0.45)) + City * exp(-Up * 9.0) * 0.20;
+	C += pow(Star, 22.0) * 5.0 * smoothstep(0.15, 0.5, D.y) * 0.35;
+	const float3 Moon = MoonColor * smoothstep(0.99930, 0.99952, Mu) * lerp(1.6, 4.2, Crater);
+	const float Halo = pow(Mu, 420.0) * 0.75 + pow(Mu, 38.0) * 0.16 + pow(Mu, 7.0) * 0.035;
+	if (D.y <= -0.02)
+	{
+		return (C + Moon) * Energy;
+	}
+
+	const float N = CloudA * 0.58 + CloudB * 0.28 + CloudC * 0.14;
+	const float Cloud = smoothstep(1.0 - Cover - 0.12, 1.0 - Cover + 0.26, N) * smoothstep(-0.02, 0.10, D.y);
+	const float Edge = smoothstep(0.0, 0.5, Cloud) * (1.0 - smoothstep(0.45, 1.0, Cloud));
+	float3 CloudColor = lerp(float3(0.030, 0.034, 0.055), float3(0.008, 0.010, 0.018), Cloud);
+	CloudColor += City * 0.055 * exp(-Up * 3.5);
+	CloudColor += MoonColor * (Halo * 0.55 + Edge * pow(Mu, 10.0) * 0.55);
+	CloudColor += float3(0.62, 0.72, 1.0) * Flash * (0.25 + 0.9 * CloudB * CloudB);
+	return lerp(C + Moon + MoonColor * Halo * 0.6, CloudColor + Moon * 0.10, Cloud) * Energy;
+}
+
+float MindSkylineHash(float3 P)
+{
+	P = frac(P * float3(0.1031, 0.1030, 0.0973));
+	P += dot(P, P.yxz + 33.33);
+	return frac((P.x + P.y) * P.z);
+}
+
+// skyline.gdshader: prédios distantes em caixas, com janelas calculadas no espaço do mundo.
+float3 MindSkyline(float3 WorldPosition, float3 VertexNormal, float3 Base, float3 Warm, float3 Cold, float Energy, float Lit)
+{
+	const float3 P = MindMeters(WorldPosition);
+	const float3 N = MindAxes(VertexNormal);
+	const bool bAlongZ = abs(N.x) > abs(N.z);
+	const float2 Grid = float2((bAlongZ ? P.z : P.x) / 1.9, P.y / 3.1);
+	const float2 Edge = fwidth(Grid);
+	if (abs(N.y) >= 0.25 || P.y <= 2.0)
+	{
+		return 0.0;
+	}
+	const float2 Id = floor(Grid);
+	const float2 F = Grid - Id;
+	const float Side = floor((bAlongZ ? P.x : P.z) * 0.35);
+	const float Window = smoothstep(0.28 - Edge.x, 0.28 + Edge.x, F.x) * smoothstep(0.72 + Edge.x, 0.72 - Edge.x, F.x)
+		* smoothstep(0.25 - Edge.y, 0.25 + Edge.y, F.y) * smoothstep(0.78 + Edge.y, 0.78 - Edge.y, F.y);
+	const float On = step(1.0 - Lit, MindSkylineHash(float3(Id, Side)));
+	const float3 Color = lerp(Warm, Cold, step(0.8, MindSkylineHash(float3(Id.yx, Side + 3.0)))) * (0.35 + 0.65 * MindSkylineHash(float3(Id, Side + 9.0)));
+	return Color * Window * On * Energy + Base * Window * 0.5;
+}

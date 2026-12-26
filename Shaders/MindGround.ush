@@ -1,0 +1,70 @@
+#pragma once
+
+#include "/Project/MindCommon.ush"
+
+// ground.gdshader: paralelepípedos com poças onde a pedra é mais baixa, mosaico redondo no centro e gotas de chuva.
+
+static const float MindMosaicRing = 0.62;
+
+/** UV das pedras: reta na praça, em anéis dentro do mosaico. `Medallion` traz x, z e raio, em metros da Godot. */
+float2 MindGroundUv(float3 WorldPosition, float TileM, float3 Medallion)
+{
+	const float2 P = MindMeters(WorldPosition).xz;
+	const float2 Q = P - Medallion.xy;
+	const float Radius = length(Q);
+	const float Ring = floor(Radius / MindMosaicRing);
+	const float2 Radial = float2(atan2(Q.y, Q.x) * (Ring + 0.5) * MindMosaicRing / TileM + Ring * 0.37, Radius / TileM);
+	return Radius < Medallion.z ? Radial : P / TileM;
+}
+
+/** Anel de uma gota: `Drop` traz intensidade, direção e atraso. */
+float2 MindRipple(float4 Drop, float Time, float Rain)
+{
+	const float Age = frac(Drop.w + Time);
+	const float Wave = Age - 1.0 + Drop.x;
+	const float Fade = saturate(0.2 + Rain * 0.8 - Age);
+	return (Drop.yz * 2.0 - 1.0) * Fade * Drop.x * sin(clamp(Wave * 9.0, 0.0, 3.0) * 3.14159265);
+}
+
+float3 MindGround(
+	float3 Albedo, float3 Arm, float Height, float3 NormalMap, float4 Wide, float4 Fine, float4 Waves, float4 DropA, float4 DropB, float4 DropC,
+	float3 WorldPosition, float3 CameraPosition, float Time, float3 Tint, float PuddleLevel, float NormalStrength, float3 Medallion, float Wetness, float Rain,
+	out float3 Normal, out float Specular, out float Roughness, out float Occlusion)
+{
+	const float3 World = MindMeters(WorldPosition);
+	const float Radius = length(World.xz - Medallion.xy);
+	const bool bMosaic = Radius < Medallion.z;
+
+	// mosaico: anéis alternados em vermelho, juntas escuras e uma moldura
+	float3 A = Albedo;
+	if (bMosaic)
+	{
+		const float Ring = Radius / MindMosaicRing;
+		A = lerp(A, A * float3(0.52, 0.42, 0.44), step(0.5, frac(floor(Ring) * 0.5)) * 0.85);
+		A *= lerp(0.45, 1.0, smoothstep(0.0, 0.035, (0.5 - abs(frac(Ring) - 0.5)) * MindMosaicRing));
+	}
+	A = lerp(A, float3(0.16, 0.15, 0.15), smoothstep(0.16, 0.10, abs(Radius - Medallion.z)) * 0.85);
+	A *= Tint * lerp(0.62, 1.25, Wide.g) * lerp(0.85, 1.1, Fine.r);
+
+	// a poça enche primeiro as juntas e as pedras baixas
+	const float Basin = Wide.r * 0.72 + Fine.g * 0.28;
+	const float Water = smoothstep(0.0, 0.16, (Basin - (0.72 - PuddleLevel * 0.34)) * 2.6 - (Height - 0.5) * 0.55 - (1.0 - Wetness) * 1.5);
+	const float Wet = Wetness * lerp(0.72, 1.0, smoothstep(0.3, 0.7, Basin));
+
+	const float RainFade = Rain * smoothstep(26.0, 6.0, length(WorldPosition - CameraPosition) * 0.01);
+	const float2 Rings = RainFade * (MindRipple(DropA, Time * 0.95, Rain) + MindRipple(DropB, Time * 1.12 + 0.3, Rain) + MindRipple(DropC, Time * 0.83 + 0.6, Rain * 0.8));
+	const float2 Wave = (Waves.rg - 0.5) * 0.018;
+
+	// o verde da textura já vem invertido da importação: aponta para +Z da Godot
+	const float3 Stone = normalize(float3(NormalMap.x * NormalStrength, max(NormalMap.z, 0.05), NormalMap.y * NormalStrength));
+	const float3 Pool = normalize(float3(Rings.x * 0.38 + Wave.x, 1.0, Rings.y * 0.38 + Wave.y));
+	Normal = MindAxes(normalize(lerp(Stone + float3(Rings.x, 0.0, Rings.y) * 0.18 * Wet, Pool, Water)));
+
+	Specular = MindSpecular(lerp(0.5, 0.62, Water));
+	Roughness = lerp(lerp(Arm.g, 0.20 + Arm.g * 0.24, Wet), 0.035, Water);
+
+	const float Total = lerp(Arm.r, 1.0, Water) * lerp(0.7, 1.0, saturate(Height * 1.6));
+	const float Direct = lerp(1.0, Total, 0.3);
+	Occlusion = Total / max(Direct, 1e-3);
+	return A * lerp(1.0, 0.52, Wet) * lerp(1.0, 0.42, Water) * Direct;
+}
