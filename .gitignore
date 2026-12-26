@@ -1,0 +1,21 @@
+# Gerado pela Unreal e pelo compilador
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# Gerado pelos editores de código
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.VC.db
+*.VC.opendb
+
+# Python
+__pycache__/

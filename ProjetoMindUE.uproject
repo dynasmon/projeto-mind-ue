@@ -1,0 +1,19 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "Projeto Mind: hack and slash em terceira pessoa numa praça gótica, com hordas de goblins e orks.",
+	"Modules": [
+		{
+			"Name": "ProjetoMindUE",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "AndroidFileServer",
+			"Enabled": false
+		}
+	]
+}
