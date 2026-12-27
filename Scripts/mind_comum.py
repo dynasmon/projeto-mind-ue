@@ -1,6 +1,7 @@
 """O que os scripts de importação e montagem dividem. Rodam dentro do editor: ver a ação `importar` de mind.ps1."""
 import hashlib
 import json
+import math
 import os
 
 import unreal
@@ -33,8 +34,13 @@ def linear(cor):
 def cor_de_luz(cor):
     """As luzes guardam a cor em sRGB de 8 bits, a mesma conta que a Godot faz."""
     canais = [cor[c] for c in "rgb"] if isinstance(cor, dict) else cor[:3]
-    r, g, b = (round(c * 255) for c in canais)
+    r, g, b = (math.floor(c * 255 + 0.5) for c in canais)
     return unreal.Color(b=b, g=g, r=r, a=255)
+
+
+def cor_de_8_bits(canais):
+    """Cor linear para os campos que a Unreal guarda em sRGB de 8 bits."""
+    return cor_de_luz([c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055 for c in canais])
 
 
 def marca(*partes):

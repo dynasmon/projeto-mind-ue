@@ -37,5 +37,11 @@ public:
 	static double Candelas(double Energy, double Decay, double ReferenceM);
 
 	UFUNCTION(BlueprintPure, Category = "Mind|Unidades")
+	static double SoftIntensity(double Energy, double Decay, double ReferenceM, double RangeM, double Exponent);
+
+	UFUNCTION(BlueprintPure, Category = "Mind|Unidades")
+	static double FogShare(double Decay);
+
+	UFUNCTION(BlueprintPure, Category = "Mind|Unidades")
 	static double SpotInnerAngle(double OuterAngle, double Falloff);
 };

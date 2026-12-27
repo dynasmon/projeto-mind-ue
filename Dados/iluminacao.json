@@ -1,5 +1,5 @@
 {
- "sobre": "Escolhas nossas, não do original: a que distância cada luz imita a da Godot (ver MindUnits::Candelas) e a neblina refeita para a Unreal.",
+ "sobre": "Escolhas nossas, que o original não traz: como cada luz da Godot vira luz da Unreal (ver MindUnits.h) e o que não tem par direto.",
  "referencia_m": {
   "BrilhoCampanario": 4.0,
   "FocoFachada": 14.0,
@@ -7,15 +7,25 @@
   "Halo": 3.4,
   "LuzBeco": 3.0,
   "LuzChama": 2.4,
-  "LuzRosacea": 22.0
+  "LuzRosacea": 22.8
  },
- "exposicao": 1.15,
- "brilho": 0.55,
+ "queda_suave": {
+  "LuzRosacea": 1.73
+ },
+ "reforco_na_neblina": {
+  "LuzRosacea": 1.25
+ },
  "neblina": {
-  "densidade": 0.02,
-  "queda_com_altura": 0.05,
-  "extincao_volumetrica": 6.0,
-  "alcance_volumetrico_m": 56.0,
+  "queda_com_altura": 0.01,
   "sem_neblina_depois_de_m": 400.0
+ },
+ "curva_de_tons": {
+  "film_slope": 0.6535,
+  "film_toe": 0.5619,
+  "film_shoulder": 0.4607,
+  "film_black_clip": 0.0009,
+  "film_white_clip": 0.1215,
+  "blue_correction": 1.0,
+  "expand_gamut": 0.0
  }
 }

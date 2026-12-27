@@ -12,7 +12,7 @@ import sys
 import unreal
 
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts"))
-from mind_comum import MALHAS, MATERIAIS, aviso, carregar, cor_de_luz, dados, editor, linear
+from mind_comum import MALHAS, MATERIAIS, aviso, carregar, cor_de_8_bits, cor_de_luz, dados, editor, linear
 
 NIVEL = "/Game/Mind/Maps/L_Praca"
 CM = 100.0
@@ -56,7 +56,8 @@ def nascer(objeto, classe, rotacao=None):
     nome = objeto["nome"]
     ator.set_actor_label(rotulo(nome))
     ajustar(ator, tags=["Praca", nome, *objeto.get("grupos", [])])
-    ator.set_folder_path("Praca/" + "/".join(nome.split("/")[:-1]))
+    ator.set_actor_scale3d(unreal.Vector(*u["escala"]))  # a luz direcional nasce com 2,5
+    ator.set_folder_path("/".join(["Praca", *nome.split("/")[:-1]]))
     return ator
 
 
@@ -98,14 +99,19 @@ def luz(objeto):
     ator = nascer(objeto, classe, praca.look_rotation(unreal.Quat(*objeto["godot"]["quat_xyzw"])))
     c = ator.light_component
     c.set_mobility(unreal.ComponentMobility.MOVABLE)
-    ajustar(c, light_color=cor_de_luz(dado["cor"]), cast_shadows=dado["sombra"], volumetric_scattering_intensity=dado["nevoa"], use_temperature=False,
-            lighting_channels=canais(1) if extra.get("light_cull_mask") == 2 else canais(0))
+    ajustar(c, light_color=cor_de_luz(dado["cor"]), cast_shadows=dado["sombra"], use_temperature=False, lighting_channels=canais(1) if extra.get("light_cull_mask") == 2 else canais(0))
     if tipo == "DirectionalLight3D":
-        ajustar(c, intensity=praca.lux(dado["energia"]), atmosphere_sun_light=False, light_source_angle=extra.get("light_angular_distance", 0.0))
+        ajustar(c, intensity=praca.lux(dado["energia"]), volumetric_scattering_intensity=dado["nevoa"], atmosphere_sun_light=False, light_source_angle=extra.get("light_angular_distance", 0.0))
         return ator
     nome = {"@SpotLight3D": "FocoFachada", "@OmniLight3D": "BrilhoCampanario"}.get(objeto["nome"].split("/")[-1].rsplit("@", 1)[0], objeto["nome"].split("/")[-1])
-    ajustar(c, intensity_units=unreal.LightUnits.CANDELAS, attenuation_radius=dado["alcance_m"] * CM, use_inverse_squared_falloff=True, source_radius=extra.get("light_size", 0.0) * CM,
-            intensity=praca.candelas(dado["energia"], dado["atenuacao"], LUZ["referencia_m"][nome]))
+    ajustar(c, attenuation_radius=dado["alcance_m"] * CM, source_radius=extra.get("light_size", 0.0) * CM)
+    expoente = LUZ["queda_suave"].get(nome)
+    if expoente:
+        ajustar(c, use_inverse_squared_falloff=False, light_falloff_exponent=expoente, volumetric_scattering_intensity=dado["nevoa"] * LUZ["reforco_na_neblina"][nome],
+                intensity=praca.soft_intensity(dado["energia"], dado["atenuacao"], LUZ["referencia_m"][nome], dado["alcance_m"], expoente))
+    else:
+        ajustar(c, use_inverse_squared_falloff=True, intensity_units=unreal.LightUnits.CANDELAS, volumetric_scattering_intensity=dado["nevoa"] * praca.fog_share(dado["atenuacao"]),
+                intensity=praca.candelas(dado["energia"], dado["atenuacao"], LUZ["referencia_m"][nome]))
     if tipo == "SpotLight3D":
         ajustar(c, outer_cone_angle=dado["angulo"], inner_cone_angle=praca.spot_inner_angle(dado["angulo"], extra.get("spot_angle_attenuation", 1.0)))
         if dado["projetor"]:
@@ -154,6 +160,23 @@ def avulso(classe, nome, posicao=(0, 0, 0)):
     return ator
 
 
+def neblina(c):
+    """A Godot soma duas neblinas por metro: uma de cor constante e a volumétrica, que recebe as luzes. Na Unreal elas viram uma só:
+    a extinção é a soma, só a parte volumétrica espalha luz e a cor constante entra como brilho próprio."""
+    constante, volumetrica = AMBIENTE["fog_density"], AMBIENTE["volumetric_fog_density"]
+    total = constante + volumetrica
+    cor = [canal * AMBIENTE["fog_light_energy"] for canal in linear(AMBIENTE["fog_light_color"]).to_tuple()[:3]]
+    brilho = linear(AMBIENTE["volumetric_fog_emission"]).to_tuple()[:3]
+    albedo = linear(AMBIENTE["volumetric_fog_albedo"]).to_tuple()[:3]
+    # unidades do motor: a densidade é por 1000 cm e em potência de 2; a volumétrica usa metade dela; o brilho próprio é por 10000 cm
+    densidade = constante / CM * 1000 / math.log(2)
+    ajustar(c, fog_density=densidade, fog_height_falloff=LUZ["neblina"]["queda_com_altura"], fog_cutoff_distance=LUZ["neblina"]["sem_neblina_depois_de_m"] * CM,
+            fog_inscattering_luminance=unreal.LinearColor(*cor, 1.0), enable_volumetric_fog=True, volumetric_fog_distance=AMBIENTE["volumetric_fog_length"] * CM,
+            volumetric_fog_scattering_distribution=AMBIENTE["volumetric_fog_anisotropy"], volumetric_fog_extinction_scale=total / CM / (densidade / 1000 / 2),
+            volumetric_fog_albedo=cor_de_8_bits([a * volumetrica / total for a in albedo]),
+            volumetric_fog_emissive=unreal.LinearColor(*[(c1 * constante + c2 * volumetrica) / CM * 10000 for c1, c2 in zip(cor, brilho)], 1.0))
+
+
 def ambiente():
     ceu = avulso(unreal.StaticMeshActor, "Ceu")
     ceu.set_actor_scale3d(unreal.Vector(2000, 2000, 2000))
@@ -166,12 +189,7 @@ def ambiente():
     luz_do_ceu.set_mobility(unreal.ComponentMobility.MOVABLE)
     ajustar(luz_do_ceu, real_time_capture=True, intensity=1.0, lower_hemisphere_is_black=False, volumetric_scattering_intensity=AMBIENTE["volumetric_fog_ambient_inject"])
 
-    n = LUZ["neblina"]
-    neblina = avulso(unreal.ExponentialHeightFog, "Neblina").component
-    cor, forca = linear(AMBIENTE["fog_light_color"]), AMBIENTE["fog_light_energy"]
-    ajustar(neblina, fog_density=n["densidade"], fog_height_falloff=n["queda_com_altura"], fog_inscattering_luminance=unreal.LinearColor(cor.r * forca, cor.g * forca, cor.b * forca, 1.0), fog_cutoff_distance=n["sem_neblina_depois_de_m"] * CM,
-            enable_volumetric_fog=True, volumetric_fog_scattering_distribution=AMBIENTE["volumetric_fog_anisotropy"], volumetric_fog_albedo=cor_de_luz(AMBIENTE["volumetric_fog_albedo"]),
-            volumetric_fog_extinction_scale=n["extincao_volumetrica"], volumetric_fog_distance=n["alcance_volumetrico_m"] * CM)
+    neblina(avulso(unreal.ExponentialHeightFog, "Neblina").component)
 
     imagem = avulso(unreal.PostProcessVolume, "Imagem")
     ajustar(imagem, unbound=True)
@@ -179,10 +197,11 @@ def ambiente():
     saturacao, contraste = AMBIENTE["adjustment_saturation"], AMBIENTE["adjustment_contrast"]
     for chave, valor in dict(
             auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False,
-            auto_exposure_bias=math.log2(1.2 * LUZ["exposicao"]),  # a exposição da Unreal divide por 1,2
-            bloom_intensity=LUZ["brilho"], vignette_intensity=0.0, motion_blur_amount=0.0, lens_flare_intensity=0.0, scene_fringe_intensity=0.0,
+            auto_exposure_bias=math.log2(1.2 * AMBIENTE["tonemap_exposure"]),  # a exposição da Unreal divide por 1,2
+            bloom_intensity=AMBIENTE["glow_intensity"], bloom_threshold=AMBIENTE["glow_hdr_threshold"], vignette_intensity=0.0, motion_blur_amount=0.0, lens_flare_intensity=0.0, scene_fringe_intensity=0.0,
             local_exposure_highlight_contrast_scale=1.0, local_exposure_shadow_contrast_scale=1.0,
-            color_saturation=unreal.Vector4(saturacao, saturacao, saturacao, 1.0), color_contrast=unreal.Vector4(contraste, contraste, contraste, 1.0)).items():
+            color_saturation=unreal.Vector4(saturacao, saturacao, saturacao, 1.0), color_contrast=unreal.Vector4(contraste, contraste, contraste, 1.0),
+            **LUZ["curva_de_tons"]).items():  # a curva do filme no lugar da AgX da Godot
         ajustar(ajustes, **{"override_" + chave: True, chave: valor})
     ajustar(imagem, settings=ajustes)
 

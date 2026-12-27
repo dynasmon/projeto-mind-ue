@@ -91,7 +91,6 @@ void UMindPhotoSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	Camera = InWorld.SpawnActor<ACameraActor>();
-	Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
 }
 
 void UMindPhotoSubsystem::Place(const FView& View)
@@ -100,9 +99,12 @@ void UMindPhotoSubsystem::Place(const FView& View)
 	Camera->SetActorLocationAndRotation(View.Location, View.Rotation);
 	const bool bOrtho = View.OrthoWidth > 0.0;
 	Lens->SetProjectionMode(bOrtho ? ECameraProjectionMode::Orthographic : ECameraProjectionMode::Perspective);
+	Lens->SetConstraintAspectRatio(bOrtho);  // sem isto, a largura pedida vira a altura na projeção ortogonal
+	Lens->SetAspectRatio(float(Aspect));
 	if (bOrtho)
 	{
 		Lens->SetAutoCalculateOrthoPlanes(false);
+		Lens->SetUseCameraHeightAsViewTarget(false);  // ligado, desce a câmera até o chão e corta tudo o que está acima dele
 		Lens->SetOrthoNearClipPlane(0.0f);
 		Lens->SetOrthoFarClipPlane(10000.0f);
 		Lens->SetOrthoWidth(View.OrthoWidth);

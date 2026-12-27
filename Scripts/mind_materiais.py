@@ -2,6 +2,8 @@
 
 Os valores padrão dos parâmetros vêm de Dados/shaders.json e os de cada instância, de Dados/materiais.json.
 """
+import math
+
 import unreal
 
 from mind_comum import MATERIAIS, abrir_ou_criar, atual, carregar, dados, gravar, linear, marca, pascal, textura
@@ -309,8 +311,12 @@ def ceu():
     fixa = g.no("VectorParameter", parameter_name="AmbientColor", default_value=("cor", linear(ambiente["ambient_light_color"]).to_tuple()))
     forca = g.no("ScalarParameter", parameter_name="AmbientEnergy", default_value=ambiente["ambient_light_energy"])
     parte = g.no("ScalarParameter", parameter_name="SkyContribution", default_value=ambiente["ambient_light_sky_contribution"])
-    g.aceso(g.no("Custom", {"Sky": s["return"], "AmbientColor": fixa, "AmbientEnergy": forca, "SkyContribution": parte}, description="Luz ambiente na captura do céu", output_type=("tipo", 3),
-                 code="return ResolvedView.RealTimeReflectionCapture > 0.0 ? lerp(AmbientColor, Sky, SkyContribution) * AmbientEnergy : Sky;", inputs=("entradas", ("Sky", "AmbientColor", "AmbientEnergy", "SkyContribution"))))
+    # na Godot só uma parte da neblina constante cobre o céu; aqui a neblina volumétrica soma as duas, então o céu compensa o que ela tira a mais
+    volumetrica, constante = ambiente["volumetric_fog_density"] * ambiente["volumetric_fog_length"], ambiente["fog_density"] * ambiente["volumetric_fog_length"]
+    visto = g.no("ScalarParameter", parameter_name="ThroughFog", default_value=(1 - ambiente["fog_sky_affect"]) * math.exp(-volumetrica) / math.exp(-volumetrica - constante))
+    entradas = {"Sky": s["return"], "AmbientColor": fixa, "AmbientEnergy": forca, "SkyContribution": parte, "ThroughFog": visto}
+    g.aceso(g.no("Custom", entradas, description="Luz ambiente na captura do céu", output_type=("tipo", 3), inputs=("entradas", tuple(entradas)),
+                 code="return ResolvedView.RealTimeReflectionCapture > 0.0 ? lerp(AmbientColor, Sky, SkyContribution) * AmbientEnergy : Sky * ThroughFog;"))
     return g
 
 

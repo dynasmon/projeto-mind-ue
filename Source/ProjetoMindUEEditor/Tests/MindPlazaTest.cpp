@@ -59,6 +59,12 @@ namespace
 		{ TEXT("mesh_lod_threshold"), TEXT("o Nanite escolhe o detalhe sozinho") },
 	};
 
+	/** Valor que o nível não tem como mostrar. A chuva e os respingos nem existem ainda. */
+	bool HasNoPlace(const FString& Object, const FString& Key)
+	{
+		return WithoutPlace.Contains(Key) || (WithoutActor.FindRef(Object) == TEXT("MultiMeshInstance3D"));
+	}
+
 	/** Compara o nível com praca.json e praca_extra.json, um objeto por vez. */
 	class FPlazaCheck
 	{
@@ -84,7 +90,10 @@ namespace
 			}
 			Extra = FMindJson::Load(TEXT("praca_extra.json"));
 			Meshes = FMindJson::Load(TEXT("malhas.json"));
-			Reference = FMindJson::Load(TEXT("iluminacao.json"))->GetObjectField(TEXT("referencia_m"));
+			const TSharedPtr<FJsonObject> Lighting = FMindJson::Load(TEXT("iluminacao.json"));
+			Reference = Lighting->GetObjectField(TEXT("referencia_m"));
+			Soft = Lighting->GetObjectField(TEXT("queda_suave"));
+			FogBoost = Lighting->GetObjectField(TEXT("reforco_na_neblina"));
 		}
 
 		FMindLeaves DataOf(const FString& Key) const { return FMindLeaves(Objects.FindRef(Key)); }
@@ -158,9 +167,9 @@ namespace
 				Near(TEXT("escala"), Actor->GetActorScale3D(), ExpectedScale, 1e-4);
 			}
 
-			for (const TPair<FString, FString>& Pair : WithoutPlace)
+			for (const FString& Key : More.Keys())
 			{
-				NumSkipped += More.Drop(Pair.Key);
+				NumSkipped += HasNoPlace(Name, Key) ? More.Drop(Key) : 0;
 			}
 			for (FMindLeaves* Leaves : { &Data, &More })
 			{
@@ -318,13 +327,21 @@ namespace
 			{
 				const double Radius = Data.Number(TEXT("colisao.raio_m")) * MindUnits::CmPerMeter;
 				const double Height = Data.Number(TEXT("colisao.altura_m")) * MindUnits::CmPerMeter;
-				Near(TEXT("24 lados"), Points.Num(), 48, 0.0);
-				for (const FVector& Point : Points)
+				constexpr int32 Sides = 24;
+				for (int32 Corner = 0; Corner < Sides * 2; ++Corner)
+				{
+					const double Angle = UE_DOUBLE_TWO_PI * (Corner / 2) / Sides;
+					Expected.Add(FVector(Radius * FMath::Sin(Angle), Radius * FMath::Cos(Angle), (Corner & 1 ? 0.5 : -0.5) * Height));
+				}
+				// a física às vezes acrescenta um ou dois pontos no meio de uma face; na superfície, eles não mudam a forma
+				Points.RemoveAll([&](const FVector& Point)
 				{
 					const FVector Local = Transform.InverseTransformPosition(Point);
-					Near(TEXT("raio"), Local.Size2D(), Radius, 0.05);
-					Near(TEXT("altura"), FMath::Abs(Local.Z), Height / 2.0, 0.05);
-				}
+					const bool bInside = Local.Size2D() <= Radius + 0.05 && FMath::Abs(Local.Z) <= Height / 2.0 + 0.05;
+					const bool bOnCap = FMath::Abs(Local.Z) >= Height / 2.0 - 0.05;
+					const bool bOnWall = Local.Size2D() >= Radius * FMath::Cos(UE_DOUBLE_PI / Sides) - 0.05;
+					return bInside && (bOnCap || bOnWall) && !Expected.ContainsByPredicate([&Local](const FVector& Other) { return Other.Equals(Local, 0.05); });
+				});
 			}
 			else
 			{
@@ -332,11 +349,16 @@ namespace
 			}
 			if (Expected.Num() > 0)
 			{
-				Near(TEXT("quantidade de vértices"), Points.Num(), Expected.Num(), 0.0);
+				const auto Among = [](const TArray<FVector>& List, const FVector& Point) { return List.ContainsByPredicate([&Point](const FVector& Other) { return Other.Equals(Point, 0.05); }); };
 				for (const FVector& Point : Expected)
 				{
 					const FVector World = Transform.TransformPosition(Point);
-					True(TEXT("vértice em ") + World.ToString(), Points.ContainsByPredicate([&World](const FVector& Other) { return Other.Equals(World, 0.05); }));
+					True(TEXT("falta o vértice ") + World.ToString(), Among(Points, World));
+				}
+				for (const FVector& Point : Points)
+				{
+					const FVector Local = Transform.InverseTransformPosition(Point);
+					True(TEXT("vértice que não é da forma: ") + Local.ToString(), Among(Expected, Local));
 				}
 			}
 
@@ -393,12 +415,19 @@ namespace
 				// o JSON segue a ordem das partes do GLB; a Unreal guarda o nome de cada parte
 				const int32 Slot = Summary ? Component->GetMaterialIndex(*(*Summary)->GetArrayField(TEXT("materiais"))[Count]->AsString()) : Count;
 				const UMaterialInterface* Material = Component->GetMaterial(Slot);
-				Same(FString::Printf(TEXT("material %d"), Count), Material ? Material->GetName() : FString(TEXT("nenhum")), TEXT("MI_") + FPaths::GetBaseFilename(Data.Text(FString::Printf(TEXT("materiais.%d"), Count))));
+				// `res://materials/st_brick.tres` ou, nos materiais feitos por código, só `flame`
+				FString Source = Data.Text(FString::Printf(TEXT("materiais.%d"), Count));
+				if (Source.RemoveFromStart(TEXT("res://materials/")))
+				{
+					True(TEXT("material em arquivo .tres"), Source.RemoveFromEnd(TEXT(".tres"), ESearchCase::CaseSensitive));
+				}
+				Same(FString::Printf(TEXT("material %d"), Count), Material ? Material->GetName() : FString(TEXT("nenhum")), TEXT("MI_") + Source);
 			}
 			Near(TEXT("quantidade de materiais"), Component->GetNumMaterials(), Count, 0.0);
 
 			const int32 Layer = More.Has(TEXT("layers")) ? More.Integer(TEXT("layers")) : 1;
-			const bool bShadow = !More.Has(TEXT("cast_shadow")) || More.Integer(TEXT("cast_shadow")) == 1;
+			const bool bShadow = !More.Has(TEXT("cast_shadow"));
+			True(TEXT("cast_shadow só é gravado quando está desligado"), bShadow || More.Integer(TEXT("cast_shadow")) == 0);
 			True(TEXT("camada conhecida"), Layer == 1 || Layer == 2);
 			Channels(Component->LightingChannels, true, Layer == 2);
 			True(TEXT("faz sombra"), bool(Component->CastShadow) == (bShadow && Layer != 2));
@@ -441,11 +470,14 @@ namespace
 				Fail(TEXT("não é a luz do tipo ") + Type);
 				return;
 			}
-			const FLinearColor Srgb(Data.Number(TEXT("luz.cor.r")), Data.Number(TEXT("luz.cor.g")), Data.Number(TEXT("luz.cor.b")), Data.Number(TEXT("luz.cor.a")));
-			Same(TEXT("cor"), Component->LightColor.ToHex(), Srgb.ToFColor(false).ToHex());
-			Same(TEXT("cor em hexadecimal"), Component->LightColor.ToHex().ToLower(), Data.Text(TEXT("luz.cor.hex")));
+			const FColor Color = Component->LightColor;
+			Near(TEXT("vermelho"), Color.R, Data.Number(TEXT("luz.cor.r")) * 255.0, 0.501);
+			Near(TEXT("verde"), Color.G, Data.Number(TEXT("luz.cor.g")) * 255.0, 0.501);
+			Near(TEXT("azul"), Color.B, Data.Number(TEXT("luz.cor.b")) * 255.0, 0.501);
+			Near(TEXT("alfa"), Color.A, Data.Number(TEXT("luz.cor.a")) * 255.0, 0.501);
+			Same(TEXT("cor em hexadecimal"), Color.ToHex().ToLower(), Data.Text(TEXT("luz.cor.hex")));
 			True(TEXT("faz sombra"), bool(Component->CastShadows) == Data.Bool(TEXT("luz.sombra")));
-			Near(TEXT("brilho na neblina"), Component->VolumetricScatteringIntensity, Data.Number(TEXT("luz.nevoa")), 1e-5);
+			const double Fog = Data.Number(TEXT("luz.nevoa"));
 			const int32 Mask = More.Has(TEXT("light_cull_mask")) ? More.Integer(TEXT("light_cull_mask")) : 1;
 			True(TEXT("máscara conhecida"), Mask == 1 || Mask == 2);
 			Channels(Component->LightingChannels, Mask == 1, Mask == 2);
@@ -455,6 +487,7 @@ namespace
 			if (const UDirectionalLightComponent* Sun = Cast<UDirectionalLightComponent>(Component))
 			{
 				Near(TEXT("intensidade em lux"), Sun->Intensity, MindUnits::Lux(Energy), 1e-4);
+				Near(TEXT("brilho na neblina"), Sun->VolumetricScatteringIntensity, Fog, 1e-5);
 				Near(TEXT("tamanho no céu, em graus"), Sun->LightSourceAngle, More.Has(TEXT("light_angular_distance")) ? More.Number(TEXT("light_angular_distance")) : 0.0, 1e-5);
 				return;
 			}
@@ -465,10 +498,20 @@ namespace
 			Kind = Kind.StartsWith(TEXT("@Spot")) ? TEXT("FocoFachada") : Kind.StartsWith(TEXT("@Omni")) ? TEXT("BrilhoCampanario") : Kind;
 			double Distance = 0.0;
 			True(TEXT("distância de referência em iluminacao.json"), Reference->TryGetNumberField(Kind, Distance));
-			const double Candelas = MindUnits::Candelas(Energy, Data.Number(TEXT("luz.atenuacao")), Distance);
-			True(TEXT("intensidade em candelas"), Lamp->IntensityUnits == ELightUnits::Candelas && Lamp->bUseInverseSquaredFalloff);
-			Near(TEXT("intensidade"), Lamp->Intensity / Candelas, 1.0, 1e-4);
-			Near(TEXT("alcance"), Lamp->AttenuationRadius, Data.Number(TEXT("luz.alcance_m")) * MindUnits::CmPerMeter, 0.01);
+			const double Range = Data.Number(TEXT("luz.alcance_m"));
+			const double Decay = Data.Number(TEXT("luz.atenuacao"));
+			double Exponent = 0.0;
+			const bool bSoft = Soft->TryGetNumberField(Kind, Exponent);
+			True(TEXT("queda da luz com a distância"), Lamp->bUseInverseSquaredFalloff == !bSoft && (bSoft || Lamp->IntensityUnits == ELightUnits::Candelas));
+			if (bSoft)
+			{
+				Near(TEXT("expoente da queda"), Lamp->LightFalloffExponent, Exponent, 1e-4);
+			}
+			Near(TEXT("intensidade"), Lamp->Intensity / (bSoft ? MindUnits::SoftIntensity(Energy, Decay, Distance, Range, Exponent) : MindUnits::Candelas(Energy, Decay, Distance)), 1.0, 1e-4);
+			double Boost = 1.0;
+			True(TEXT("reforço na neblina em iluminacao.json"), FogBoost->TryGetNumberField(Kind, Boost) == bSoft);
+			Near(TEXT("brilho na neblina"), Lamp->VolumetricScatteringIntensity, Fog * (bSoft ? Boost : MindUnits::FogShare(Decay)), 1e-5);
+			Near(TEXT("alcance"), Lamp->AttenuationRadius, Range * MindUnits::CmPerMeter, 0.01);
 			Near(TEXT("tamanho da fonte"), Lamp->SourceRadius, More.Has(TEXT("light_size")) ? More.Number(TEXT("light_size")) * MindUnits::CmPerMeter : 0.0, 1e-3);
 			if (const USpotLightComponent* Spot = Cast<USpotLightComponent>(Component))
 			{
@@ -481,7 +524,7 @@ namespace
 				{
 					UTexture* Image = nullptr;
 					Spot->LightFunctionMaterial->GetTextureParameterValue(FName(TEXT("Tex")), Image);
-					Same(TEXT("textura projetada"), GetNameSafe(Image), TEXT("T_") + FPaths::GetBaseFilename(Projector));
+					Same(TEXT("textura projetada"), TEXT("res://assets/env/tex/") + GetNameSafe(Image).RightChop(2) + TEXT(".png"), Projector);
 				}
 			}
 		}
@@ -511,12 +554,21 @@ namespace
 
 		TSharedPtr<FJsonObject> Meshes;
 		TSharedPtr<FJsonObject> Reference;
+		TSharedPtr<FJsonObject> Soft;
+		TSharedPtr<FJsonObject> FogBoost;
 		FString Name;
 	};
 
-	UWorld* OpenPlaza()
+	/** Se o nível já está aberto, confere como ele está: abrir de novo jogaria fora o que alguém ainda não gravou. */
+	UWorld* OpenPlaza(FAutomationTestBase& Test)
 	{
-		FAutomationEditorCommonUtils::LoadMap(PlazaMap);
+		const UWorld* Open = GEditor->GetEditorWorldContext().World();
+		if (!Open || Open->GetPackage()->GetName() != PlazaMap)
+		{
+			// o motor avisa isto ao fechar qualquer nível que tenha navegação
+			Test.AddExpectedMessagePlain(TEXT("Unable to find RecastNavMesh instance while trying to create UCrowdManager instance"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1);
+			FAutomationEditorCommonUtils::LoadMap(PlazaMap);
+		}
 		return GEditor->GetEditorWorldContext().World();
 	}
 }
@@ -525,7 +577,7 @@ namespace
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaObjectsTest, "ProjetoMind.Praca.Objetos", MindPlazaFlags)
 bool FMindPlazaObjectsTest::RunTest(const FString&)
 {
-	FPlazaCheck Check(OpenPlaza());
+	FPlazaCheck Check(OpenPlaza(*this));
 	TestEqual(TEXT("objetos no JSON"), Check.Objects.Num(), 244);
 	int32 Expected = 0;
 	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Check.Objects)
@@ -554,14 +606,14 @@ bool FMindPlazaObjectsTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaSensitivityTest, "ProjetoMind.Praca.PercebeCadaValor", MindPlazaFlags)
 bool FMindPlazaSensitivityTest::RunTest(const FString&)
 {
-	FPlazaCheck Check(OpenPlaza());
+	FPlazaCheck Check(OpenPlaza(*this));
 	int32 Changed = 0;
 	const auto Try = [&](const FString& Object, bool bExtra)
 	{
 		const FMindLeaves Intact = bExtra ? Check.ExtraOf(Object) : Check.DataOf(Object);
 		for (const FString& Key : Intact.Keys())
 		{
-			if (bExtra && WithoutPlace.Contains(Key))
+			if (bExtra && HasNoPlace(Object, Key))
 			{
 				continue;
 			}

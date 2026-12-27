@@ -82,6 +82,7 @@ void UMindPlazaLibrary::SetCylinder(AVolume* Volume, double RadiusM, double Heig
 	Builder->OuterRadius = RadiusM * MindUnits::CmPerMeter;
 	Builder->Z = HeightM * MindUnits::CmPerMeter;
 	Builder->Sides = 24;
+	Builder->AlignToSide = false; // os cantos ficam no raio pedido, e não os lados
 	UActorFactory::CreateBrushForVolumeActor(Volume, Builder);
 }
 
@@ -167,6 +168,16 @@ double UMindPlazaLibrary::Lux(double Energy)
 double UMindPlazaLibrary::Candelas(double Energy, double Decay, double ReferenceM)
 {
 	return MindUnits::Candelas(Energy, Decay, ReferenceM);
+}
+
+double UMindPlazaLibrary::SoftIntensity(double Energy, double Decay, double ReferenceM, double RangeM, double Exponent)
+{
+	return MindUnits::SoftIntensity(Energy, Decay, ReferenceM, RangeM, Exponent);
+}
+
+double UMindPlazaLibrary::FogShare(double Decay)
+{
+	return MindUnits::FogShare(Decay);
 }
 
 double UMindPlazaLibrary::SpotInnerAngle(double OuterAngle, double Falloff)

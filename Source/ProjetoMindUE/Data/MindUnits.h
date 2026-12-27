@@ -50,6 +50,22 @@ namespace MindUnits
 	inline double Candelas(double Energy, double Decay, double Reference) { return Lux(Energy) * FMath::Pow(Reference, 2.0 - Decay); }
 
 	/**
+	 * Parte da luz espalhada na neblina que sobra ao trocar a queda da Godot pelo inverso do quadrado, que é mais forte perto da lâmpada.
+	 * É a razão entre as duas somas de luz dentro da distância de referência; sem isto, o halo dos postes sai com quase o dobro do brilho.
+	 */
+	inline double FogShare(double Decay) { return 1.0 / (3.0 - Decay); }
+
+	/**
+	 * Para luz que enche a neblina, como a do vitral: o inverso do quadrado deixaria um ponto estourado na origem dela.
+	 * A queda passa a ser (1 - (d/Range)²)^Exponent, sem unidade, com a mesma luz da Godot em `Reference`. Distâncias em metros.
+	 */
+	inline double SoftIntensity(double Energy, double Decay, double Reference, double Range, double Exponent)
+	{
+		const double Ratio = FMath::Square(Reference / Range);
+		return Lux(Energy) * FMath::Pow(Reference, -Decay) * FMath::Square(1.0 - Ratio * Ratio) / FMath::Pow(1.0 - Ratio, Exponent);
+	}
+
+	/**
 	 * Ângulo em que o miolo do foco começa a escurecer. A borda da Godot é 1 - x^Falloff e a da Unreal, um quadrado;
 	 * este miolo deixa passar a mesma quantidade de luz. Ângulos em graus, a partir do eixo.
 	 */
