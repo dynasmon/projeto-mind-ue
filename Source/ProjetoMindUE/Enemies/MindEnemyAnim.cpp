@@ -32,8 +32,8 @@ void FMindEnemyAnimProxy::FindBones(const FBoneContainer& Bones)
 	{
 		return;
 	}
-	// couro pesado: pende, demora a seguir o corpo e quase não liga para o vento
-	Cape.Settings = { .RootStiffness = 90.0, .TipStiffness = 14.0, .Damping = 3.0, .AirDrag = 1.4, .Gravity = 520.0, .Radius = 5.0, .TipLength = 20.0 };
+	// couro pesado: o peso manda na forma, como no original; demora a seguir o corpo e quase não liga para o vento
+	Cape.Settings = { .RootStiffness = 22.0, .TipStiffness = 10.0, .Damping = 3.2, .AirDrag = 0.9, .Gravity = 980.0, .Radius = 4.0, .TipLength = 20.0, .Weave = 0.7, .Follow = 0.75 };
 	for (int32 Strip = 0; Strip < CapeStrips; ++Strip)
 	{
 		TArray<FCompactPoseBoneIndex, TInlineAllocator<CapeLinks>> Chain;
@@ -43,13 +43,12 @@ void FMindEnemyAnimProxy::FindBones(const FBoneContainer& Bones)
 		}
 		Cape.Add(Bones, Chain);
 	}
-	const FVector Ahead(0.0, 0.0, 12.0);
+	const auto Bone = [&](const TCHAR* Name) { return FMindPose::Find(Bones, Name); };
 	Cape.Capsules = {
-		{ FMindPose::Find(Bones, TEXT("pelvis")), Ahead, 20.0, 5.0 },
-		{ FMindPose::Find(Bones, TEXT("thigh_l")), Ahead, 13.0, 17.0 },
-		{ FMindPose::Find(Bones, TEXT("thigh_r")), Ahead, 13.0, 17.0 },
-		{ FMindPose::Find(Bones, TEXT("spine_02")), Ahead, 22.0, 3.0 },
+		{ Bone(TEXT("thigh_l")), FVector(0.0, 0.0, 12.0), 13.0, 17.0 },
+		{ Bone(TEXT("thigh_r")), FVector(0.0, 0.0, 12.0), 13.0, 17.0 },
 	};
+	Cape.Drape(Bones, { Bone(TEXT("pelvis")), Bone(TEXT("spine_01")), Bone(TEXT("spine_02")), Bone(TEXT("spine_03")), Bone(TEXT("neck_01")) });
 }
 
 void FMindEnemyAnimProxy::Adjust(FPoseContext& Output, double Elapsed)

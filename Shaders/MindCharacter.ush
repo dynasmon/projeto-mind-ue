@@ -151,6 +151,25 @@ float3 MindShadeDeath(float NoiseWide, float NoiseFine, float Up, float Dissolve
 	return ShadowColor * (smoothstep(0.10, 0.0, K - Threshold) * 7.0 + smoothstep(0.30, 0.0, K - Threshold) * 0.5) * step(0.0, Threshold);
 }
 
+/**
+ * Quem fica entre a câmera e o herói se abre em volta dele, em pontilhado: a luta não some atrás de um ork. Também some quem
+ * encosta na câmera. `Head` é a cabeça do herói; medidas em cm. Devolve 1 onde o corpo aparece.
+ */
+float MindOpenToHero(float3 WorldPosition, float3 Head, float3 Camera, float Dither)
+{
+	const float3 Way = Head - float3(0.0, 0.0, 22.0) - Camera;
+	const float Span = max(length(Way), 1.0);
+	const float3 Offset = WorldPosition - Camera;
+	const float Along = max(dot(Offset, Way) / Span, 1.0);
+	// a distância até a linha do olhar, levada para onde está o herói: a abertura tem sempre o mesmo tamanho na tela
+	float3 Aside = (Offset - Way * (Along / Span)) * (Span / Along);
+	// das coxas para baixo quase não abre: ali só cabem goblins, que precisam continuar à vista
+	Aside.z *= Aside.z < 0.0 ? 1.2 : 0.9;
+	const float Between = smoothstep(28.0, 60.0, Span - Along) * smoothstep(115.0, 55.0, length(Aside));
+	const float Touching = smoothstep(130.0, 60.0, length(Offset));
+	return step(Dither, 1.0 - max(Between * 0.84, Touching));
+}
+
 /** Leituras do ruído para a morte em sombra: a larga em XY e a fina em ZW. `Local` em metros. */
 float4 MindShadeUv(float3 Local)
 {

@@ -6,6 +6,7 @@
 #include "Data/MindData.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Fx/MindCasings.h"
 #include "Fx/MindFx.h"
 #include "GameFramework/PlayerController.h"
 #include "Horde/MindHorde.h"
@@ -87,7 +88,9 @@ void UMindLoading::Look(double Yaw)
 		CastChecked<AMindCameraManager>(Player->PlayerCameraManager)->Snap();
 	}
 	const FVector Ahead = FRotator(0.0, Yaw, 0.0).Vector();
-	GetWorld()->GetSubsystem<UMindFx>()->WarmUp(Hero->GetFeet() + Ahead * 150.0 + FVector(0.0, 0.0, 90.0), Hero->Parts);
+	const FVector Front = Hero->GetFeet() + Ahead * 150.0 + FVector(0.0, 0.0, 90.0);
+	GetWorld()->GetSubsystem<UMindFx>()->WarmUp(Front, Hero->Parts);
+	GetWorld()->GetSubsystem<UMindCasings>()->Drop(Front, FVector::ZeroVector);
 	UMindHorde::Get(*GetWorld()).Parade(Hero->GetFeet(), Yaw);
 }
 
@@ -129,6 +132,7 @@ void UMindLoading::Tick(float DeltaTime)
 		else if (bShadersReady)
 		{
 			GetWorld()->GetSubsystem<UMindFx>()->Clear();
+			GetWorld()->GetSubsystem<UMindCasings>()->Clear();
 			UMindHorde::Get(*GetWorld()).EndParade();
 			Hero->View = View;
 			CastChecked<AMindCameraManager>(CastChecked<APlayerController>(Hero->GetController())->PlayerCameraManager)->Snap();

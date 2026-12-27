@@ -44,13 +44,6 @@ float MindMosaicJoint(float3 WorldPosition, float TileM, float3 Medallion)
 	return Radius < Medallion.z ? MindMosaic(Radius, TileM).y : 1.0;
 }
 
-/** Até onde a água sobe neste ponto, na escala da textura de altura: 0 é o fundo das juntas e 1, a pedra mais alta. */
-float MindWaterLevel(float4 Wide, float4 Fine, float PuddleLevel, float Wetness)
-{
-	const float Basin = Wide.r * 0.72 + Fine.g * 0.28;
-	return 0.5 + ((Basin - (0.72 - PuddleLevel * 0.34)) * 2.6 - (1.0 - Wetness) * 1.5) / 0.55;
-}
-
 /** A pedra, com as juntas entre os anéis do mosaico cavadas. */
 float MindStoneHeight(float Height, float3 WorldPosition, float TileM, float3 Medallion)
 {

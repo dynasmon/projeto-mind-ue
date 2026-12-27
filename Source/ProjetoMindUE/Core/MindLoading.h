@@ -24,6 +24,8 @@ public:
 	double GetCover() const { return Cover; }
 	/** De 0 a 1. */
 	double GetProgress() const { return Shown; }
+	/** Atrás da cobertura, tudo está sendo desenhado uma vez: a hora de a interface ensaiar as telas dela. */
+	bool IsShowing() const { return Stage == EStage::Show; }
 	/** Os shaders estão demorando: é a primeira vez neste computador, ou o driver de vídeo mudou. */
 	bool IsFirstTime() const;
 

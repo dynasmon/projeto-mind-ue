@@ -379,10 +379,39 @@ float MindCrack(float2 P, float Seed)
 }
 
 /**
- * ground_mark.gdshader, como decalque: `Uv` de 0 a 1 no quadrado, `Radius` em metros. `Mode`: 0 rachaduras que esfriam, 1 sangue.
- * `Clock`: nascimento, duração, sorteio e segundos para abrir.
+ * Respingo de um líquido: corpo, braços que afinam até uma gota na ponta e gotas soltas em volta. Devolve a distância até a beira,
+ * em partes do raio da marca: negativa por dentro.
  */
-float3 MindMark(float2 Uv, float Radius, float NoiseWide, float NoiseFine, float EdgeWide, float EdgeFine, float Drops, float3 Tint, float Mode, float Time, float4 Clock, out float Opacity, out float3 Glow)
+float MindSplat(float2 P, float Seed, float Open)
+{
+	const int Arms = 11;
+	float Shape = length(P) - 0.30 * Open;
+	float Loose = 1.0;
+	for (int Which = 0; Which < Arms; ++Which)
+	{
+		const float3 Arm = MindChance(Which, Seed * 977.0, 0);
+		const float3 Drop = MindChance(Which, Seed * 977.0, 1);
+		const float Turn = (Which + Arm.x * 0.9) * MindTau / Arms;
+		const float2 Way = float2(cos(Turn), sin(Turn));
+		const float Reach = lerp(0.24, 0.70, Arm.y * Arm.y) * Open;
+		const float Along = clamp(dot(P, Way), 0.0, Reach);
+		const float Limb = length(P - Way * Along) - lerp(0.15, 0.022, sqrt(Along / Reach)) * Open;
+		const float Tip = length(P - Way * Reach) - lerp(0.028, 0.065, Arm.z) * Open;
+		const float Near = min(Limb, Tip);
+		const float Blend = saturate(0.5 + 0.5 * (Shape - Near) / 0.07);
+		Shape = lerp(Shape, Near, Blend) - 0.07 * Blend * (1.0 - Blend);
+		// a gota solta se estica para longe do centro
+		const float2 Away = P - Way * lerp(0.62, 0.90, Drop.x) * Open;
+		Loose = min(Loose, length(float2(dot(Away, Way) * 0.55, dot(Away, float2(-Way.y, Way.x)))) - lerp(-0.012, 0.030, Drop.y) * Open);
+	}
+	return min(Shape, Loose);
+}
+
+/**
+ * ground_mark.gdshader, como decalque: `Uv` de 0 a 1 no quadrado, `Radius` em metros. `Mode`: 0 rachaduras que esfriam, 1 sangue.
+ * `Clock`: nascimento, duração, sorteio e segundos para abrir. `Pool`: quanta água há neste ponto do chão.
+ */
+float3 MindMark(float2 Uv, float Radius, float NoiseWide, float NoiseFine, float Pool, float3 Tint, float Mode, float Time, float4 Clock, out float Opacity, out float3 Glow)
 {
 	const float2 P = (Uv - 0.5) * 2.0;
 	const float R = length(P);
@@ -400,19 +429,19 @@ float3 MindMark(float2 Uv, float Radius, float NoiseWide, float NoiseFine, float
 		Glow = lerp(Tint, float3(1.0, 0.95, 0.85), smoothstep(0.03, 0.0, C) * Hot) * Crack * Hot * 7.0 + Tint * exp(-C * 11.0) * Reach * Hot * 0.55;
 		return 0.012;
 	}
-	const float Edge = 0.42 + 0.26 * EdgeWide + 0.34 * pow(EdgeFine, 3.0);
-	const float Body = smoothstep(Edge * Open + 0.03, Edge * Open - 0.05, R);
-	const float Spots = smoothstep(0.80, 0.86, Drops) * smoothstep(1.0, 0.45, R) * Open;
-	Opacity = saturate(max(Body, Spots)) * 0.90 * smoothstep(0.0, 0.5, Life);
-	return Tint * (0.035 + 0.05 * NoiseFine);
+	// na poça o sangue escorre em fios, perde a borda, clareia e some antes
+	const float Thin = Pool * saturate((Time - Clock.x) / 2.5);
+	const float Shape = MindSplat(P * (1.0 - 0.22 * Thin) + (float2(NoiseWide, NoiseFine) - 0.5) * lerp(0.10, 0.75, Thin), Clock.z, Open);
+	const float Body = smoothstep(lerp(0.008, 0.20, Pool), lerp(-0.012, -0.22, Pool), Shape) * smoothstep(1.0, 0.85, R);
+	Opacity = Body * lerp(0.94, lerp(0.75, 0.45, Thin), Pool) * smoothstep(0.35 * Pool, 0.5 + 0.35 * Pool, Life);
+	// quase negro onde há muito; vermelho onde é fino: na beira, nas gotas e na água
+	const float Layer = smoothstep(0.0, -0.11, Shape) * (0.75 + 0.5 * (NoiseFine - 0.5));
+	return Tint * lerp(lerp(1.5, 0.12, saturate(Layer)), 1.6, Pool);
 }
 
 /** Onde o ruído de cada parte da marca é lido. */
 float2 MindMarkUv(float2 Uv, float Radius, float Seed, int Which)
 {
-	const float2 P = (Uv - 0.5) * 2.0;
-	const float2 Q = P * Radius;
-	const float Turn = atan2(P.x, P.y) / MindTau;
-	const float2 Rows[5] = { Q * 0.17 + Seed * 0.37, Q * 0.55 + Seed * 0.71, float2(Turn * 1.7 + Seed, Seed * 0.3), float2(Turn * 4.0 + Seed, 0.7), Q * 1.35 + Seed };
-	return Rows[Which];
+	const float2 Q = (Uv - 0.5) * 2.0 * Radius;
+	return Which == 0 ? Q * 0.17 + Seed * 0.37 : Q * 0.55 + Seed * 0.71;
 }

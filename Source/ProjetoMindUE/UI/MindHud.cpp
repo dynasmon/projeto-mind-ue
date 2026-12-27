@@ -31,6 +31,8 @@ namespace
 	constexpr double CurtainShut = 0.32;
 	constexpr double CurtainHold = 0.12;
 	constexpr double CurtainOpen = 0.5;
+	/** O resultado abre sozinho, no meio dos golpes. */
+	constexpr double ResultDeaf = 0.8;
 	/** Dicas do original que ainda não valem: falam do mago, que entra na Fase 5. */
 	constexpr int32 WarriorTips = 9;
 }
@@ -91,6 +93,7 @@ void AMindHud::HandleScene(EMindScene Scene)
 	if (Scene == EMindScene::Result)
 	{
 		Menu.Open(EMindMenu::Result);
+		Deaf = ResultDeaf;
 		Hold(false);
 	}
 }
@@ -228,7 +231,8 @@ void AMindHud::Tick(float DeltaTime)
 	AdvanceCurtain(Real);
 	if (Menu.IsOpen())
 	{
-		if (IsReady())
+		Deaf -= Real;
+		if (IsReady() && Deaf <= 0.0)
 		{
 			GetPlayer().Steer(Menu, Real);
 		}
@@ -276,6 +280,10 @@ void AMindHud::Draw(FMindPainter& Painter)
 	}
 	if (Loading.GetCover() > 0.0)
 	{
+		if (Deck && Loading.IsShowing())
+		{
+			Rehearse(Painter);
+		}
 		DrawLoading(Painter, Loading);
 	}
 	else if (bShowFps)
@@ -283,6 +291,32 @@ void AMindHud::Draw(FMindPainter& Painter)
 		Painter.Write(FString::Printf(TEXT("%.0f FPS  ·  %s ms  ·  pior %s ms  ·  imagem %.0f%%"), Fps, *Decimal(1000.0 / Fps), *Decimal(SlowestShown * 1000.0), MindVideo::GetImageScale() * 100.0), { Whole.X - 14.0, 1068.0 },
 			{ .Font = EMindFont::Bold, .Size = 20.0, .Color = Clear(Kit().Gold, 0.85), .Outline = 1.0, .OutlineColor = Black(0.7), .Anchor = 1.0 });
 	}
+}
+
+void AMindHud::Rehearse(FMindPainter& Painter)
+{
+	switch (Rehearsed++)
+	{
+	case 0:
+		Overlay->Draw(Painter, FMindLens(GetPlayer(), Painter.GetPixels()));
+		Deck->Draw(Painter);
+		return;
+	case 1:
+		Menu.Open(EMindMenu::Pause);
+		break;
+	case 2:
+		Menu.OpenGates(0);
+		break;
+	case 3:
+		Menu.Open(EMindMenu::Result);
+		break;
+	default:
+		return;
+	}
+	// já aberta de todo: transparente, nada seria desenhado
+	View->Advance(10.0);
+	View->Draw(Painter);
+	Menu.Close();
 }
 
 /** As doze pétalas da rosácea acendem conforme o carregamento avança. */

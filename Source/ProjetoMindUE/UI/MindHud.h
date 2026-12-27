@@ -61,6 +61,8 @@ private:
 	void AdvanceCurtain(double Real);
 	void CountFrames(double Real);
 	void Draw(FMindPainter& Painter);
+	/** Por baixo da tela de carregamento, uma tela do jogo por quadro: letras, figuras, desfoque e materiais ficam prontos para a primeira vez. */
+	void Rehearse(FMindPainter& Painter);
 	void DrawLoading(FMindPainter& Painter, const UMindLoading& Loading) const;
 
 	TSharedPtr<SMindScreen> Screen;
@@ -74,7 +76,10 @@ private:
 	TFunction<void()> UnderCurtain;
 	double CurtainAge = 0.0;
 	double Curtain = 0.0;
+	/** Segundos em que a tela aberta ainda não escuta: quem apertava botões na luta não confirma nada sem ver. */
+	double Deaf = 0.0;
 
+	int32 Rehearsed = 0;
 	int32 Tip = 0;
 	/** Quadros do último meio segundo, e o mais lento deles. */
 	double FpsTime = 0.0;

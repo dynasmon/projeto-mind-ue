@@ -52,6 +52,92 @@ namespace
 	double Range(const TArray<double>& Of) { return FMath::Max(Of) - FMath::Min(Of); }
 }
 
+/** A capa do Senhor da Guerra pende das costas: não deita no ar, não vira por cima do ombro e as tiras não se separam. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindEnemyCapeTest, "ProjetoMind.Inimigos.Capa", MindGameTestFlags)
+bool FMindEnemyCapeTest::RunTest(const FString&)
+{
+	for (const double Rate : MindTestRates)
+	{
+		FMindArena Arena(*this, Rate, false);
+		Arena.Reset(FVector(0.0, 1400.0, 0.0), -90.0);
+		AMindEnemy& Chief = AddEnemy(Arena, TEXT("ork_chefe"), FVector::ZeroVector);
+		Chief.Wait(99.0);
+		Chief.GetTarget().MaxHp = Chief.GetTarget().Hp = 99999;
+
+		// das tiras: a inclinação média, o quanto a barra sobe acima do ombro e passa à frente dele, e o quanto o pano estica
+		double Lean, Rise, Ahead, Stretch;
+		int32 Looks;
+		const auto Clear = [&] { Lean = Stretch = 0.0; Rise = Ahead = -1000.0; Looks = 0; };
+		const auto Bone = [&](int32 Strip, int32 Link) { return Chief.GetMesh()->GetBoneLocation(*FString::Printf(TEXT("capa_%d_%d"), Strip, Link)); };
+		const auto Step = [&]
+		{
+			Arena.Step();
+			for (int32 Strip = 0; Strip < 3; ++Strip)
+			{
+				const FVector Hang = Bone(Strip, 3) - Bone(Strip, 0);
+				Lean += (FMath::RadiansToDegrees(FMath::Acos(-Hang.GetSafeNormal().Z)) - Lean) / ++Looks;
+				Rise = FMath::Max(Rise, Hang.Z);
+				Ahead = FMath::Max(Ahead, Hang | Chief.GetActorForwardVector());
+				for (int32 Link = 1; Link < 4 && Strip > 0; ++Link)
+				{
+					Stretch = FMath::Max(Stretch, FVector::Dist(Bone(Strip, Link), Bone(Strip - 1, Link)) / FVector::Dist(Bone(Strip, 0), Bone(Strip - 1, 0)));
+				}
+			}
+		};
+		const auto Judge = [&](const TCHAR* What, double MaxLean, double MaxRise, double MaxAhead, double MaxStretch)
+		{
+			const FString Name = FString::Printf(TEXT("capa, %s, %.0f FPS"), What, Rate);
+			TestTrue(FString::Printf(TEXT("%s: pende, inclinação média de %.0f°"), *Name, Lean), Lean < MaxLean);
+			TestTrue(FString::Printf(TEXT("%s: a barra fica abaixo do ombro, %.0f cm"), *Name, Rise), Rise < MaxRise);
+			TestTrue(FString::Printf(TEXT("%s: fica atrás do corpo, %.0f cm"), *Name, Ahead), Ahead < MaxAhead);
+			// modelada, a barra já é 1,41 vez mais larga que os ombros
+			TestTrue(FString::Printf(TEXT("%s: as tiras não se separam, %.2f"), *Name, Stretch), Stretch < MaxStretch);
+			if (Rate == 60.0 || MaxRise < 100.0)
+			{
+				AddInfo(FString::Printf(TEXT("%s: valores inclina %.0f°, sobe %.0f, à frente %.0f, estica %.2f"), *Name, Lean, Rise, Ahead, Stretch));
+			}
+		};
+
+		// corre atrás do herói, com uma curva fechada no meio
+		Arena.Run(1.0);
+		Clear();
+		for (int32 Frame = 0; Frame < Rate * 4.0; ++Frame)
+		{
+			if (Frame == FMath::RoundToInt32(Rate * 1.8))
+			{
+				Arena.Reset(FVector(1500.0, 0.0, 0.0), 180.0);
+			}
+			Step();
+		}
+		Judge(TEXT("correndo"), 65.0, 20.0, 0.0, 1.75);
+
+		// passo lento, depois de assentar
+		Arena.Reset(Chief.GetFeet() + Chief.GetActorForwardVector() * 150.0, 0.0);
+		Arena.Run(2.0);
+		Clear();
+		for (int32 Frame = 0; Frame < Rate; ++Frame)
+		{
+			Step();
+		}
+		Judge(TEXT("andando"), 65.0, 20.0, 0.0, 1.75);
+
+		for (const TCHAR* Attack : { TEXT("terremoto"), TEXT("varrer"), TEXT("fender"), TEXT("salto"), TEXT("rugido") })
+		{
+			Arena.Reset(Chief.GetFeet() + Chief.GetActorForwardVector() * 420.0, 0.0);
+			Arena.Hero->Revive();
+			Clear();
+			Chief.ForceAttack(Attack);
+			while (Chief.GetAttack())
+			{
+				Step();
+			}
+			// curvado até o chão ou caindo do salto, ela voa; o que não pode é enrolar por cima da cabeça
+			Judge(Attack, 100.0, 120.0, 110.0, 2.4);
+		}
+	}
+	return true;
+}
+
 /** As seis classes avisam antes de acertar e são diferentes entre si. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindEnemyDataTest, "ProjetoMind.Inimigos.Classes", MindGameTestFlags)
 bool FMindEnemyDataTest::RunTest(const FString&)

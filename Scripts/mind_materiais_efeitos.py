@@ -21,6 +21,12 @@ def _dados(g):
     return {"Tint": g.ajuste("Tint", (1.0, 1.0, 1.0, 1.0), COR), "Time": g.tempo(), "Clock": g.ajuste("Clock", (0.0, 1.0, 0.0, 1.0), RELOGIO), "Shape": g.ajuste("Shape", (1.0, 1.0, 1.0, 0.0), FORMA)}
 
 
+def _plano(g, escala, x=0.0, y=0.0):
+    """UV em metros do mundo, igual à do chão da praça."""
+    return g.no("Custom", {"WorldPosition": g.posicao()}, description="UV no plano do chão", include_file_paths=["/Project/MindCommon.ush"], output_type=("tipo", 2),
+                code=f"return MindMeters(WorldPosition).xz * {escala} + float2({x}, {y});", inputs=("entradas", ("WorldPosition",)))
+
+
 def _parado(g):
     """Posição do vértice antes de ser levado para o lugar dele."""
     return g.no("WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
@@ -220,10 +226,14 @@ def marca_no_chao():
     g = _material("M_Mark", RUIDO, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
     uv, raio, relogio = g.uv(), g.ajuste("Radius", 1.0), g.ajuste("Clock", (0.0, 1.0, 0.0, 0.2))
     ler = lambda qual, canal: g.amostra("noise_tex", g.codigo("MindFx.ush", "MindMarkUv", 2, {"Uv": uv, "Radius": raio, "Seed": g.canais(relogio, "b"), "Which": g.valor(float(qual))}))[canal]
+    # as mesmas poças do chão da praça
+    agua = g.no("Custom", {"Wide": g.amostra("noise_tex", _plano(g, 0.021))["RGBA"], "Fine": g.amostra("noise_tex", _plano(g, 0.083, 0.37, 0.37))["RGBA"], "Wetness": g.global_("Wetness")},
+                description="Água no chão", include_file_paths=["/Project/MindWater.ush"], output_type=("tipo", 1), inputs=("entradas", ("Wide", "Fine", "Wetness")),
+                code="return smoothstep(0.5, 0.95, MindWaterLevel(Wide, Fine, 0.5, Wetness));")
     s = g.codigo("MindFx.ush", "MindMark", 3, {
-        "Uv": uv, "Radius": raio, "NoiseWide": ler(0, "R"), "NoiseFine": ler(1, "A"), "EdgeWide": ler(2, "R"), "EdgeFine": ler(3, "A"), "Drops": ler(4, "G"),
+        "Uv": uv, "Radius": raio, "NoiseWide": ler(0, "R"), "NoiseFine": ler(1, "A"), "Pool": agua,
         "Tint": g.canais(g.ajuste("Tint", (0.3, 0.01, 0.02)), "rgb"), "Mode": g.ajuste("Mode", 1.0), "Time": g.tempo(), "Clock": relogio}, {"Opacity": 1, "Glow": 3})
-    material = g.no("SubstrateShadingModels", {"BaseColor": s["return"], "Metallic": g.valor(0.0), "Specular": g.valor(0.5), "Roughness": g.ajuste("Roughness", 0.12), "Emissive Color": s["Glow"]})
+    material = g.no("SubstrateShadingModels", {"BaseColor": s["return"], "Metallic": g.valor(0.0), "Specular": g.valor(0.5), "Roughness": g.no("LinearInterpolate", {"A": g.ajuste("Roughness", 0.12), "B": g.valor(0.04), "Alpha": agua}), "Emissive Color": s["Glow"]})
     g.liga(g.no("SubstrateConvertToDecal", {"DecalMaterial": material, "Coverage": s["Opacity"]}), "FRONT_MATERIAL")
     return g
 
