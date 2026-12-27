@@ -1,0 +1,317 @@
+#pragma once
+
+#include "/Project/MindFx.ush"
+
+// Feitiços, tiros, portões e especiais: beam, bolt, ribbon, pillar, orb, fx_skull, ghost, sigil e gate (.gdshader).
+// `Clock`, `Shape` e `Reach` são os dados próprios de cada peça (Fx/MindFx.h). Comprimentos em cm, menos onde está escrito metros.
+
+// --- riscos entre dois pontos -------------------------------------------------------------------
+
+/** beam.gdshader: tiro. O quadrado vai de `Pivot` a `Pivot + Reach`, e o começo dele corre atrás da bala. `Shape.x`: meia largura. */
+float3 MindBeamOffset(float2 Corner, float3 WorldPosition, float3 Pivot, float3 CameraPosition, float Time, float4 Clock, float4 Shape, float4 Reach)
+{
+	const float3 At = Pivot + Reach.xyz * lerp(min(MindProgress(Clock, Time) * 0.9, 0.85), 1.0, Corner.y + 0.5);
+	const float3 Side = normalize(cross(normalize(Reach.xyz + 1e-3), CameraPosition - At));
+	return At + Side * Corner.x * 2.0 * max(Shape.x, distance(CameraPosition, At) * 0.0012) - WorldPosition;
+}
+
+float3 MindBeam(float2 Uv, float4 Tint, float Time, float4 Clock, float Energy)
+{
+	const float X = abs(Uv.x - 0.5) * 2.0;
+	const float Core = exp(-X * X * 9.0);
+	const float Along = smoothstep(0.0, 0.25, Uv.y) * lerp(0.35, 1.0, 1.0 - Uv.y);
+	return lerp(Tint.rgb, 1.0, Core * 0.6) * Energy * Core * (1.0 - MindProgress(Clock, Time)) * Along;
+}
+
+/** Quanto o raio se afasta da reta em cada trecho. O ruído salta 24 vezes por segundo. */
+float2 MindBend(Texture2D Noise, SamplerState NoiseSampler, float T, float Meters, float Seed)
+{
+	const float Along = T * max(Meters * 0.25, 1.0);
+	const float A = Noise.SampleLevel(NoiseSampler, float2(Along * 0.55 + Seed * 0.73, Seed * 0.37), 0.0).r - 0.5;
+	const float B = Noise.SampleLevel(NoiseSampler, float2(Along * 0.55 + Seed * 0.31, Seed * 0.91 + 0.5), 0.0).g - 0.5;
+	const float C = Noise.SampleLevel(NoiseSampler, float2(Along * 2.6 + Seed, Seed * 0.17), 0.0).a - 0.5;
+	const float D = Noise.SampleLevel(NoiseSampler, float2(Along * 2.6 - Seed, Seed * 0.57), 0.0).b - 0.5;
+	return float2(A, B) * 1.6 + float2(C, D) * 0.55;
+}
+
+/** bolt.gdshader. `Uv.y` corre de um ponto ao outro. `Shape`: meia largura, desvio em fração do comprimento, pureza da cor e força. */
+float3 MindBoltOffset(Texture2D Noise, SamplerState NoiseSampler, float2 Uv, float3 WorldPosition, float3 Pivot, float3 CameraPosition, float Time, float4 Clock, float4 Shape, float4 Reach)
+{
+	const float Length = max(length(Reach.xyz), 0.1);
+	const float3 Forward = Reach.xyz / Length;
+	const float3 U = normalize(cross(Forward, abs(Forward.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0)));
+	const float3 W = cross(Forward, U);
+	const float Seed = frac(floor(Time * 24.0) * 0.0137) * 10.0 + Clock.z * 0.06;
+	const float Meters = Length * 0.01;
+	const float Strength = Shape.y * min(Meters, 7.0) * 100.0;
+	const float2 Here = MindBend(Noise, NoiseSampler, Uv.y, Meters, Seed) * sin(saturate(Uv.y) * PI) * Strength;
+	const float2 Next = MindBend(Noise, NoiseSampler, Uv.y + 0.012, Meters, Seed) * sin(saturate(Uv.y + 0.012) * PI) * Strength;
+	const float3 At = Pivot + Reach.xyz * Uv.y + U * Here.x + W * Here.y;
+	const float3 Along = Reach.xyz * 0.012 + U * (Next.x - Here.x) + W * (Next.y - Here.y);
+	const float3 Side = normalize(cross(Along + Forward * 0.01, CameraPosition - At));
+	const float Wide = max(Shape.x, distance(CameraPosition, At) * 0.004) * (0.55 + 0.45 * sin(Uv.y * PI)) * 3.0;
+	return At + Side * (Uv.x - 0.5) * 2.0 * Wide - WorldPosition;
+}
+
+float3 MindBolt(float2 Uv, float4 Tint, float Time, float4 Clock, float4 Shape, float Energy)
+{
+	const float K = MindProgress(Clock, Time);
+	const float X = abs(Uv.x - 0.5) * 2.0;
+	const float Core = smoothstep(0.17, 0.05, X);
+	const float Halo = exp(-X * X * 7.0) * 0.42 * smoothstep(1.0, 0.7, X);
+	const float Flicker = 0.7 + 0.3 * step(0.35, frac(sin(floor(Time * 24.0) * 12.9898 + Clock.z * 7.0) * 43758.5453));
+	return lerp(Tint.rgb, 1.0, Core * 0.85 * (1.0 - Shape.z)) * Energy * lerp(0.55, 1.6, Core) * lerp(1.0, 0.34, Shape.z) * saturate(Core + Halo) * Shape.w * (1.0 - K * K) * Flicker;
+}
+
+/** ribbon.gdshader: cauda de um projétil. `Uv.x`: 0 na cauda, 1 na ponta. */
+float3 MindTail(float2 Uv, float Noise, float3 Tint, float Energy)
+{
+	const float Y = abs(Uv.y - 0.5) * 2.0;
+	const float Core = smoothstep(0.30, 0.0, Y);
+	const float Veil = pow(1.0 - Y, 1.6);
+	const float A = (Core + Veil * (0.25 + 0.9 * smoothstep(0.35, 0.8, Noise))) * pow(Uv.x, 1.4);
+	return lerp(Tint, 1.0, Core * Uv.x * 0.8) * Energy * saturate(A);
+}
+
+// --- colunas, esferas e caveiras ----------------------------------------------------------------
+
+/** pillar.gdshader: o cilindro abre depressa e afina antes de sumir. */
+float3 MindPillarOffset(float3 WorldPosition, float3 Pivot, float Time, float4 Clock)
+{
+	const float K = MindProgress(Clock, Time);
+	const float Open = 1.0 - pow(1.0 - min(K * 3.0, 1.0), 3.0);
+	const float Wide = (1.25 - 0.25 * Open) * (1.0 - 0.75 * smoothstep(0.55, 1.0, K));
+	return float3((WorldPosition - Pivot).xy * (Wide - 1.0), 0.0);
+}
+
+/** `Uv.y`: 0 no alto. `Shape`: velocidade das estrias, dureza (0 neblina, 1 facho), segundos até tocar o chão. `Distance`: até a câmera. */
+float3 MindPillar(float2 Uv, float3 Normal, float3 ToCamera, float NoiseWide, float NoiseFine, float Distance, float4 Tint, float Time, float4 Clock, float4 Shape, float Energy)
+{
+	const float Hard = Shape.y;
+	const float Life = 1.0 - smoothstep(0.35, 1.0, MindProgress(Clock, Time));
+	const float Fall = clamp((Time - Clock.x) / max(Shape.z, 1e-3), 0.02, 1.0);
+	const float F = pow(saturate(abs(dot(Normal, ToCamera))), lerp(1.2, 3.0, Hard));
+	const float Streaks = smoothstep(0.30, 0.85, NoiseWide * 0.6 + NoiseFine * 0.4);
+	const float Shown = smoothstep(Fall, Fall - 0.05, Uv.y);
+	const float Head = Fall < 0.999 ? exp(-abs(Uv.y - Fall) * 26.0) : 0.0;
+	float A = F * (0.22 + 0.95 * Streaks) * lerp(0.55, 1.0, smoothstep(0.55, 1.0, Uv.y)) * smoothstep(0.0, 0.30, Uv.y);
+	A = (A * Shown + Head * F * 1.5) * Life;
+	// não cega a câmera quando ela fica dentro da coluna
+	A *= smoothstep(60.0, 320.0, Distance);
+	const float Core = pow(F, 4.0) * Hard;
+	return lerp(Tint.rgb, 1.0, saturate(Core * 0.8 + Streaks * 0.18)) * Energy * (0.6 + Core) * saturate(A) * Tint.a;
+}
+
+/** orb.gdshader: caroço escuro, redemoinho e borda acesa. `Shape.x`: quanto o caroço encobre. */
+float3 MindOrb(float3 Normal, float3 ToCamera, float NoiseWide, float NoiseFine, float4 Tint, float4 Shape, float Energy, out float Opacity)
+{
+	const float F = saturate(dot(Normal, ToCamera));
+	const float Rim = pow(1.0 - F, 1.8);
+	const float Vein = smoothstep(0.50, 0.75, NoiseWide * 0.6 + NoiseFine * 0.4);
+	Opacity = saturate(Shape.x * F * 1.4);
+	return lerp(Tint.rgb, 1.0, Vein * 0.5) * (Rim * 1.2 + Vein * 0.9) * Energy;
+}
+
+/** fx_skull.gdshader: osso carbonizado, rachaduras em brasa e órbitas acesas. `Mark`: oclusão no verde e órbita no azul. `Local` em metros. */
+float3 MindSkull(float3 Mark, float3 Normal, float3 ToCamera, float NoiseWide, float NoiseFine, float NoiseCrack, float4 Tint, float Time, out float3 Emissive)
+{
+	const float N = NoiseWide * 0.6 + NoiseFine * 0.4;
+	const float Crack = pow(1.0 - abs(NoiseCrack * 2.0 - 1.0), 12.0);
+	const float F = pow(1.0 - saturate(abs(dot(Normal, ToCamera))), 2.4);
+	const float Flicker = 0.82 + 0.18 * sin(Time * 31.0 + sin(Time * 13.0) * 2.0);
+	Emissive = Tint.rgb * (Mark.b * 6.0 * Flicker + Crack * 1.5 * Flicker + F * 1.1) + float3(1.0, 1.0, 0.8) * Mark.b * 1.6 * Flicker;
+	return lerp(float3(0.34, 0.31, 0.22), float3(0.025, 0.03, 0.018), smoothstep(0.34, 0.62, N)) * lerp(0.35, 1.0, Mark.g);
+}
+
+/** ghost.gdshader na caveira que sai da praga: cresce, sobe e se desfaz. `Shape.x`: quanto sobe. */
+float3 MindHauntOffset(float3 WorldPosition, float3 Pivot, float Time, float4 Clock, float4 Shape)
+{
+	const float E = 1.0 - pow(1.0 - MindProgress(Clock, Time), 2.6);
+	return (WorldPosition - Pivot) * (0.55 * E - 0.38) + float3(0.0, 0.0, Shape.x * E);
+}
+
+float3 MindHaunt(float3 Mark, float3 Normal, float3 ToCamera, float NoiseWide, float NoiseFine, float4 Tint, float Time, float4 Clock, float Energy, out float Opacity)
+{
+	const float K = MindProgress(Clock, Time);
+	const float Life = smoothstep(0.0, 0.10, K) * (1.0 - smoothstep(0.35, 1.0, K));
+	const float F = pow(1.0 - saturate(dot(Normal, ToCamera)), 1.7);
+	const float S = NoiseWide * 0.6 + NoiseFine * 0.4;
+	const float Keep = smoothstep(1.0 - Life, 1.0 - Life + 0.22, S + 0.30 * Life);
+	const float Hole = Mark.b;
+	// luz de mentira, presa à câmera: modela testa, maçãs do rosto e dentes
+	const float3 Seen = mul(Normal, (float3x3)ResolvedView.TranslatedWorldToView);
+	const float Lit = saturate(dot(Seen, normalize(float3(-0.25, 0.75, -0.60))));
+	const float Veil = (0.05 + 0.80 * Lit * Lit) * lerp(0.65, 1.15, smoothstep(0.36, 0.70, S));
+	const float Ink = pow(Mark.g, 2.2);
+	Opacity = clamp(0.42 + 0.50 * max(Hole, 1.0 - Ink), 0.0, 0.94) * Keep * Life;
+	return lerp(Tint.rgb * (F * 1.1 + Veil) * Ink * (1.0 - Hole), F, 0.18 * F) * Energy * Keep * Life;
+}
+
+// --- selos no chão ------------------------------------------------------------------------------
+
+float MindLine(float D, float Width, float Pixel)
+{
+	return smoothstep(Width + Pixel, max(Width - Pixel, 0.0), abs(D));
+}
+
+float2 MindSpin(float2 P, float Angle)
+{
+	float2 T;
+	sincos(Angle, T.x, T.y);
+	return float2(T.y * P.x - T.x * P.y, T.x * P.x + T.y * P.y);
+}
+
+/** Polígono estrelado {n/k}: distância até a linha mais próxima. */
+float MindStar(float2 P, int Points, int Skip, float Radius)
+{
+	float D = 9.0;
+	[loop]
+	for (int I = 0; I < Points; ++I)
+	{
+		float2 A, B;
+		sincos(MindTau * I / Points, A.x, A.y);
+		sincos(MindTau * (I + Skip) / Points, B.x, B.y);
+		const float2 Q = P - A * Radius;
+		const float2 Edge = (B - A) * Radius;
+		D = min(D, length(Q - Edge * saturate(dot(Q, Edge) / dot(Edge, Edge))));
+	}
+	return D;
+}
+
+/** Pétala ogival de rosácea, repetida `Count` vezes entre dois raios. */
+float MindPetals(float2 P, float Count, float Inner, float Outer, float Pixel, float Width)
+{
+	const float R = length(P);
+	const float Slice = MindTau / Count;
+	const float Turn = (frac(atan2(P.x, P.y) / Slice) - 0.5) * Slice;
+	const float2 Q = R * float2(cos(Turn), abs(sin(Turn)));
+	const float Lobe = Outer * sin(Slice * 0.5) * 0.86;
+	const float Center = Outer - Lobe;
+	const float ToLobe = length(Q - float2(Center, 0.0));
+	float O = MindLine(ToLobe - Lobe, Width, Pixel) * step(Center - Lobe * 0.35, Q.x);
+	O = max(O, MindLine(Q.y - tan(Slice * 0.5) * Q.x * 0.82, Width * 0.8, Pixel) * step(Inner, R) * step(Q.x, Center + Lobe * 0.2));
+	return max(O, MindLine(ToLobe - Lobe * 0.46, Width * 0.7, Pixel));
+}
+
+/** Lugar no desenho do selo, com raio 1. `Center`: centro no mundo e raio. */
+float2 MindSigilPoint(float3 WorldPosition, float4 Center)
+{
+	return (WorldPosition.xy - Center.xy) / Center.w;
+}
+
+/** Onde as runas são lidas: três voltas na catedral, duas nos outros. */
+float2 MindRunesUv(float2 P, float Turn, float Style)
+{
+	const float2 A = MindSpin(P, Turn);
+	const float Angle = atan2(A.x, A.y) / MindTau + 0.5;
+	return float2(Angle * (Style > 2.5 ? 3.0 : 2.0), 1.0 - (length(P) - 0.80) / 0.115);
+}
+
+/**
+ * sigil.gdshader, como decalque. `Style`: 1 rosa de sangue, 3 catedral, 4 perigo (os dois do Mago são da Fase 5). `Open`: 0 a 1, do centro para fora.
+ * `Noise`: três leituras do ruído, a do perigo e as duas da corrosão. `Pure`: 1 deixa só a cor, sem miolo branco.
+ */
+float3 MindSigil(
+	float3 WorldPosition, float4 Center, float3 CameraPosition, float2 Runes, float3 Noise, float3 Tint, float Style, float Open, float Life, float Turn, float Pure, float Time, float Energy, out float Opacity)
+{
+	const float2 P = MindSigilPoint(WorldPosition, Center);
+	const float R = length(P);
+	const float Meters = Center.w * 0.01;
+	// só pinta o que está deitado: pernas e paredes ficam de fora
+	const float3 Face = normalize(cross(ddx(WorldPosition), ddy(WorldPosition)) + 1e-5);
+	const float Up = (1.0 - smoothstep(20.0, 36.0, abs(WorldPosition.z - Center.z - 5.0))) * smoothstep(0.35, 0.65, abs(Face.z));
+	const float Pixel = clamp(distance(WorldPosition, CameraPosition) * 0.000016 / Meters, 0.0015, 0.03);
+	const float Thin = 0.0045 + 0.010 / max(Meters, 1.0);
+	const float2 A1 = MindSpin(P, Turn);
+	const float2 A2 = MindSpin(P, -Turn * 1.7);
+	const float Angle = atan2(A1.x, A1.y) / MindTau + 0.5;
+	float G = 0.0;
+	float Soft = 0.0;
+	if (Style > 3.5)
+	{
+		// perigo: aro de espinhos e um disco que se enche até a hora do golpe
+		const float Teeth = abs(frac(Angle * 24.0) - 0.5) * 2.0;
+		G = MindLine(R - 0.965, Thin * 1.4, Pixel) + MindLine(R - (0.90 - 0.05 * Teeth), Thin, Pixel) * 0.8;
+		const float Fill = smoothstep(Open + Pixel * 2.0, Open - 0.02, R) * (0.10 + 0.32 * smoothstep(Open - 0.30, Open, R));
+		Soft = Fill * lerp(0.55, 1.15, Noise.x) + MindLine(R - Open, Thin * 1.6, Pixel * 1.5) * 0.9;
+	}
+	else
+	{
+		const bool bCathedral = Style > 2.5;
+		G = MindLine(R - 0.975, Thin * 1.5, Pixel) + MindLine(R - 0.925, Thin * 0.7, Pixel) + MindLine(R - 0.795, Thin, Pixel) + MindLine(R - 0.385, Thin, Pixel);
+		const float Band = step(0.80, R) * step(R, 0.915);
+		G += Runes.x * Band;
+		Soft += Runes.y * Band * 0.35;
+		G += MindPetals(A2, bCathedral ? 16.0 : 5.0, 0.40, 0.78, Pixel, Thin * 0.9) * step(R, 0.795) * step(0.36, R) * 0.9;
+		if (bCathedral)
+		{
+			G += MindPetals(A1, 8.0, 0.12, 0.38, Pixel, Thin * 0.9);
+			G += (MindStar(A1, 16, 7, 0.925) < Thin * 0.6 ? 0.45 : 0.0) * step(0.795, R);
+			G += MindLine(R - 0.10, Thin, Pixel);
+			Soft += exp(-abs(R - 0.385) * 18.0) * 0.30 + exp(-R * 7.0) * 0.4;
+		}
+		else
+		{
+			// cinco pétalas dentro de cinco, com espinhos em volta
+			const float First = 0.24 + 0.055 * cos(atan2(A1.x, A1.y) * 5.0);
+			const float Second = 0.13 + 0.035 * cos(atan2(A2.x, A2.y) * 5.0 + 0.6);
+			G += MindLine(R - First, Thin, Pixel) + MindLine(R - Second, Thin, Pixel);
+			G += (MindStar(A1, 5, 2, 0.38) < Thin ? 0.85 : 0.0) * step(0.24, R);
+			const float Thorn = abs(frac(Angle * 30.0) - 0.5) * 2.0;
+			G += MindLine(R - (0.93 + 0.055 * Thorn * Thorn * Thorn), Thin * 0.7, Pixel) * 0.6;
+			Soft += exp(-R * 9.0) * 0.5;
+		}
+		Soft += exp(-abs(R - 0.95) * 30.0) * 0.40 + 0.030;
+		// nasce do centro para fora, com uma frente de luz
+		const float Front = Open * 1.15;
+		const float Shown = smoothstep(Front, Front - 0.06, R);
+		G *= Shown;
+		Soft = Soft * Shown + exp(-abs(R - Front) * 24.0) * (1.0 - Open) * 1.2;
+	}
+	const float Worn = smoothstep(0.0, 0.25, Life * 1.25 - (1.0 - (Noise.y * 0.6 + Noise.z * 0.4)) * (1.0 - Life));
+	const float Flicker = 0.90 + 0.10 * sin(Time * 17.0 + R * 12.0);
+	Opacity = R > 1.0 ? 0.0 : saturate(G + Soft) * Up * Worn * Life;
+	return lerp(Tint, 1.0, saturate(G) * 0.40 * (1.0 - Pure)) * Energy * lerp(1.0, 0.36, Pure) * Flicker;
+}
+
+// --- portão -------------------------------------------------------------------------------------
+
+/** Lugar de cada camada do vórtice no ruído. `Metres`: posição no vão. `View`: para onde se olha, no plano do vão. */
+float4 MindVortexUv(float2 Metres, float2 View, float Time, int Layer)
+{
+	float2 P = Metres - float2(0.0, 1.95) + View * (Layer * 0.42 * 0.8);
+	P.x *= 1.35;
+	const float R = length(P);
+	const float A = atan2(P.y, P.x) + 1.9 / (R + 0.35) + Time * (0.55 - 0.08 * Layer);
+	return float4(A / MindTau * 3.0, log(R + 0.12) * 0.9 + Time * (0.16 + 0.05 * Layer), R, 0.0);
+}
+
+/** gate.gdshader: quatro camadas que giram, uma atrás da outra. A costura do ângulo não pode escolher o detalhe da textura: ele é fixo. */
+float3 MindVortex(
+	Texture2D Noise, SamplerState NoiseSampler, float2 Metres, float Ring, float3 ToCamera, float4 Tint, float4 Shape, float Time, float Energy, out float Mask)
+{
+	const float Open = Shape.x;
+	const float Surge = Shape.y;
+	const float2 View = -float2(ToCamera.x, ToCamera.z);
+	float3 Color = 0.0;
+	for (int Layer = 0; Layer < 4; ++Layer)
+	{
+		const float4 At = MindVortexUv(Metres, View, Time, Layer);
+		const float N = Noise.SampleLevel(NoiseSampler, At.xy, 1.0).r * 0.6 + Noise.SampleLevel(NoiseSampler, At.xy * float2(2.0, 2.3) + 0.4, 1.0).a * 0.4;
+		const float Arm = smoothstep(0.46, 0.86, N) * (1.0 - Layer * 0.20);
+		const float Vein = pow(1.0 - abs(N * 2.0 - 1.0), 9.0);
+		const float3 C = lerp(Tint.rgb * float3(0.55, 0.45, 0.9), lerp(Tint.rgb, 1.0, 0.35), Arm);
+		Color += C * (Arm * 0.62 + Vein * 0.55) * smoothstep(0.05, 0.75, At.z) / (1.0 + Layer * 0.5);
+	}
+	// contraste: braços acesos sobre o vazio
+	Color = Color * Color * 1.35;
+	const float Rim = exp(-Ring * 9.0);
+	const float Flicker = Noise.SampleLevel(NoiseSampler, float2(Metres.y * 0.35 + Time * 0.4, Metres.x * 0.3 - Time * 0.2), 1.0).g;
+	Color += lerp(Tint.rgb, 1.0, 0.55) * Rim * (0.9 + 1.3 * Flicker) + Tint.rgb * Surge * (0.35 + Rim * 1.6);
+	// abre de uma fenda vertical que rasga o ar
+	const float Ragged = Noise.SampleLevel(NoiseSampler, float2(Metres.y * 0.22, Time * 0.15), 0.0).r - 0.5;
+	const float D = lerp(-0.05, 1.75, Open * Open) + Ragged * 0.30 * (1.0 - Open) - abs(Metres.x);
+	Mask = D < 0.0 ? 0.0 : 1.0;
+	Color += lerp(Tint.rgb, 1.0, 0.8) * exp(-D * 14.0) * (1.0 - smoothstep(0.92, 1.0, Open)) * 2.6;
+	return Color * Energy * lerp(0.35, 1.0, Open);
+}

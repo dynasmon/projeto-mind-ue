@@ -1,15 +1,19 @@
 #include "Player/MindCameraManager.h"
 
+#include "Combat/MindGuns.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Core/MindHitStop.h"
 #include "Core/MindLighting.h"
 #include "Core/MindMath.h"
+#include "Core/MindStage.h"
+#include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
 #include "Data/MindUnits.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
 
@@ -21,6 +25,13 @@ namespace
 	constexpr double LookAhead = 400.0;
 	constexpr double FovMin = 30.0;
 	constexpr double FovMax = 110.0;
+	/** Atirando, o campo de visão fecha um pouco e a câmera se afasta do ombro. */
+	constexpr double AimFov = 4.0;
+	constexpr double AimShoulder = 12.0;
+	/** No especial: quanto a câmera recua, a inclinação mínima em radianos e quanto o olhar sobe. */
+	constexpr double CineDistance = 460.0;
+	constexpr double CinePitch = 0.42;
+	constexpr double CineRise = 90.0;
 
 	double Noise(double Time, double Offset) { return FMath::PerlinNoise1D(Time + Offset); }
 
@@ -105,6 +116,25 @@ void AMindCameraManager::UpdateViewTargetInternal(FTViewTarget& OutVT, float Del
 	Shake(Real, OutVT.POV);
 	UpdateFov(*Hero, Real, OutVT.POV);
 	UpdateLights(*Hero);
+	UpdateScreen(OutVT.POV);
+}
+
+void AMindCameraManager::UpdateScreen(FMinimalViewInfo& View)
+{
+	const UMindStage& Stage = UMindStage::Get(*GetWorld());
+	const FVector4 Force = Stage.GetScreen();
+	if (FMath::Max(FMath::Max3(Force.X, Force.Y, Force.Z), Force.W) < 0.004)
+	{
+		return;
+	}
+	if (!Screen)
+	{
+		Screen = UMaterialInstanceDynamic::Create(MindData::Catalog(TEXT("Fx")).Find<UMaterialInterface>(TEXT("screen")), this);
+	}
+	Screen->SetVectorParameterValue(TEXT("Force"), FLinearColor(Force.X, Force.Y, Force.Z, Force.W));
+	Screen->SetVectorParameterValue(TEXT("HitColor"), Stage.GetHitColor());
+	View.PostProcessSettings.AddBlendable(Screen, 1.0f);
+	View.PostProcessBlendWeight = 1.0f;
 }
 
 double AMindCameraManager::Sweep(const FVector& From, const FVector& To) const
@@ -118,14 +148,17 @@ void AMindCameraManager::Follow(const AMindHero& Hero, double Delta, FMinimalVie
 {
 	const FVector Feet = Hero.GetFeet();
 	const bool bCrouch = Hero.Movement().GetState() == EMindPlayerState::Crouch;
-	const double WantArm = bCrouch ? CrouchDistance : Distance;
+	const double Cine = UMindStage::Get(*GetWorld()).Cine;
+	const double WantArm = (bCrouch ? CrouchDistance : Hero.Guns().IsAiming() ? AimDistance : Distance) + CineDistance * Cine;
 	const double WantHeight = bCrouch ? CrouchHeight : StandHeight;
+	const double WantSide = Shoulder + (Hero.Guns().IsAiming() ? AimShoulder : 0.0);
 	if (bSnap)
 	{
 		bSnap = false;
 		Pivot = LastFeet = Feet;
 		Arm = WantArm;
 		Height = WantHeight;
+		Side = WantSide;
 		DipOffset = DipSpeed = FovKick = 0.0;
 		Fov = MindData::Rules().Settings.Defaults.VideoFov;
 	}
@@ -133,6 +166,7 @@ void AMindCameraManager::Follow(const AMindHero& Hero, double Delta, FMinimalVie
 	Pivot = FVector(Trail.X, Trail.Y, MindMath::Follow(Pivot.Z, LastFeet.Z, Feet.Z, MindMath::ContinuousRate(VerticalResponse), Delta));
 	LastFeet = Feet;
 	Height = MindMath::Approach(Height, WantHeight, 10.0, Delta);
+	Side = MindMath::Approach(Side, WantSide, 12.0, Delta);
 
 	// amortecimento da aterrissagem, em passos curtos para não mudar com a taxa de quadros
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Delta * 120.0), 1, 12);
@@ -146,16 +180,17 @@ void AMindCameraManager::Follow(const AMindHero& Hero, double Delta, FMinimalVie
 	const FVector Forward = Flat.GetUnitAxis(EAxis::X);
 	const FVector Right = Flat.GetUnitAxis(EAxis::Y);
 	const FVector Head = Pivot + FVector(0.0, 0.0, Height + DipOffset);
-	const FVector Side = Right * Shoulder;
-	const FVector Joint = Head + Side * Sweep(Head, Head + Side);
-	const double Pitch = FMath::DegreesToRadians(-Hero.View.Pitch);
+	const FVector Aside = Right * Side;
+	const FVector Joint = Head + Aside * Sweep(Head, Head + Aside);
+	const double Looking = FMath::DegreesToRadians(-Hero.View.Pitch);
+	const double Pitch = FMath::Lerp(Looking, FMath::Max(Looking, CinePitch), Cine);
 	const FVector Away = -Forward * FMath::Cos(Pitch) + FVector::UpVector * FMath::Sin(Pitch);
 	const double Free = Sweep(Joint, Joint + Away * WantArm) * WantArm;
 	// encolhe na hora diante de uma parede e volta devagar
 	Arm = FMath::Min(Free, MindMath::Approach(Arm, WantArm, 5.0, Delta));
 	View.Location = Joint + Away * Arm;
 	View.Location.Z = FMath::Max(View.Location.Z, MinHeight);
-	View.Rotation = (Joint + Forward * LookAhead - FVector(0.0, 0.0, Pitch * 160.0) - View.Location).Rotation();
+	View.Rotation = (Joint + Forward * LookAhead + FVector(0.0, 0.0, CineRise * Cine - Looking * 160.0) - View.Location).Rotation();
 }
 
 void AMindCameraManager::Shake(double Real, FMinimalViewInfo& View)
@@ -178,7 +213,7 @@ void AMindCameraManager::Shake(double Real, FMinimalViewInfo& View)
 void AMindCameraManager::UpdateFov(const AMindHero& Hero, double Real, FMinimalViewInfo& View)
 {
 	const double Speed = Hero.GetVelocity().Size2D() / 100.0;
-	const double Want = MindData::Rules().Settings.Defaults.VideoFov + FMath::Clamp((Speed - 6.0) * 0.9, 0.0, 5.0);
+	const double Want = MindData::Rules().Settings.Defaults.VideoFov + FMath::Clamp((Speed - 6.0) * 0.9, 0.0, 5.0) - (Hero.Guns().IsAiming() ? AimFov : 0.0);
 	Fov = MindMath::Approach(Fov, Want, 6.0, Real);
 	FovKick = MindMath::Approach(FovKick, 0.0, 7.0, Real);
 	// o original mede o ângulo na vertical; a Unreal, na horizontal

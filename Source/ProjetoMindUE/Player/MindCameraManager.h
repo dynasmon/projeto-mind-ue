@@ -5,11 +5,13 @@
 
 class AMindHero;
 class UDirectionalLightComponent;
+class UMaterialInstanceDynamic;
 class USpotLightComponent;
 
 /**
  * Câmera de terceira pessoa sobre o ombro (scripts/player/camera_rig.gd): distância e altura por postura, colisão por esfera,
- * tremor por trauma, mergulho na aterrissagem e campo de visão que abre com a velocidade.
+ * tremor por trauma, mergulho na aterrissagem e campo de visão que abre com a velocidade. No especial ela sobe, se afasta e gira;
+ * e a imagem inteira passa pelo material da tela quando há golpe, esquiva ou especial (Core/MindStage.h).
  * O tremor usa tempo real, para não congelar junto com a pausa de impacto.
  */
 UCLASS()
@@ -36,6 +38,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Mind|Câmera", meta = (Units = "cm"))
 	float CrouchDistance = 410.0f;
 	UPROPERTY(EditAnywhere, Category = "Mind|Câmera", meta = (Units = "cm"))
+	float AimDistance = 430.0f;
+	UPROPERTY(EditAnywhere, Category = "Mind|Câmera", meta = (Units = "cm"))
 	float Shoulder = 55.0f;
 	UPROPERTY(EditAnywhere, Category = "Mind|Câmera", meta = (Units = "cm"))
 	float StandHeight = 172.0f;
@@ -57,6 +61,8 @@ private:
 	void Shake(double Real, FMinimalViewInfo& View);
 	void UpdateFov(const AMindHero& Hero, double Real, FMinimalViewInfo& View);
 	void UpdateLights(const AMindHero& Hero);
+	/** Só entra na imagem quando tem o que mostrar: assim não custa nada no resto do tempo. */
+	void UpdateScreen(FMinimalViewInfo& View);
 	/** Fração livre do caminho de uma esfera entre dois pontos. */
 	double Sweep(const FVector& From, const FVector& To) const;
 
@@ -69,6 +75,9 @@ private:
 	TObjectPtr<UDirectionalLightComponent> Fill;
 	UPROPERTY(VisibleAnywhere, Category = "Mind")
 	TObjectPtr<UDirectionalLightComponent> Back;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Screen;
 
 	bool bSnap = true;
 	FVector Pivot = FVector::ZeroVector;
@@ -83,4 +92,6 @@ private:
 	/** Vertical, em graus. */
 	double Fov = 0.0;
 	double FovKick = 0.0;
+	/** Deslocamento para o lado do ombro, que cresce um pouco ao atirar. */
+	double Side = 0.0;
 };

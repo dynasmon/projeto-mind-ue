@@ -1,0 +1,183 @@
+#pragma once
+
+#include "/Project/MindCommon.ush"
+
+// O que é desenhado sobre a tela: screen_fx (a imagem inteira), rosace e gate_ui (.gdshader), da interface.
+// Contas nas cores que vão para o monitor, como no original: rodam depois da curva de tons.
+
+float MindFlatHash(float N)
+{
+	return frac(sin(N) * 43758.5453);
+}
+
+float2 MindFlatCell(float2 P)
+{
+	return frac(sin(float2(dot(P, float2(127.1, 311.7)), dot(P, float2(269.5, 183.3)))) * 43758.5453);
+}
+
+/**
+ * Onde cada cor é lida na imagem: o vermelho em XY e o azul em ZW; o verde sai em `Green`.
+ * `Force`: golpe pesado, esquiva, preto e branco e trinca (1 acabou de trincar, 0 inteira). `Marks`: rachadura e brilho dos cacos.
+ */
+float4 MindScreenUv(float2 Uv, float4 Force, float2 ViewSize, out float2 Green, out float2 Marks)
+{
+	Marks = 0.0;
+	const float Shatter = Force.w;
+	if (Shatter > 0.001)
+	{
+		// cacos: células de Voronoi mais finas perto do centro, que escorregam e giram enquanto caem
+		const float2 Q = (Uv - 0.5) * float2(ViewSize.x / ViewSize.y, 1.0);
+		const float2 G = Q * lerp(9.0, 4.5, smoothstep(0.0, 0.7, length(Q)));
+		const float2 Cell = floor(G);
+		const float2 Inside = G - Cell;
+		float First = 9.0;
+		float Second = 9.0;
+		float2 Id = 0.0;
+		for (int Y = -1; Y <= 1; ++Y)
+		{
+			for (int X = -1; X <= 1; ++X)
+			{
+				const float2 Next = float2(X, Y);
+				const float2 To = Next + MindFlatCell(Cell + Next) - Inside;
+				const float D = dot(To, To);
+				if (D < First)
+				{
+					Second = First;
+					First = D;
+					Id = Cell + Next;
+				}
+				else
+				{
+					Second = min(Second, D);
+				}
+			}
+		}
+		const float T = 1.0 - Shatter;
+		const float2 Chance = MindFlatCell(Id + 3.7) - 0.5;
+		const float Go = smoothstep(0.10, 1.0, T);
+		Uv += (Chance * 0.075 + normalize(Q + 1e-4) * 0.020) * (0.35 + Go) * Shatter + float2(0.0, -0.10 * Go * Go * (0.9 + Chance.x) * Shatter);
+		Marks.x = smoothstep(0.050, 0.012, sqrt(Second) - sqrt(First)) * Shatter;
+		const float2 Glint = MindFlatCell(Id);
+		Marks.y = step(0.72, Glint.x) * pow(max(0.0, 1.0 - abs(T * 2.4 - Glint.y)), 6.0) * Shatter;
+	}
+	const float2 Q = Uv - 0.5;
+	const float2 Off = Q * length(Q * float2(1.0, 0.72)) * (0.020 * Force.x + 0.012 * Force.y + 0.030 * Shatter);
+	Green = saturate(Uv);
+	return saturate(float4(Uv + Off, Uv - Off));
+}
+
+/** `Keep`: a única cor que o preto e branco poupa. */
+float3 MindScreen(float2 Uv, float2 ScreenUv, float3 Color, float2 Marks, float4 Force, float3 HitColor, float3 Keep, float Time)
+{
+	const float2 Q = Uv - 0.5;
+	const float R = length(Q * float2(1.0, 0.72));
+	// linhas de velocidade da esquiva
+	const float Angle = atan2(Q.y, Q.x) * 40.0;
+	const float Line = step(0.80, MindFlatHash(floor(Angle) + floor(Time * 24.0) * 7.0)) * smoothstep(0.5, 0.0, abs(frac(Angle) - 0.5));
+	Color += float3(0.55, 0.70, 1.0) * Line * smoothstep(0.30, 0.62, R) * Force.y * 0.28;
+	Color = lerp(Color, Color * (1.0 - 0.35 * Force.x) + HitColor * 0.18 * Force.x, smoothstep(0.32, 0.70, R));
+	if (Force.z > 0.001)
+	{
+		const float High = max(Color.r, max(Color.g, Color.b));
+		const float Low = min(Color.r, min(Color.g, Color.b));
+		const float Saturation = (High - Low) / max(High, 0.001);
+		const float3 Pure = Keep / max(Keep.r, max(Keep.g, Keep.b));
+		const float Same = smoothstep(0.62, 0.20, length(Color / max(High, 0.001) - Pure)) * smoothstep(0.28, 0.60, Saturation);
+		float Y = smoothstep(0.015, 0.78, dot(Color, float3(0.30, 0.56, 0.14)));
+		Y = lerp(Y, Y * Y * (3.0 - 2.0 * Y), 0.6);
+		const float Grain = MindFlatHash(dot(ScreenUv, float2(812.3, 435.1)) + frac(Time) * 91.7) - 0.5;
+		const float3 Ink = (Y * float3(0.96, 0.98, 1.05) + Grain * 0.055) * (1.0 - 0.72 * smoothstep(0.30, 0.78, R));
+		Color = lerp(Color, lerp(Ink, max(Color, Pure * High * 1.05), Same), Force.z);
+	}
+	return max(Color + float3(0.95, 0.97, 1.0) * (Marks.x * 0.85 + Marks.y * 0.35), 0.0);
+}
+
+// --- interface ----------------------------------------------------------------------------------
+
+float MindGrain(float2 P)
+{
+	const float2 I = floor(P);
+	float2 F = P - I;
+	F = F * F * (3.0 - 2.0 * F);
+	const float2 K = float2(41.3, 289.1);
+	return lerp(lerp(MindFlatHash(dot(I, K)), MindFlatHash(dot(I + float2(1, 0), K)), F.x), lerp(MindFlatHash(dot(I + float2(0, 1), K)), MindFlatHash(dot(I + float2(1, 1), K)), F.x), F.y);
+}
+
+/**
+ * rosace.gdshader: vitral em rosácea, doze pétalas em volta de um aro. O ferro vem numa imagem por cima.
+ * `Look`: pétalas acesas de 0 a 1, força da luz, vidro no centro (0 deixa o fundo escuro para a letra) e 1 para todas na cor `Tint`.
+ */
+float3 MindRosace(float2 Uv, float Inner, float4 Look, float3 Tint, float Time, out float Opacity)
+{
+	const float2 P = Uv * 2.0 - 1.0;
+	const float R = length(P);
+	const float Pixel = max(fwidth(R), 0.0005);
+	const float Turn = frac(atan2(P.x, -P.y) / 6.28318531 + 1.0);
+	const float Petal = floor(Turn * 12.0);
+	const float Slice = (frac(Turn * 12.0) - 0.5) * 6.28318531 / 12.0;
+	const float2 Q = R * float2(cos(Slice), abs(sin(Slice)));
+	const float3 Ruby = float3(0.78, 0.030, 0.055);
+	const float3 Sapphire = float3(0.045, 0.11, 0.62);
+	const float3 Amber = float3(0.95, 0.46, 0.07);
+	const float3 Violet = float3(0.32, 0.05, 0.50);
+	const float Progress = Look.x;
+	const float Power = Look.y;
+	const bool bOdd = fmod(Petal, 2.0) > 0.5;
+	const float ToBud = length(Q - float2(0.80, 0.0));
+	// vidros da pétala: pé, corpo e lóbulo, com chumbo entre eles
+	const float Cut = lerp(Inner, 0.95, 0.30);
+	float3 Glass = Q.x < Cut ? Amber : (ToBud < 0.085 ? (bOdd ? Ruby : Amber) : (bOdd ? Sapphire : Ruby));
+	float Lead = smoothstep(0.0, 0.010 + Pixel, abs(Q.x - Cut)) * smoothstep(0.0, 0.009 + Pixel, abs(ToBud - 0.085));
+	float Lit;
+	if (R > Inner && (Q.x < 0.755 || length(Q - float2(0.77, 0.0)) < 0.199))
+	{
+		Lit = smoothstep(-0.02, 0.04, saturate(Progress * 12.0 - Petal) * 1.06 - (R - Inner) / (0.97 - Inner));
+	}
+	else if (R > Inner)
+	{
+		Glass = Violet * 0.8;
+		Lit = 0.55 * step(Petal + 0.5, Progress * 12.0);
+		Lead = 1.0;
+	}
+	else
+	{
+		const float Sixth = abs(frac(Turn * 6.0) - 0.5) * 6.28318531 / 6.0;
+		const float Bud = length(R / Inner * float2(cos(Sixth), sin(Sixth)) - float2(0.52, 0.0)) - 0.25;
+		Glass = R < Inner * 0.27 ? Amber : (Bud < 0.0 ? Ruby : Sapphire * 0.8);
+		Lead = smoothstep(0.0, 0.04, abs(Bud)) * smoothstep(0.0, 0.03, abs(R / Inner - 0.27));
+		Lit = Progress * Look.z;
+	}
+	Glass = lerp(Glass, Tint * (bOdd ? 1.0 : 0.72), Look.w);
+	const float Grain = 0.72 + 0.56 * MindGrain(P * 13.0 + Petal * 7.0) * (0.75 + 0.5 * MindGrain(P * 41.0));
+	const float Shimmer = 0.86 + 0.14 * sin(Time * 0.9 + Petal * 1.9 + P.y * 2.5);
+	const float Body = 1.0 - 0.45 * smoothstep(0.0, 1.0, abs(Q.x - 0.72) * 2.4);
+	Opacity = (1.0 - smoothstep(1.0 - Pixel, 1.0 + Pixel, R)) * (R < Inner ? lerp(0.80, 0.94, Look.z) : 0.93);
+	return Glass * Grain * (0.12 + Lit * Power * 1.55 * Shimmer * Body) * lerp(0.10, 1.0, Lead) + Glass * Glass * Lit * Power * 0.35;
+}
+
+/** gate_ui.gdshader: portão da escolha de dificuldade, com o vórtice atrás do arco de ferro. `Arch`: largura e altura em pixels, altura onde o arco começa a curvar e razão do raio. */
+float3 MindGateUi(Texture2D Noise, SamplerState NoiseSampler, float2 Uv, float4 Arch, float3 Tint, float Focus, float Time, out float Opacity)
+{
+	const float2 P = Uv * Arch.xy;
+	const float Half = Arch.x * 0.5;
+	const float Radius = Arch.w * Arch.x;
+	const float Edge = Radius - length(float2(abs(P.x - Half) + Radius - Half, max(0.0, Arch.z - P.y)));
+	const float2 M = (P - float2(Half, Arch.z + Arch.y * 0.10)) / Arch.x * float2(3.0, 2.2);
+	const float T = Time * lerp(0.35, 1.0, Focus);
+	float3 Color = 0.0;
+	for (int Layer = 0; Layer < 3; ++Layer)
+	{
+		const float R = length(M) * (1.0 + Layer * 0.22);
+		const float A = atan2(M.y, M.x) + 1.9 / (R + 0.35) + T * (0.55 - 0.1 * Layer);
+		const float2 At = float2(A / 6.28318531 * 3.0, log(R + 0.12) * 0.9 + T * (0.16 + 0.05 * Layer));
+		const float N = Noise.SampleLevel(NoiseSampler, At, 0.0).r * 0.6 + Noise.SampleLevel(NoiseSampler, At * float2(2.0, 2.3) + 0.4, 0.0).a * 0.4;
+		const float Arm = smoothstep(0.46, 0.86, N);
+		const float Vein = pow(1.0 - abs(N * 2.0 - 1.0), 9.0);
+		Color += lerp(Tint * float3(0.55, 0.45, 0.9), lerp(Tint, 1.0, 0.35), Arm) * (Arm * 0.55 + Vein * 0.5) * smoothstep(0.05, 0.75, R) / (1.0 + Layer * 0.6);
+	}
+	Color += lerp(Tint, 1.0, 0.4) * exp(-Edge / 9.0) * (0.35 + 0.65 * Focus);
+	Color *= lerp(0.30, 1.05, Focus);
+	Color = lerp(dot(Color, float3(0.3, 0.55, 0.15)) * 0.8, Color, lerp(0.55, 1.0, Focus));
+	Opacity = smoothstep(0.0, 1.5, Edge) * lerp(0.92, 1.0, Focus) * smoothstep(Arch.y, Arch.y * 0.86, P.y);
+	return Color;
+}

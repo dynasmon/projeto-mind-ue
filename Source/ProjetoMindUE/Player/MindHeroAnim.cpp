@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Combat/MindCombat.h"
+#include "Combat/MindGuns.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MindMath.h"
 #include "Data/MindData.h"
@@ -122,6 +123,20 @@ void UMindHeroAnim::PlayDeath()
 	bReacting = true;
 }
 
+void UMindHeroAnim::PlayRequiem(bool bKneeling)
+{
+	Cancel();
+	if (bKneeling)
+	{
+		OneShot(TEXT("land_three_point"), 0.02, 0.62, 0.62, 1.10, UE_BIG_NUMBER);
+	}
+	else
+	{
+		OneShot(TEXT("sword_dash_rm"), 0.08, 0.35, 0.02, 0.17, UE_BIG_NUMBER);
+	}
+	bReacting = true;
+}
+
 void UMindHeroAnim::Cancel()
 {
 	Phase = EPhase::Free;
@@ -173,7 +188,7 @@ void UMindHeroAnim::Decide(double Delta)
 	{
 		Busy -= Delta;
 		const bool bGrounded = Movement.IsMovingOnGround();
-		const bool bLeavesGesture = MakeArrayView(Gestures).Contains(Current) && (Movement.WantsToMove() || Movement.GetState() != EMindPlayerState::Ground);
+		const bool bLeavesGesture = MakeArrayView(Gestures).Contains(Current) && (Movement.WantsToMove() || Movement.GetState() != EMindPlayerState::Ground || Hero->Guns().IsAiming());
 		const bool bLeavesSettle = MakeArrayView(Settles).Contains(Current) && Movement.WantsToMove() && bGrounded;
 		if (Busy > 0.0 && !bLeavesGesture && !bLeavesSettle)
 		{
@@ -249,7 +264,7 @@ void UMindHeroAnim::Locomote(const AMindHero& Hero, double Delta)
 	default:
 		if (Speed < 25.0)
 		{
-			Loop(Hero.Combat().IsWeaponOut() ? Hero.GetWeapon().IdleClip : FName(TEXT("idle_a")), 0.24);
+			Loop(Hero.Guns().IsAiming() ? Hero.GetWeapon().AimClip : Hero.Combat().IsWeaponOut() ? Hero.GetWeapon().IdleClip : FName(TEXT("idle_a")), 0.24);
 			Fidget(Hero, Delta);
 		}
 		else if (Speed < 280.0)
@@ -271,7 +286,7 @@ void UMindHeroAnim::Locomote(const AMindHero& Hero, double Delta)
 /** Parado por um tempo, o personagem se solta: pequenos gestos quebram a repetição. */
 void UMindHeroAnim::Fidget(const AMindHero& Hero, double Delta)
 {
-	IdleTime = Hero.Combat().IsWeaponOut() ? 0.0 : IdleTime + Delta;
+	IdleTime = Hero.Combat().IsWeaponOut() || Hero.Guns().IsAiming() ? 0.0 : IdleTime + Delta;
 	if (IdleTime < 9.0)
 	{
 		return;
@@ -290,12 +305,31 @@ void UMindHeroAnim::UpdateRig(const AMindHero& Hero, double Delta)
 	const UMindWeaponData& Weapon = Hero.GetWeapon();
 	const FTransform& Body = GetSkelMeshComponent()->GetComponentTransform();
 	const bool bGrounded = Movement.IsMovingOnGround();
-	const bool bCalm = !Hero.IsStunned() && !Movement.IsDashing();
+	const bool bCalm = !Hero.IsStunned() && !Movement.IsDashing() && !Hero.IsGhost();
 
 	const bool bGuard = bGrounded && !IsAttacking() && !IsReacting() && Hero.GetVelocity().Size2D() < 100.0 && Movement.GetState() == EMindPlayerState::Ground;
-	const bool bTwoHands = Weapon.bTwoHanded && Hero.Combat().IsWeaponOut() && (IsAttacking() || (bGuard && Weapon.bGuardTwoHands));
+	const bool bInHand = Hero.IsSwordInHand();
+	const bool bTwoHands = Weapon.bTwoHanded && bInHand && (IsAttacking() || (bGuard && Weapon.bGuardTwoHands));
 	RigInput.GripOffset = Weapon.LeftGrip;
 	RigInput.GripWeight = MindMath::MoveToward(RigInput.GripWeight, bTwoHands ? 1.0 : 0.0, Delta * (bTwoHands ? 14.0 : 7.0));
+
+	// só a espada pesada tem uma guarda própria; nas outras vale a do clipe
+	const bool bOwnGuard = bGuard && bInHand && !Weapon.GuardHand.IsZero();
+	if (bOwnGuard)
+	{
+		RigInput.GuardHand = Weapon.GuardHand;
+		RigInput.GuardSword = FRotationMatrix::MakeFromZX(Weapon.GuardBlade, Weapon.GuardEdge).ToQuat();
+		RigInput.GuardTwist = FMath::DegreesToRadians(Weapon.GuardTwist);
+	}
+	RigInput.GuardWeight = MindMath::MoveToward(RigInput.GuardWeight, bOwnGuard ? 1.0 : 0.0, Delta * (bGuard ? 4.0 : 14.0));
+
+	const UMindGuns& Guns = Hero.Guns();
+	RigInput.AimPoint = Body.InverseTransformPosition(Guns.GetAimPoint());
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		RigInput.AimWeight[Side] = Guns.GetWeight(Side);
+		RigInput.Recoil[Side] = Guns.GetRecoil(Side);
+	}
 
 	const bool bLooks = bCalm && !Movement.IsLatched() && !Hero.IsAttacking();
 	RigInput.LookWeight = MindMath::MoveToward(RigInput.LookWeight, bLooks ? 0.8 : 0.0, Delta * 4.0);

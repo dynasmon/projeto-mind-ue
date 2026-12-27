@@ -6,8 +6,10 @@
 
 class UMindBladeTrail;
 class UMindCombat;
+class UMindGuns;
 class UMindHeroAnim;
 class UMindHeroMovement;
+class UMindRequiem;
 class UMindWeaponData;
 class UStaticMeshComponent;
 
@@ -41,6 +43,8 @@ public:
 
 	UMindHeroMovement& Movement() const { return *HeroMovement; }
 	UMindCombat& Combat() const { return *HeroCombat; }
+	UMindGuns& Guns() const { return *HeroGuns; }
+	UMindRequiem& Requiem() const { return *HeroRequiem; }
 	UMindHeroAnim* Anim() const;
 
 	/** Falso nos menus e nas cenas: o corpo não obedece a ninguém. */
@@ -55,6 +59,10 @@ public:
 	// --- equipamento ---
 	const UMindWeaponData& GetWeapon() const { return *Weapon; }
 	void Equip(FName WeaponId);
+	/** A espada seguinte (1) ou a anterior (-1), sem parar a luta. */
+	void CycleWeapon(int32 Step);
+	/** O coldre, e com ele as pistolas, faz parte da roupa. */
+	bool HasPistols() const;
 
 	// --- vida ---
 	/** Falso se a esquiva ou a invulnerabilidade anularam o golpe. `Push` em cm/s. */
@@ -68,6 +76,11 @@ public:
 	bool IsStunned() const { return Stun > 0.0 || !bAlive; }
 	bool IsDodging() const;
 	bool IsAttacking() const;
+	/** O especial é dono do corpo: nada o atinge e ele não obedece ao jogador. */
+	bool IsGhost() const { return bGhost; }
+	void SetGhost(bool bOn) { bGhost = bOn; }
+	/** Esconde o corpo e tudo o que ele carrega. */
+	void SetBodyShown(bool bShown);
 	double GetHp() const { return Hp; }
 	double GetMaxHp() const { return MaxHp; }
 
@@ -80,6 +93,12 @@ public:
 	double GetBladeReach() const;
 	/** A lâmina como ela aparece neste quadro: sobe em +Z a partir do punho. Vale depois da animação. */
 	FTransform GetBlade() const;
+	/** De onde a câmera olha e para onde: é a linha dos tiros. */
+	void GetAim(FVector& Origin, FVector& Direction) const;
+	/** Ponta do cano: 0 esquerdo, 1 direito. */
+	FVector GetMuzzle(int32 Side) const;
+	/** Inteiro na espada da mão: nem sumindo, nem com as pistolas à frente. */
+	bool IsSwordInHand() const;
 
 	// --- chamados pelo movimento ---
 	void BeforeMovement(double Delta);
@@ -89,6 +108,7 @@ public:
 	void NotifyLatched(const FVector& Normal);
 	void NotifyDashEnded();
 
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnEquipped, const UMindWeaponData&);
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnJumped, EMindJump);
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnImpact, double /*cm por segundo*/);
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnVector, const FVector&);
@@ -108,6 +128,8 @@ public:
 	FSimpleMulticastDelegate OnDied;
 	FSimpleMulticastDelegate OnRevived;
 	FOnFootstep OnFootstep;
+	/** O jogador trocou de arma. */
+	FOnEquipped OnEquipped;
 
 	/** Segundos sem receber dano. */
 	double Invulnerable = 0.0;
@@ -122,9 +144,12 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Mind")
 	TObjectPtr<UStaticMeshComponent> BackSword;
 
-	/** Nos coldres das coxas, esquerda e direita. Só aparecem: atirar é da Fase 4. */
+	/** Nos coldres das coxas e nas mãos, esquerda e direita: cada par só aparece quando o outro some. */
 	UPROPERTY(VisibleAnywhere, Category = "Mind")
 	TArray<TObjectPtr<UStaticMeshComponent>> HolsterGuns;
+
+	UPROPERTY(VisibleAnywhere, Category = "Mind")
+	TArray<TObjectPtr<UStaticMeshComponent>> HandGuns;
 
 	UPROPERTY(VisibleAnywhere, Category = "Mind")
 	TObjectPtr<UMindBladeTrail> Trail;
@@ -134,6 +159,7 @@ private:
 	void Die(const FVector& Away);
 	void UpdateMesh(double Delta);
 	void UpdateSwords(double Delta);
+	void UpdateGuns();
 	void SampleTrail(USkeletalMeshComponent* Body);
 
 	UPROPERTY(Transient)
@@ -142,12 +168,20 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Mind")
 	TObjectPtr<UMindCombat> HeroCombat;
 
+	UPROPERTY(VisibleAnywhere, Category = "Mind")
+	TObjectPtr<UMindGuns> HeroGuns;
+
+	UPROPERTY(VisibleAnywhere, Category = "Mind")
+	TObjectPtr<UMindRequiem> HeroRequiem;
+
 	UPROPERTY(Transient)
 	TObjectPtr<const UMindWeaponData> Weapon;
 
 	double MaxHp = 100.0;
 	double Hp = 100.0;
 	bool bAlive = true;
+	bool bGhost = false;
+	bool bBodyShown = true;
 	double Stun = 0.0;
 	double StunAge = 0.0;
 	/** A esquiva ainda protege por um instante depois de parar. */

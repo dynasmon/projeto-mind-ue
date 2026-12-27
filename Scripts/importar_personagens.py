@@ -1,4 +1,4 @@
-"""Traz o herói, as armas, os bonecos e os inimigos, com esqueletos, clipes e materiais.
+"""Traz o herói, as armas, os bonecos, os inimigos, o portão e os corpos dos feitiços, com esqueletos, clipes e materiais.
 
     Scripts\\mind.ps1 importar -Referencia <pasta ProjetoMind-Migracao>
 
@@ -22,6 +22,10 @@ ARQUIVOS = os.path.join(ORIGEM, "godot", "assets")
 PREPARADOS = os.path.join(PROJETO, "Intermediate", "Personagens")
 MATERIAIS_JSON = dados("materiais.json")
 MODELOS = dados("personagens.json")
+# cada classe de inimigo tem o seu corpo
+CLASSES = {dado["model"]: dado for dado in dados("inimigos.json").values()}
+# o chefe vem primeiro: o esqueleto dele tem, além dos ossos dos outros, os da capa
+BANDOS = {"Goblin": ("goblin_ladino", "goblin_lanceiro", "goblin_xama"), "Ork": ("ork_chefe", "ork_bruto", "ork_berserker")}
 
 # os clipes duram múltiplos de 1/24 s: a 48 quadros por segundo nenhuma duração muda (só turn_left_90 e turn_right_90 perdem 4 ms)
 QUADROS = 48
@@ -29,7 +33,7 @@ REPETIDOS = {
     "Hero": {"idle_a", "idle_subtle", "idle_sword", "idle_foldarms", "walk", "walk_relaxed", "walk_backwards", "strafe_left", "strafe_right", "jog", "sprint", "run_anime",
              "crouch_idle", "crouch_walk", "jump_air", "ninjajump_idle", "freefall", "wall_run", "ledge_hang", "climb_wall", "slide", "polearm_idle", "polearm_run", "one_hand_weapon_idle",
              "staff_spin", "pistol_aim_neutral", "pistol_idle", "pistol_idle_aim", "pistol_walk", "idle_two_hand"},
-    "Goblin": {"idle", "guard", "walk", "jog", "run", "charge", "frenzy", "dart", "sneak", "polearm_run", "spear_idle", "spear_run", "strafe_left", "strafe_right", "walk_backwards", "channel", "dizzy", "power"},
+    **dict.fromkeys(("Goblin", "Ork"), {"idle", "guard", "walk", "jog", "run", "charge", "frenzy", "dart", "sneak", "polearm_run", "spear_idle", "spear_run", "strafe_left", "strafe_right", "walk_backwards", "channel", "dizzy", "power"}),
 }
 # quem move o corpo é o jogo: nestes clipes o quadril fica no lugar. [y mínimo, y máximo, altura máxima, correção de y], em metros, no espaço do osso raiz (-y = frente, z = cima)
 NO_LUGAR = {"sword_dash_rm": (-0.22, 0.33, 9.0, 0.0), "backflip": (-0.12, 0.10, 1.0, 0.0), "land_three_point": (-0.05, 0.05, 1.0, -0.55)}
@@ -39,9 +43,18 @@ RESPIRACAO = {"spine_01": (0.7, 0.9, 0.0), "spine_02": (-1.1, 0.5, 0.05), "spine
 RESPIRO, CHAVES = 183 / QUADROS, 16  # 3,8 s no original, no quadro inteiro mais próximo, para a volta não saltar
 
 
+# nome que os corpos dos feitiços trazem no arquivo: cada um recebe o material do feitiço na hora de aparecer
+SEM_MATERIAL = "fx_mesh"
+
+
 # --- texturas e materiais ---
 def materiais_usados():
-    return sorted({nome for modelo in MODELOS.values() for parte in modelo["partes"].values() for nome in parte["materiais"]})
+    return sorted({nome for modelo in MODELOS.values() for parte in modelo["partes"].values() for nome in parte["materiais"]} - {SEM_MATERIAL})
+
+
+def material_de(parte, slot):
+    """O material de um pedaço de malha. O dos inimigos é o da classe."""
+    return f"{personagens.PASTA}/MI_{parte}_{slot}" if parte in CLASSES else f"{personagens.PASTA}/MI_{slot}"
 
 
 def opcoes_da_textura(material, chave):
@@ -67,6 +80,7 @@ def materiais():
     personagens.perfil_de_pele()
     refeitos = sum(criar().construir() for criar in personagens.MESTRES)
     instancias = sum(instancia(nome, MATERIAIS_JSON[nome], personagens.mestre_de(nome), personagens.PASTA) for nome in usados)
+    instancias += sum(personagens.da_classe(modelo, nome, dado) for modelo, dado in CLASSES.items() for nome in MODELOS[modelo]["partes"][modelo]["materiais"])
     aviso(f"personagens: {len(usados)} materiais, {refeitos} mestres e {instancias} instâncias refeitos")
 
 
@@ -114,7 +128,7 @@ def corrigir_clipes(glb):
 
 
 # --- importação ---
-def opcoes(esqueleto=None, so_clipes=False):
+def opcoes(esqueleto=None, so_clipes=False, fisica=False):
     p = unreal.InterchangeGenericAssetsPipeline()
     p.material_pipeline.set_editor_property("import_materials", False)
     p.material_pipeline.texture_pipeline.set_editor_property("import_textures", False)
@@ -124,7 +138,7 @@ def opcoes(esqueleto=None, so_clipes=False):
     p.mesh_pipeline.set_editor_property("build_nanite", False)
     p.mesh_pipeline.set_editor_property("generate_lightmap_u_vs", False)
     p.mesh_pipeline.set_editor_property("combine_skeletal_meshes_behavior", unreal.InterchangeCombineSkeletalMeshesBehavior.DO_NOT_COMBINE)
-    p.mesh_pipeline.set_editor_property("create_physics_asset", False)
+    p.mesh_pipeline.set_editor_property("create_physics_asset", fisica)
     p.animation_pipeline.set_editor_property("import_animations", so_clipes)
     p.animation_pipeline.set_editor_property("custom_bone_animation_sample_rate", QUADROS)
     p.animation_pipeline.set_editor_property("frame_alignment", unreal.InterchangeFrameAlignment.SNAP_TO_CLOSEST)
@@ -143,12 +157,13 @@ def com_esqueleto(modelo, prefixo, pasta, corrigir=None, clipes=False):
     esqueleto = f"{PERSONAGENS}/{pasta}/SKEL_{pasta}"
     esperados = [prefixo + chave for chave in (*MODELOS[nome]["clipes"], *(["idle_two_hand"] if corrigir else []))] if clipes else [prefixo + chave for chave in MODELOS[nome]["partes"]]
     destino = f"{PERSONAGENS}/{pasta}/{'Animations' if clipes else 'Meshes'}"
-    assinatura = marca(ler(os.path.join(ARQUIVOS, f"{modelo}.glb")), prefixo, QUADROS, NO_LUGAR, RESPIRACAO, sorted(REPETIDOS.get(pasta, ())), 1 if clipes else 2)
+    assinatura = marca(ler(os.path.join(ARQUIVOS, f"{modelo}.glb")), prefixo, QUADROS, NO_LUGAR, RESPIRACAO, sorted(REPETIDOS.get(pasta, ())), 1 if clipes else 3)
     if all(atual(f"{destino}/{asset}", assinatura) for asset in esperados):
         return 0
     arquivo = preparar(modelo, prefixo, corrigir)
     existe = editor.does_asset_exist(esqueleto)
-    importar([(arquivo, f"{destino}/")], opcoes(carregar(esqueleto) if existe else None, clipes))
+    # só quem morre precisa cair como um corpo solto
+    importar([(arquivo, f"{destino}/")], opcoes(carregar(esqueleto) if existe else None, clipes, nome in CLASSES))
     if not existe:
         criado = carregar(f"{destino}/{esperados[0]}").get_editor_property("skeleton")
         if not editor.rename_loaded_asset(criado, esqueleto):
@@ -162,8 +177,11 @@ def com_esqueleto(modelo, prefixo, pasta, corrigir=None, clipes=False):
             # cada parte da lista é uma cópia: muda-se a cópia e devolve-se a lista inteira
             partes = list(objeto.get_editor_property("materials"))
             for parte in partes:
-                parte.set_editor_property("material_interface", carregar(f"{personagens.PASTA}/MI_{parte.get_editor_property('material_slot_name')}"))
+                parte.set_editor_property("material_interface", carregar(material_de(asset.removeprefix(prefixo), str(parte.get_editor_property("material_slot_name")))))
             objeto.set_editor_property("materials", partes)
+            corpo = objeto.get_editor_property("physics_asset")
+            if corpo:
+                gravar(corpo, assinatura)
         gravar(objeto, assinatura)
     return len(esperados)
 
@@ -171,27 +189,31 @@ def com_esqueleto(modelo, prefixo, pasta, corrigir=None, clipes=False):
 def sem_esqueleto(modelo, prefixo, pasta):
     nome = os.path.basename(modelo)
     esperados = [prefixo + chave for chave in MODELOS[nome]["partes"]]
-    assinatura = marca(ler(os.path.join(ARQUIVOS, f"{modelo}.glb")), prefixo, 1)
+    assinatura = marca(ler(os.path.join(ARQUIVOS, f"{modelo}.glb")), prefixo, 2)
     if all(atual(f"{pasta}/{asset}", assinatura) for asset in esperados):
         return 0
     importar([(preparar(modelo, prefixo), f"{pasta}/")], opcoes())
     for asset in esperados:
         malha = carregar(f"{pasta}/{asset}")
         for indice, parte in enumerate(malha.get_editor_property("static_materials")):
-            malha.set_material(indice, carregar(f"{personagens.PASTA}/MI_{parte.get_editor_property('material_slot_name')}"))
+            slot = str(parte.get_editor_property("material_slot_name"))
+            if slot != SEM_MATERIAL:
+                malha.set_material(indice, carregar(material_de(asset.removeprefix(prefixo), slot)))
         gravar(malha, assinatura)
     return len(esperados)
 
 
 if __name__ == "__main__":
     materiais()
-    refeitos = com_esqueleto("hero/hero", "SK_", "Hero") + com_esqueleto("monsters/goblin_ladino", "SK_", "Goblin")
-    refeitos += sem_esqueleto("weapons/weapons", "SM_", f"{PERSONAGENS}/Weapons") + sem_esqueleto("env/dummies", "SM_", f"{PERSONAGENS}/Dummies")
-    clipes = com_esqueleto("hero/hero_anims", "A_", "Hero", corrigir_clipes, clipes=True) + com_esqueleto("monsters/goblin_anims", "A_", "Goblin", clipes=True)
+    corpos = [(f"monsters/{modelo}", pasta) for pasta, modelos in BANDOS.items() for modelo in modelos]
+    refeitos = sum(com_esqueleto(modelo, "SK_", pasta) for modelo, pasta in [("hero/hero", "Hero"), *corpos])
+    soltos = {"Weapons": "weapons/weapons", "Dummies": "env/dummies", "Portal": "magic/portal", "Shapes": "magic/shapes"}
+    refeitos += sum(sem_esqueleto(modelo, "SM_", f"{PERSONAGENS}/{pasta}") for pasta, modelo in soltos.items())
+    clipes = com_esqueleto("hero/hero_anims", "A_", "Hero", corrigir_clipes, clipes=True) + com_esqueleto("monsters/goblin_anims", "A_", "Goblin", clipes=True) + com_esqueleto("monsters/orc_anims", "A_", "Ork", clipes=True)
     aviso(f"personagens: {refeitos} malhas e {clipes} clipes importados")
-    for nome, malhas, animados in (("Hero", "hero", "hero_anims"), ("Goblin", "goblin_ladino", "goblin_anims")):
-        partes = {parte: f"{PERSONAGENS}/{nome}/Meshes/SK_{parte}" for parte in MODELOS[malhas]["partes"]}
+    for nome, malhas, animados in (("Hero", ("hero",), "hero_anims"), ("Goblin", BANDOS["Goblin"], "goblin_anims"), ("Ork", BANDOS["Ork"], "orc_anims")):
+        partes = {parte: f"{PERSONAGENS}/{nome}/Meshes/SK_{parte}" for modelo in malhas for parte in MODELOS[modelo]["partes"]}
         extras = ["idle_two_hand"] if nome == "Hero" else []
         catalogo(nome, {**partes, **{clipe: f"{PERSONAGENS}/{nome}/Animations/A_{clipe}" for clipe in (*MODELOS[animados]["clipes"], *extras)}})
-    for nome, malhas in (("Weapons", "weapons"), ("Dummies", "dummies")):
-        catalogo(nome, {parte: f"{PERSONAGENS}/{nome}/SM_{parte}" for parte in MODELOS[malhas]["partes"]})
+    for nome, modelo in soltos.items():
+        catalogo(nome, {parte: f"{PERSONAGENS}/{nome}/SM_{parte}" for parte in MODELOS[os.path.basename(modelo)]["partes"]})

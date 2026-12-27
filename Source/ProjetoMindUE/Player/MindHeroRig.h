@@ -14,6 +14,15 @@ struct FMindRigInput
 	FVector Slope[2] = { FVector::UpVector, FVector::UpVector };
 	FVector LookPoint = FVector::ForwardVector;
 	double LookWeight = 0.0;
+	/** Pistolas: para onde apontam e, por mão (esquerda e direita), quanto o braço está erguido e o coice. */
+	FVector AimPoint = FVector::ForwardVector;
+	double AimWeight[2] = { 0.0, 0.0 };
+	double Recoil[2] = { 0.0, 0.0 };
+	/** Guarda própria da arma: mão direita em relação ao peito, giro da espada e do tronco, em radianos. */
+	double GuardWeight = 0.0;
+	FVector GuardHand = FVector::ZeroVector;
+	FQuat GuardSword = FQuat::Identity;
+	double GuardTwist = 0.0;
 	/** Vento no mundo, em cm/s. */
 	FVector Wind = FVector::ZeroVector;
 };
@@ -28,7 +37,8 @@ struct FMindRigOutput
 };
 
 /**
- * Camada procedural do herói (scripts/player/procedural_rig.gd): olhar, segunda mão na espada, pés no relevo e cabelo.
+ * Camada procedural do herói (scripts/player/procedural_rig.gd): olhar, mira das pistolas, guarda da espada pesada, segunda mão no cabo,
+ * pés no relevo e cabelo.
  * Trabalha no espaço da malha: frente em +Y, alto em +Z, esquerda em +X.
  */
 class FMindHeroRig
@@ -39,6 +49,10 @@ public:
 
 private:
 	void Look(FMindPose& Pose, const FMindRigInput& Input, double Delta);
+	/** O tronco sobe e desce com a mira e torce na guarda. */
+	void Torso(FMindPose& Pose, const FMindRigInput& Input);
+	void Aim(FMindPose& Pose, const FMindRigInput& Input, int32 Side);
+	void Guard(FMindPose& Pose, const FMindRigInput& Input);
 	void Grip(FMindPose& Pose, const FMindRigInput& Input, double Delta);
 	void Feet(FMindPose& Pose, const FMindRigInput& Input, double Delta, FMindRigOutput& Output);
 
@@ -53,16 +67,20 @@ private:
 		double MiddleLength = 0.0;
 	};
 	static FLimb FindLimb(const FBoneContainer& Bones, FName Root, FName Middle, FName End);
+	/** Leva a mão a `Goal`, com o cotovelo para `Pole`. */
+	static void Reach(FMindPose& Pose, const FLimb& Arm, const FTransform& Goal, const FVector& Pole, double Weight, double PoleWeight);
 
-	FLimb LeftArm;
+	/** Esquerdo e direito. */
+	FLimb Arms[2];
 	FLimb Legs[2];
+	FBone Spine[3] = { FBone(INDEX_NONE), FBone(INDEX_NONE), FBone(INDEX_NONE) };
 	FBone Balls[2] = { FBone(INDEX_NONE), FBone(INDEX_NONE) };
 	FBone Pelvis = FBone(INDEX_NONE);
 	FBone Neck = FBone(INDEX_NONE);
 	FBone Head = FBone(INDEX_NONE);
 	FBone Sword = FBone(INDEX_NONE);
-	/** Soquete da arma visto da mão esquerda. */
-	FTransform SocketInHand;
+	/** Soquete da arma visto de cada mão. */
+	FTransform SocketInHand[2];
 
 	FVector2D Gaze = FVector2D::ZeroVector;
 	/** 1 quando a mão alcança o cabo sem atravessar o corpo. */

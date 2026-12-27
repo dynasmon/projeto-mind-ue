@@ -13,6 +13,14 @@ namespace
 	/** O antepé abaixo desta altura está no chão. */
 	constexpr double ContactHeight = 5.5;
 	constexpr int32 GripTurns = 8;
+	/** Braço quase esticado, um pouco para dentro; o coice o recolhe e levanta o cano. */
+	constexpr double AimReach = 0.94;
+	constexpr double AimInward = 5.0;
+	constexpr double KickBack = 10.0;
+	constexpr double KickUp = 6.0;
+	constexpr double KickTurn = 0.38;
+	/** Parte da inclinação da mira que cabe ao tronco. */
+	constexpr double AimLean = 0.45;
 	constexpr int32 HairStrands = 7;
 }
 
@@ -30,7 +38,11 @@ FMindHeroRig::FLimb FMindHeroRig::FindLimb(const FBoneContainer& Bones, FName Ro
 
 void FMindHeroRig::FindBones(const FBoneContainer& Bones)
 {
-	LeftArm = FindLimb(Bones, TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"));
+	Arms[0] = FindLimb(Bones, TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"));
+	Arms[1] = FindLimb(Bones, TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"));
+	Spine[0] = FMindPose::Find(Bones, TEXT("spine_01"));
+	Spine[1] = FMindPose::Find(Bones, TEXT("spine_02"));
+	Spine[2] = FMindPose::Find(Bones, TEXT("spine_03"));
 	Legs[0] = FindLimb(Bones, TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"));
 	Legs[1] = FindLimb(Bones, TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r"));
 	Balls[0] = FMindPose::Find(Bones, TEXT("ball_l"));
@@ -39,7 +51,8 @@ void FMindHeroRig::FindBones(const FBoneContainer& Bones)
 	Neck = FMindPose::Find(Bones, TEXT("neck_01"));
 	Head = FMindPose::Find(Bones, TEXT("head"));
 	Sword = FMindPose::Find(Bones, TEXT("weapon_r"));
-	SocketInHand = FMindPose::GetRest(Bones, FMindPose::Find(Bones, TEXT("weapon_l"))).GetRelativeTransform(FMindPose::GetRest(Bones, LeftArm.End));
+	SocketInHand[0] = FMindPose::GetRest(Bones, FMindPose::Find(Bones, TEXT("weapon_l"))).GetRelativeTransform(FMindPose::GetRest(Bones, Arms[0].End));
+	SocketInHand[1] = FMindPose::GetRest(Bones, Sword).GetRelativeTransform(FMindPose::GetRest(Bones, Arms[1].End));
 
 	Hair.Clear();
 	for (int32 Index = 0; Index < HairStrands; ++Index)
@@ -54,7 +67,7 @@ void FMindHeroRig::FindBones(const FBoneContainer& Bones)
 	// os ossos do cabelo correm uns 5 cm à frente da superfície dos fios: a colisão fica por dentro da camisa
 	Hair.Capsules = {
 		{ Neck, FVector(0.0, 0.0, 3.0), 6.6, 5.4 },
-		{ FMindPose::Find(Bones, TEXT("spine_03")), FVector(0.0, 3.6, 10.0), 9.5, 9.5 },
+		{ Spine[2], FVector(0.0, 3.6, 10.0), 9.5, 9.5 },
 		{ Head, FVector(0.0, 1.0, 7.0), 9.5, 1.5 },
 	};
 }
@@ -63,6 +76,10 @@ void FMindHeroRig::Apply(FCompactPose& InPose, const FTransform& ToWorld, const 
 {
 	FMindPose Pose(InPose);
 	Look(Pose, Input, Delta);
+	Torso(Pose, Input);
+	Aim(Pose, Input, 0);
+	Aim(Pose, Input, 1);
+	Guard(Pose, Input);
 	Grip(Pose, Input, Delta);
 	Feet(Pose, Input, Delta, Output);
 	Hair.Simulate(Pose, ToWorld, Input.Wind, Delta);
@@ -83,9 +100,64 @@ void FMindHeroRig::Look(FMindPose& Pose, const FMindRigInput& Input, double Delt
 	Pose.Rotate(Head, Turn);
 }
 
+void FMindHeroRig::Torso(FMindPose& Pose, const FMindRigInput& Input)
+{
+	const double Raised = FMath::Max(Input.AimWeight[0], Input.AimWeight[1]);
+	if (Raised <= 0.001 && Input.GuardWeight <= 0.001)
+	{
+		return;
+	}
+	const FVector To = Input.AimPoint - Pose.GetPosition(Spine[2]);
+	const double Pitch = FMath::Clamp(FMath::Atan2(To.Z, To.Size2D()), -0.9, 0.9) * AimLean * Raised;
+	const double Twist = Input.GuardTwist * MindMath::SmoothStep(0.0, 1.0, Input.GuardWeight);
+	const FQuat Turn = FQuat(FVector::ZAxisVector, Twist / 3.0) * FQuat(FVector::XAxisVector, Pitch / 3.0);
+	for (const FBone Bone : Spine)
+	{
+		Pose.Rotate(Bone, Turn);
+	}
+}
+
+void FMindHeroRig::Reach(FMindPose& Pose, const FLimb& Arm, const FTransform& Goal, const FVector& Pole, double Weight, double PoleWeight)
+{
+	const FTransform Hand = Pose.Get(Arm.End);
+	const FVector Elbow = (Pose.GetPosition(Arm.Middle) - Pose.GetPosition(Arm.Root)).GetSafeNormal();
+	Pose.BendTo(Arm.Root, Arm.Middle, Arm.End, Arm.RootLength, Arm.MiddleLength, FMath::Lerp(Hand.GetTranslation(), Goal.GetTranslation(), Weight), FMath::Lerp(Elbow, Pole, PoleWeight));
+	Pose.SetRotation(Arm.End, FQuat::Slerp(Hand.GetRotation(), Goal.GetRotation(), Weight));
+}
+
+void FMindHeroRig::Aim(FMindPose& Pose, const FMindRigInput& Input, int32 Side)
+{
+	const double Weight = MindMath::SmoothStep(0.0, 1.0, Input.AimWeight[Side]);
+	if (Weight <= 0.001)
+	{
+		return;
+	}
+	const FLimb& Arm = Arms[Side];
+	const double Outward = Side == 0 ? 1.0 : -1.0;
+	const double Kick = Input.Recoil[Side];
+	const FVector Shoulder = Pose.GetPosition(Arm.Root);
+	const FVector Way = (Input.AimPoint - Shoulder).GetSafeNormal();
+	const FVector Place = Shoulder + Way * ((Arm.RootLength + Arm.MiddleLength) * AimReach - KickBack * Kick) + FVector(-Outward * AimInward, 0.0, 2.0 + KickUp * Kick);
+	const FVector Barrel = FQuat(FVector::XAxisVector, KickTurn * Kick).RotateVector((Input.AimPoint - Place).GetSafeNormal());
+	// a mão é que chega a `Place`; o soquete só dá a direção do cano
+	FTransform Goal = SocketInHand[Side].Inverse() * FTransform(FRotationMatrix::MakeFromXZ(Barrel, FVector(Outward * 0.10, 0.0, 1.0)).ToQuat());
+	Goal.SetTranslation(Place);
+	Reach(Pose, Arm, Goal, FVector(Outward * 0.75, -0.1, -0.65), Weight, Weight);
+}
+
+void FMindHeroRig::Guard(FMindPose& Pose, const FMindRigInput& Input)
+{
+	const double Weight = MindMath::SmoothStep(0.0, 1.0, Input.GuardWeight);
+	if (Weight > 0.001)
+	{
+		Reach(Pose, Arms[1], SocketInHand[1].Inverse() * FTransform(Input.GuardSword, Pose.GetPosition(Spine[1]) + Input.GuardHand), FVector(-0.75, -0.25, -0.75), Weight, Weight);
+	}
+}
+
 void FMindHeroRig::Grip(FMindPose& Pose, const FMindRigInput& Input, double Delta)
 {
-	if (Input.GripWeight <= 0.001)
+	const FLimb& LeftArm = Arms[0];
+	if (Input.GripWeight <= 0.001 || Input.AimWeight[0] >= 0.5)
 	{
 		GripReach = 0.0;
 		return;
@@ -97,7 +169,7 @@ void FMindHeroRig::Grip(FMindPose& Pose, const FMindRigInput& Input, double Delt
 	const auto HandAt = [&](int32 Turn)
 	{
 		const FTransform Socket(FQuat(Blade, UE_DOUBLE_TWO_PI * Turn / GripTurns) * Handle.GetRotation(), Handle.GetTranslation() + Blade * Input.GripOffset);
-		return SocketInHand.Inverse() * Socket;
+		return SocketInHand[0].Inverse() * Socket;
 	};
 	const auto Score = [&](const FTransform& Hand)
 	{
@@ -128,10 +200,7 @@ void FMindHeroRig::Grip(FMindPose& Pose, const FMindRigInput& Input, double Delt
 	{
 		return;
 	}
-	const FTransform Hand = Pose.Get(LeftArm.End);
-	const FVector Elbow = (Pose.GetPosition(LeftArm.Middle) - Shoulder).GetSafeNormal();
-	Pose.BendTo(LeftArm.Root, LeftArm.Middle, LeftArm.End, LeftArm.RootLength, LeftArm.MiddleLength, FMath::Lerp(Hand.GetTranslation(), Best.GetTranslation(), Weight), FMath::Lerp(Elbow, FVector(0.6, -0.1, -0.8), Weight * 0.6));
-	Pose.SetRotation(LeftArm.End, FQuat::Slerp(Hand.GetRotation(), Best.GetRotation(), Weight));
+	Reach(Pose, LeftArm, Best, FVector(0.6, -0.1, -0.8), Weight, Weight * 0.6);
 }
 
 void FMindHeroRig::Feet(FMindPose& Pose, const FMindRigInput& Input, double Delta, FMindRigOutput& Output)

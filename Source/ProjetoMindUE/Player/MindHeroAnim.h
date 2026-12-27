@@ -49,6 +49,8 @@ public:
 	void PlayLanding(double Impact);
 	void PlayHurt(bool bHeavy);
 	void PlayDeath();
+	/** Pose parada do especial: a arrancada antes de sumir, ou ajoelhado na volta. */
+	void PlayRequiem(bool bKneeling);
 	void Cancel();
 
 	bool IsAttacking() const { return Phase != EPhase::Free; }

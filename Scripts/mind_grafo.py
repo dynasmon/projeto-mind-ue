@@ -121,11 +121,17 @@ class Grafo:
         return self.no("TextureSampleParameter2D", liga, parameter_name=pascal(chave), texture=("asset", textura(arquivo)),
                        sampler_type=getattr(unreal.MaterialSamplerType, "SAMPLERTYPE_" + amostrador), **extra)
 
+    def imagem(self, chave):
+        """A textura inteira, para o código ler onde quiser. Em `codigo`, o amostrador dela entra logo depois."""
+        arquivo, amostrador = self.texturas[chave]
+        return self.no("TextureObjectParameter", parameter_name=pascal(chave) + "Object", texture=("asset", textura(arquivo)), sampler_type=getattr(unreal.MaterialSamplerType, "SAMPLERTYPE_" + amostrador))
+
     def codigo(self, arquivo, funcao, tamanho, entradas, saidas=None):
         """Chama uma função de Shaders/<arquivo>: as entradas e as saídas entram na ordem em que estão aqui."""
         saidas = saidas or {}
+        nomes = [parte for nome, origem in entradas.items() for parte in ((nome, nome + "Sampler") if self.nos[origem.no][1].get("sampler_type") and self.nos[origem.no][0] == "TextureObjectParameter" else (nome,))]
         return self.no("Custom", entradas, description=funcao, include_file_paths=[f"/Project/{arquivo}"], output_type=("tipo", tamanho),
-                       code=f"return {funcao}({', '.join([*entradas, *saidas])});", inputs=("entradas", tuple(entradas)), additional_outputs=("saidas", tuple(saidas.items())))
+                       code=f"return {funcao}({', '.join([*nomes, *saidas])});", inputs=("entradas", tuple(entradas)), additional_outputs=("saidas", tuple(saidas.items())))
 
     # --- saídas ---
     def superficie(self, modelo=None, perfil=None, **entradas):
@@ -143,6 +149,10 @@ class Grafo:
     def veu(self, cor, opacidade):
         """Sem luz, por cima do fundo: soma `cor`, já multiplicada pela opacidade, e deixa passar o resto."""
         self.liga(self.no("SubstrateUnlitBSDF", {"EmissiveColor": cor, "TransmittanceColor": self.no("OneMinus", {"": opacidade})}), "FRONT_MATERIAL")
+
+    def na_tela(self, no, cor, opacidade=None):
+        """Material da interface ou da imagem inteira: `no` é SubstrateUI ou SubstratePostProcess."""
+        self.liga(self.no(no, {"Color": cor, **({"Opacity": opacidade} if opacidade else {})}), "FRONT_MATERIAL")
 
     def liga(self, origem, propriedade):
         self.raiz.append((origem.no, origem.nome, propriedade))

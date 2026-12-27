@@ -22,31 +22,57 @@ float4 MindRamp(float Age, float4 A, float4 B, float4 C, float Middle)
 
 // --- partículas ---------------------------------------------------------------------------------
 
+/** Uma partícula em voo: onde está, para onde vai e os números sorteados dela. */
+struct FMindFlight
+{
+	float3 Position;
+	float3 Velocity;
+	float3 A;
+	float3 B;
+	float3 C;
+	float Seconds;
+	float Age;
+	float Scale;
+};
+
 /**
- * Canto de uma partícula, em relação à posição que o vértice tem na malha.
- * `Corner`: -0,5 a 0,5. `Clock`: nascimento, duração, sorteio e fração que aparece. `Emitter`: alcance (0 usa o da receita), -, -, altura do chão.
+ * Caminho de uma partícula até agora. Devolve falso quando ela não aparece.
+ * `Clock`: nascimento, duração (negativa: o jato não para), sorteio e fração que aparece. `Emitter`: alcance (0 usa o da receita), -, -, altura do chão.
+ * `Trail`: velocidade da fonte, que deixa as partículas para trás; em W, a hora em que o jato foi fechado, ou 0.
  * `Timing`: vida, explosividade, giro em graus por segundo e turbulência. `Motion`: abertura em graus, velocidade mínima e máxima, gravidade.
  * `Drag`: freio mínimo e máximo, quique no chão. `Source`: medidas da fonte; em W, 0 é esfera, 1 é caixa e 2 é anel.
- * `Look`: 0 de frente para a câmera, 1 esticada na direção em que voa, 2 girando solta.
  */
-float3 MindParticle(
-	float2 Corner, float Index, float Count, float3 WorldPosition, float3 Pivot, float3 Forward, float3 CameraPosition, float Time,
-	float4 Clock, float4 Emitter, float4 Tint, float4 Timing, float4 Motion, float4 Drag, float4 Source, float2 Size, float4 Sizes, float2 Scales,
-	float4 RampA, float4 RampB, float4 RampC, float RampMiddle, float Look,
-	out float4 Tone, out float2 Detail)
+bool MindFly(
+	float Index, float Count, float3 Pivot, float3 Forward, float Time, float4 Clock, float4 Emitter, float4 Trail,
+	float4 Timing, float4 Motion, float4 Drag, float4 Source, float4 Sizes, float2 Scales, out FMindFlight Flight)
 {
-	const float3 A = MindChance(Index, Clock.z, 0);
-	const float3 B = MindChance(Index, Clock.z, 1);
-	const float3 C = MindChance(Index, Clock.z, 2);
 	const float Life = Timing.x;
-	const float Seconds = Time - Clock.x - (1.0 - Timing.y) * Life * Index / Count;
-	const float Age = Seconds / Life;
-	Tone = MindRamp(saturate(Age), RampA, RampB, RampC, RampMiddle) * Tint;
-	Detail = float2(Index * 0.6180339, saturate(Age));
-	if (Age < 0.0 || Age > 1.0 || Index + 0.5 > Count * Clock.w)
+	float Seconds = Time - Clock.x - (1.0 - Timing.y) * Life * Index / Count;
+	float Seed = Clock.z;
+	bool bShown = Index + 0.5 <= Count * Clock.w;
+	if (Clock.y < 0.0)
 	{
-		// os quatro cantos no mesmo ponto: o quadrado some sem custar um pixel
-		return Pivot - WorldPosition;
+		// jato contínuo: cada partícula renasce, com outros números, quando a vida dela acaba
+		Seconds = Time - Clock.x - Life * Index / Count;
+		const float Turns = floor(Seconds / Life);
+		bShown = bShown && Turns >= 0.0;
+		Seconds -= Turns * Life;
+		Seed += Turns * 17.0;
+		bShown = bShown && (Trail.w <= 0.0 || Time - Seconds < Trail.w);
+	}
+	const float3 A = MindChance(Index, Seed, 0);
+	const float3 B = MindChance(Index, Seed, 1);
+	const float3 C = MindChance(Index, Seed, 2);
+	const float Age = Seconds / Life;
+	Flight = (FMindFlight)0;
+	Flight.A = A;
+	Flight.B = B;
+	Flight.C = C;
+	Flight.Seconds = Seconds;
+	Flight.Age = Age;
+	if (!bShown || Age < 0.0 || Age > 1.0)
+	{
+		return false;
 	}
 
 	// de onde sai
@@ -73,6 +99,7 @@ float3 MindParticle(
 		sincos(B.x * MindTau, Turn.x, Turn.y);
 		Start = float3(Turn * lerp(Extents.x, Extents.y, B.y), B.z * Extents.z);
 	}
+	Start -= Trail.xyz * Seconds;
 
 	// para onde vai: um cone em volta de Forward, com freio constante e gravidade
 	float2 Around;
@@ -84,17 +111,38 @@ float3 MindParticle(
 	const float Moving = min(Seconds, Speed / Brake);
 	float3 Position = Pivot + Start + Direction * (Speed * Moving - 0.5 * Brake * Moving * Moving);
 	Position.z += 0.5 * Motion.w * Seconds * Seconds;
-	const float3 Velocity = Direction * max(Speed - Brake * Seconds, 1e-3) + float3(0.0, 0.0, Motion.w * Seconds);
 	Position += Timing.w * Seconds * sin(Position.yzx * 0.021 + float3(1.0, 2.0, 3.0) * (A + Seconds * 0.7) * 2.1);
 	const float Below = Emitter.w - Position.z;
 	Position.z += Below > 0.0 ? Below * (1.0 + Drag.z) + 0.4 : 0.0;
+	Flight.Position = Position;
+	Flight.Velocity = Direction * max(Speed - Brake * Seconds, 1e-3) + float3(0.0, 0.0, Motion.w * Seconds);
+	Flight.Scale = lerp(Scales.x, Scales.y, C.y) * MindRamp(Age, Sizes.xxxx, Sizes.yyyy, Sizes.zzzz, Sizes.w).x;
+	return true;
+}
 
-	// tamanho e orientação
-	const float Scale = lerp(Scales.x, Scales.y, C.y) * MindRamp(Age, Sizes.xxxx, Sizes.yyyy, Sizes.zzzz, Sizes.w).x;
-	const float2 Offset = Corner * Size * Scale;
-	const float3 ToCamera = normalize(CameraPosition - Position);
+/**
+ * Canto de uma partícula chata, em relação à posição que o vértice tem na malha. `Corner`: -0,5 a 0,5.
+ * `Look`: 0 de frente para a câmera, 1 esticada na direção em que voa, 2 girando solta.
+ */
+float3 MindParticle(
+	float2 Corner, float Index, float Count, float3 WorldPosition, float3 Pivot, float3 Forward, float3 CameraPosition, float Time,
+	float4 Clock, float4 Emitter, float4 Trail, float4 Tint, float4 Timing, float4 Motion, float4 Drag, float4 Source, float2 Size, float4 Sizes, float2 Scales,
+	float4 RampA, float4 RampB, float4 RampC, float RampMiddle, float Look,
+	out float4 Tone, out float2 Detail)
+{
+	FMindFlight Flight;
+	const bool bShown = MindFly(Index, Count, Pivot, Forward, Time, Clock, Emitter, Trail, Timing, Motion, Drag, Source, Sizes, Scales, Flight);
+	Tone = MindRamp(saturate(Flight.Age), RampA, RampB, RampC, RampMiddle) * Tint;
+	Detail = float2(Index * 0.6180339, saturate(Flight.Age));
+	if (!bShown)
+	{
+		// os quatro cantos no mesmo ponto: o quadrado some sem custar um pixel
+		return Pivot - WorldPosition;
+	}
+	const float2 Offset = Corner * Size * Flight.Scale;
+	const float3 ToCamera = normalize(CameraPosition - Flight.Position);
 	float2 Spin;
-	sincos((C.z * 2.0 - 1.0) * MindTau * 0.5 + radians(Timing.z) * (A.x * 2.0 - 1.0) * Seconds, Spin.x, Spin.y);
+	sincos((Flight.C.z * 2.0 - 1.0) * MindTau * 0.5 + radians(Timing.z) * (Flight.A.x * 2.0 - 1.0) * Flight.Seconds, Spin.x, Spin.y);
 	float3 Across, Along;
 	if (Look < 0.5)
 	{
@@ -105,17 +153,34 @@ float3 MindParticle(
 	}
 	else if (Look < 1.5)
 	{
-		Along = normalize(Velocity);
+		Along = normalize(Flight.Velocity);
 		Across = normalize(cross(Along, ToCamera) + 1e-4);
 	}
 	else
 	{
-		const float3 Axis = normalize(B - 0.5);
-		const float3 Side = normalize(cross(Axis, A - 0.5) + 1e-4);
+		const float3 Axis = normalize(Flight.B - 0.5);
+		const float3 Side = normalize(cross(Axis, Flight.A - 0.5) + 1e-4);
 		Along = Side * Spin.y + cross(Axis, Side) * Spin.x;
 		Across = Axis;
 	}
-	return Position + Across * Offset.x + Along * Offset.y - WorldPosition;
+	return Flight.Position + Across * Offset.x + Along * Offset.y - WorldPosition;
+}
+
+/** Vértice de uma partícula com volume, como uma pedra: a malha traz todas em volta da origem, e cada uma sai girando para o seu lado. */
+float3 MindChunk(
+	float Index, float Count, float3 WorldPosition, float3 Pivot, float3 Forward, float Time, float4 Clock, float4 Emitter, float4 Trail, float4 Timing, float4 Motion, float4 Drag, float4 Source, float4 Sizes, float2 Scales)
+{
+	FMindFlight Flight;
+	if (!MindFly(Index, Count, Pivot, Forward, Time, Clock, Emitter, Trail, Timing, Motion, Drag, Source, Sizes, Scales, Flight))
+	{
+		return Pivot - WorldPosition;
+	}
+	float2 Spin;
+	sincos(Flight.C.z * MindTau + radians(Timing.z) * (0.4 + 0.6 * Flight.A.x) * Flight.Seconds, Spin.x, Spin.y);
+	const float3 Axis = normalize(Flight.B - 0.5);
+	const float3 Local = WorldPosition - Pivot;
+	const float3 Turned = Local * Spin.y + cross(Axis, Local) * Spin.x + Axis * dot(Axis, Local) * (1.0 - Spin.y);
+	return Flight.Position + Turned * Flight.Scale - WorldPosition;
 }
 
 /** fx_particle.gdshader: faíscas e brasas. */

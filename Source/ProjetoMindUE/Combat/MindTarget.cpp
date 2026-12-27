@@ -31,6 +31,13 @@ FVector UMindTarget::GetHitPoint(const FVector& From) const
 	return Center + Out.GetSafeNormal() * (Shape.Skin + 2.0);
 }
 
+FVector UMindTarget::GetSurfacePoint(const FVector& Origin, const FVector& Direction) const
+{
+	const FVector Center = GetCenter();
+	const FVector Nearest = Origin + Direction * FVector::DotProduct(Center - Origin, Direction);
+	return Center + (Nearest - Center).GetClampedToMaxSize(Shape.Skin) - Direction * (Shape.Skin - 4.0);
+}
+
 void UMindTarget::Strike(const FMindBlow& Blow)
 {
 	if (!bAlive)

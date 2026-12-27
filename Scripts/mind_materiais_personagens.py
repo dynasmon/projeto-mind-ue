@@ -2,7 +2,7 @@
 import unreal
 
 from mind_comum import PERSONAGENS, abrir_ou_criar, atual, dados, gravar, linear, marca
-from mind_grafo import Grafo, shader_de
+from mind_grafo import Grafo, gravar_instancia, shader_de
 
 PASTA = f"{PERSONAGENS}/Materials"
 PERFIL_DE_PELE = f"{PASTA}/SSP_Skin"
@@ -134,8 +134,8 @@ def _clarao_da_arma(g):
     return {"Wetness": g.global_("Wetness"), "Flash": g.valor(0.0), "FlashColor": g.valor((0.0, 0.0, 0.0))}
 
 
-def _monstro(nome, texturas, **propriedades):
-    g = Grafo(nome, "monster", {**texturas, "noise_tex": ("fx/noise", "LINEAR_COLOR")}, usos=OSSOS, pasta=PASTA, two_sided=True, **MASCARADO, **propriedades)
+def _monstro(nome, texturas, usos=OSSOS):
+    g = Grafo(nome, "monster", {**texturas, "noise_tex": ("fx/noise", "LINEAR_COLOR")}, usos=usos, pasta=PASTA, two_sided=True, **MASCARADO)
     parada = g.parada()
     ruido = g.codigo("MindCharacter.ush", "MindShadeUv", 4, {"Local": parada})
     corpo = {"NoiseWide": g.amostra("noise_tex", g.canais(ruido, "rg"))["R"], "NoiseFine": g.amostra("noise_tex", g.canais(ruido, "ba"))["A"], "Up": _altura(g, g.parametro("height")),
@@ -159,9 +159,9 @@ def pele_de_monstro():
     return g
 
 
-def equipamento_de_monstro():
-    g, parada, corpo, morte = _monstro("M_MonsterGear", {"normal_tex": ("weapons/metal_normal", "NORMAL"), "orm_tex": ("weapons/metal_orm", "MASKS")})
-    uv, paleta = g.uv(5.0), _paleta(g, MATERIAIS_JSON["mon_gear"]["parametros"])
+def _equipamento(nome, material, usos=OSSOS):
+    g, parada, corpo, morte = _monstro(nome, {"normal_tex": ("weapons/metal_normal", "NORMAL"), "orm_tex": ("weapons/metal_orm", "MASKS")}, usos)
+    uv, paleta = g.uv(5.0), _paleta(g, MATERIAIS_JSON[material]["parametros"])
     mancha = g.no("Custom", {"Local": parada}, description="Manchas de ferrugem", output_type=("tipo", 2), code="return Local.xy * 1.7 + Local.z;", inputs=("entradas", ("Local",)))
     s = g.codigo("MindCharacter.ush", "MindMonsterGear", 3, {
         "PalColor": paleta["return"], "PalSurface": paleta["Surface"], "Id": paleta["Id"], "DetailOrm": g.amostra("orm_tex", uv)["RGB"], "NormalMap": g.amostra("normal_tex", uv)["RGB"], "Blot": g.amostra("noise_tex", mancha)["R"],
@@ -171,6 +171,15 @@ def equipamento_de_monstro():
     g.liga(s["Occlusion"], "AMBIENT_OCCLUSION")
     g.liga(s["Mask"], "OPACITY_MASK")
     return g
+
+
+def equipamento_de_monstro():
+    return _equipamento("M_MonsterGear", "mon_gear")
+
+
+def pedra_do_portal():
+    """O arco usa a conta do equipamento dos monstros, com paleta própria."""
+    return _equipamento("M_PortalStone", "portal_stone", ())
 
 
 def olho_de_monstro():
@@ -214,17 +223,29 @@ def boneco_de_paleta():
     }, {**SAIDAS, "Mask": 1, "Emissive": 3}))
 
 
-MESTRES = (pele, tecido, couro, cabelo, olho, pelo, metal, arma, pele_de_monstro, equipamento_de_monstro, olho_de_monstro, boneco, boneco_de_paleta)
+MESTRES = (pele, tecido, couro, cabelo, olho, pelo, metal, arma, pele_de_monstro, equipamento_de_monstro, pedra_do_portal, olho_de_monstro, boneco, boneco_de_paleta)
 # os do material comum e os que têm uma variação por paleta; o resto sai do nome do shader
-POR_NOME = {"eye": "M_Eye", "brow": "M_HairCard", "lash": "M_HairCard", "metal_dark": "M_Metal", "casual": "M_Cloth", "suit": "M_Cloth", "coat": "M_Cloth"}
+POR_NOME = {"eye": "M_Eye", "brow": "M_HairCard", "lash": "M_HairCard", "metal_dark": "M_Metal", "casual": "M_Cloth", "suit": "M_Cloth", "coat": "M_Cloth", "portal_stone": "M_PortalStone"}
 POR_SHADER = {"hero_skin": "M_Skin", "hero_cloth": "M_Leather", "hero_hair": "M_Hair", "weapon": "M_Weapon", "monster": "M_Monster", "monster_eye": "M_MonsterEye", "dummy": "M_Dummy"}
 
 
 def mestre_de(nome):
     material = MATERIAIS_JSON[nome]
+    if nome in POR_NOME:
+        return POR_NOME[nome]
     if material["parametros"].get("use_palette"):
         return {"monster": "M_MonsterGear", "dummy": "M_DummyPalette"}[shader_de(material)]
-    return POR_NOME.get(nome) or POR_SHADER[shader_de(material)]
+    return POR_SHADER[shader_de(material)]
+
+
+def da_classe(modelo, nome, dado):
+    """MI_<modelo>_<material>: a cor da pele, a pintura e os olhos de cada classe (enemy.gd). A cor é multiplicada em sRGB, como lá."""
+    pele = nome in ("mon_goblin", "mon_orc")
+    base = MATERIAIS_JSON[nome]["parametros"].get("tint")
+    valores = {"GlowColor": linear(dado["eye_color"]).to_tuple()}
+    if pele:
+        valores |= {"Tint": linear({c: base[c] * dado["tint"][c] for c in "rgba"}).to_tuple(), "Paint": float(dado["paint"]), "PaintColor": linear(dado["paint_color"]).to_tuple()}
+    return gravar_instancia(f"{PASTA}/MI_{modelo}_{nome}", f"{PASTA}/MI_{nome}", {chave: valor for chave, valor in valores.items() if chave != "GlowColor" or not pele})
 
 
 def perfil_de_pele():

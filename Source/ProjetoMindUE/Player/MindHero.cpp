@@ -1,12 +1,16 @@
 #include "Player/MindHero.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Combat/MindCombat.h"
+#include "Combat/MindGuns.h"
+#include "Combat/MindRequiem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MindLighting.h"
 #include "Core/MindMath.h"
 #include "Core/MindPrimitiveData.h"
+#include "Core/MindScore.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
@@ -14,6 +18,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Fx/MindBladeTrail.h"
+#include "GameFramework/PlayerController.h"
 #include "Player/MindHeroAnim.h"
 #include "Player/MindHeroMovement.h"
 
@@ -25,6 +30,19 @@ namespace
 	constexpr double AfterimageInterval = 0.055;
 	/** A malha olha para +Y; o ator, para +X. */
 	constexpr double MeshYaw = -90.0;
+	/** Ponta do cano, nos eixos da pistola. */
+	const FVector Barrel(21.0, 0.0, 6.5);
+	/** Com o braço ainda subindo, o tiro sai daqui: para o lado, para o alto e à frente do corpo. */
+	const FVector RaisedGun(55.0, 32.0, 132.0);
+	/** Só ergue as pistolas quem já tirou o braço do lugar. */
+	constexpr double GunShown = 0.12;
+	constexpr double GunRaised = 0.75;
+	/** Pontos por uma esquiva no último instante. */
+	constexpr double EvadePoints = 6.0;
+	const FName Swords[] = { TEXT("sword_1m"), TEXT("sword_2m"), TEXT("sword_heavy") };
+	const TCHAR* GunNames[] = { TEXT("pistol_black"), TEXT("pistol_chrome") };
+	const TCHAR* Holsters[] = { TEXT("holster_l"), TEXT("holster_r") };
+	const TCHAR* Hands[] = { TEXT("weapon_l"), TEXT("weapon_r") };
 }
 
 AMindHero::AMindHero(const FObjectInitializer& Initializer)
@@ -41,6 +59,8 @@ AMindHero::AMindHero(const FObjectInitializer& Initializer)
 
 	HeroMovement = CastChecked<UMindHeroMovement>(GetCharacterMovement());
 	HeroCombat = CreateDefaultSubobject<UMindCombat>(TEXT("Combate"));
+	HeroGuns = CreateDefaultSubobject<UMindGuns>(TEXT("Pistolas"));
+	HeroRequiem = CreateDefaultSubobject<UMindRequiem>(TEXT("Requiem"));
 
 	USkeletalMeshComponent* Body = GetMesh();
 	Body->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -90.0), FRotator(0.0, MeshYaw, 0.0));
@@ -60,6 +80,7 @@ AMindHero::AMindHero(const FObjectInitializer& Initializer)
 	HandSword = Carried(TEXT("EspadaNaMao"));
 	BackSword = Carried(TEXT("EspadaNasCostas"));
 	HolsterGuns = { Carried(TEXT("PistolaEsquerda")), Carried(TEXT("PistolaDireita")) };
+	HandGuns = { Carried(TEXT("PistolaNaMaoEsquerda")), Carried(TEXT("PistolaNaMaoDireita")) };
 	Trail = CreateDefaultSubobject<UMindBladeTrail>(TEXT("Rastro"));
 	Trail->SetupAttachment(GetRootComponent());
 }
@@ -159,15 +180,22 @@ void AMindHero::Dress()
 	HandSword->AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, TEXT("weapon_r"));
 	BackSword->AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, TEXT("back_weapon"));
 
-	const TTuple<const TCHAR*, const TCHAR*> Guns[] = { { TEXT("pistol_black"), TEXT("holster_l") }, { TEXT("pistol_chrome"), TEXT("holster_r") } };
-	for (int32 Index = 0; Index < HolsterGuns.Num(); ++Index)
+	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		UStaticMeshComponent& Gun = *HolsterGuns[Index];
-		Gun.SetStaticMesh(MindData::Catalog(TEXT("Weapons")).Find<UStaticMesh>(Guns[Index].Key));
-		Gun.AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, Guns[Index].Value);
-		MindLighting::MarkCharacter(Gun);
-		MindPrimitiveData::Reset(Gun);
+		for (const auto& [Gun, Socket] : { TTuple<UStaticMeshComponent*, const TCHAR*>(HolsterGuns[Side], Holsters[Side]), TTuple<UStaticMeshComponent*, const TCHAR*>(HandGuns[Side], Hands[Side]) })
+		{
+			Gun->SetStaticMesh(MindData::Catalog(TEXT("Weapons")).Find<UStaticMesh>(GunNames[Side]));
+			Gun->AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, Socket);
+			MindLighting::MarkCharacter(*Gun);
+			MindPrimitiveData::Reset(*Gun);
+		}
 	}
+	UpdateGuns();
+}
+
+bool AMindHero::HasPistols() const
+{
+	return MindData::Rules().Wardrobe.DefaultLook.bHolster;
 }
 
 void AMindHero::Equip(FName WeaponId)
@@ -180,7 +208,19 @@ void AMindHero::Equip(FName WeaponId)
 		MindLighting::MarkCharacter(*Sword);
 		MindPrimitiveData::Reset(*Sword);
 	}
-	Combat().Halt();
+	Combat().HandleWeaponChanged();
+}
+
+void AMindHero::CycleWeapon(int32 Step)
+{
+	if (!bControlEnabled || !bAlive || bGhost)
+	{
+		return;
+	}
+	const int32 Count = UE_ARRAY_COUNT(Swords);
+	const int32 Now = FMath::Max(0, MakeArrayView(Swords).Find(Weapon->Id));
+	Equip(Swords[(Now + Step + Count) % Count]);
+	OnEquipped.Broadcast(*Weapon);
 }
 
 double AMindHero::GetBladeReach() const
@@ -192,6 +232,42 @@ double AMindHero::GetBladeReach() const
 FTransform AMindHero::GetBlade() const
 {
 	return GetMesh()->GetSocketTransform(TEXT("weapon_r"));
+}
+
+void AMindHero::GetAim(FVector& Origin, FVector& Direction) const
+{
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	if (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->GetCameraCacheTime() > 0.0f)
+	{
+		Origin = Player->PlayerCameraManager->GetCameraLocation();
+		Direction = Player->PlayerCameraManager->GetCameraRotation().Vector();
+		return;
+	}
+	// sem câmera, como nos testes: o lugar em que ela estaria
+	Direction = View.Vector();
+	Origin = GetFeet() + FVector(0.0, 0.0, 172.0) + FRotator(0.0, View.Yaw, 0.0).RotateVector(FVector(0.0, 55.0, 0.0)) - Direction * 430.0;
+}
+
+FVector AMindHero::GetMuzzle(int32 Side) const
+{
+	if (HeroGuns->GetWeight(Side) > GunRaised)
+	{
+		return HandGuns[Side]->GetComponentTransform().TransformPosition(Barrel);
+	}
+	return GetFeet() + GetActorRotation().RotateVector(FVector(RaisedGun.X, Side == 0 ? -RaisedGun.Y : RaisedGun.Y, RaisedGun.Z));
+}
+
+bool AMindHero::IsSwordInHand() const
+{
+	return HeroCombat->IsWeaponOut() && !HeroGuns->IsAiming();
+}
+
+void AMindHero::SetBodyShown(bool bShown)
+{
+	bBodyShown = bShown;
+	GetMesh()->SetVisibility(bShown, true);
+	UpdateSwords(0.0);
+	UpdateGuns();
 }
 
 // --- vida ---------------------------------------------------------------------------------------
@@ -208,7 +284,7 @@ bool AMindHero::IsAttacking() const
 
 bool AMindHero::TakeHit(double Amount, EMindHitKind Kind, const FVector& From, double Push, AActor* By)
 {
-	if (!bAlive || !bControlEnabled)
+	if (!bAlive || !bControlEnabled || bGhost)
 	{
 		return false;
 	}
@@ -217,6 +293,8 @@ bool AMindHero::TakeHit(double Amount, EMindHitKind Kind, const FVector& From, d
 		if (!bEvadeTold)
 		{
 			bEvadeTold = true;
+			UMindScore::Get(*GetWorld()).RewardEvade();
+			HeroCombat->AddPoints(EvadePoints);
 			OnEvaded.Broadcast(From);
 		}
 		return false;
@@ -233,6 +311,7 @@ bool AMindHero::TakeHit(double Amount, EMindHitKind Kind, const FVector& From, d
 	const FVector Away = Flat.SizeSquared() > 100.0 ? Flat.GetSafeNormal() : -GetActorForwardVector();
 	HeroMovement->Shove(Away * Push);
 	Invulnerable = HurtInvulnerable;
+	UMindScore::Get(*GetWorld()).Break(Taken);
 	OnHurt.Broadcast({ FMath::RoundToInt32(Taken), Kind, From, Away, By });
 	if (Hp <= 0.0)
 	{
@@ -334,7 +413,7 @@ float AMindHero::GetAirGravityScale() const
 
 void AMindHero::PressJump()
 {
-	if (bControlEnabled && bAlive)
+	if (bControlEnabled && bAlive && !bGhost)
 	{
 		HeroMovement->PressJump();
 	}
@@ -342,7 +421,7 @@ void AMindHero::PressJump()
 
 void AMindHero::PressDash()
 {
-	if (!bControlEnabled || !bAlive || (Stun > 0.0 && StunAge < MindData::Rules().Player.KnockCancel) || !HeroMovement->StartDash())
+	if (!bControlEnabled || !bAlive || bGhost || (Stun > 0.0 && StunAge < MindData::Rules().Player.KnockCancel) || !HeroMovement->StartDash())
 	{
 		return;
 	}
@@ -383,6 +462,7 @@ void AMindHero::AfterMovement(double Delta)
 	}
 	UpdateMesh(Delta);
 	UpdateSwords(Delta);
+	UpdateGuns();
 }
 
 void AMindHero::UpdateMesh(double Delta)
@@ -396,7 +476,7 @@ void AMindHero::UpdateMesh(double Delta)
 	{
 		Target.X = 0.30;
 	}
-	else if (bGrounded && !IsStunned() && !IsAttacking())
+	else if (bGrounded && !IsStunned() && !IsAttacking() && !bGhost)
 	{
 		Target.X = FMath::Clamp(Acceleration.X * 0.0035, -0.10, 0.10) + Speed * 0.004;
 		Target.Y = FMath::Clamp(Acceleration.Y * 0.004, -0.13, 0.13);
@@ -427,23 +507,34 @@ void AMindHero::UpdateMesh(double Delta)
 /** A espada some das costas e surge na mão em brasas. */
 void AMindHero::UpdateSwords(double Delta)
 {
-	const bool bInHand = HeroCombat->IsWeaponOut();
-	const bool bStriking = Anim() && Anim()->IsAttacking();
+	const bool bInHand = IsSwordInHand();
+	const bool bStriking = bGhost || (Anim() && Anim()->IsAttacking());
 	HandDissolve = MindMath::MoveToward(HandDissolve, bInHand ? 0.0 : 1.0, Delta / 0.13);
 	BackDissolve = MindMath::MoveToward(BackDissolve, bInHand ? 1.0 : 0.0, Delta / 0.20);
 	SwordCharge = MindMath::Approach(SwordCharge, bStriking ? 1.0 : 0.10, 10.0, Delta);
-	HandSword->SetVisibility(HandDissolve < 0.99);
-	BackSword->SetVisibility(BackDissolve < 0.99);
+	HandSword->SetVisibility(bBodyShown && HandDissolve < 0.99);
+	BackSword->SetVisibility(bBodyShown && BackDissolve < 0.99);
 	MindPrimitiveData::Set(*HandSword, MindPrimitiveData::Dissolve, HandDissolve);
 	MindPrimitiveData::Set(*BackSword, MindPrimitiveData::Dissolve, BackDissolve);
 	MindPrimitiveData::Set(*HandSword, MindPrimitiveData::Charge, SwordCharge);
 	MindPrimitiveData::Set(*BackSword, MindPrimitiveData::Charge, 0.04f);
 }
 
+/** As pistolas saltam dos coldres para as mãos assim que os braços sobem. */
+void AMindHero::UpdateGuns()
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const bool bRaised = HeroGuns->GetWeight(Side) > GunShown;
+		HandGuns[Side]->SetVisibility(bBodyShown && HasPistols() && bRaised);
+		HolsterGuns[Side]->SetVisibility(bBodyShown && HasPistols() && !bRaised);
+	}
+}
+
 /** O rastro lê a lâmina só depois da animação do quadro; antes disso ela ainda está no lugar do quadro anterior. */
 void AMindHero::SampleTrail(USkeletalMeshComponent* Body)
 {
-	const bool bActive = HeroCombat->IsWeaponOut() && Anim() && Anim()->IsAttacking();
+	const bool bActive = IsSwordInHand() && Anim() && Anim()->IsAttacking();
 	Trail->Sample(GetBlade(), GetFeet() + FVector(0.0, 0.0, 120.0), bActive, GetWorld()->GetDeltaSeconds());
 }
 

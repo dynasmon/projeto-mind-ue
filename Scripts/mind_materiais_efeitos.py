@@ -1,4 +1,5 @@
-"""Materiais dos efeitos do combate e da chuva. As contas estão em Shaders/MindFx.ush e MindRain.ush; o que muda de um efeito para outro, em Scripts/importar_efeitos.py."""
+"""Materiais dos efeitos do combate, dos feitiços, da chuva e da tela. As contas estão em Shaders/MindFx.ush, MindSpell.ush, MindRain.ush e MindScreen.ush;
+o que muda de um efeito para outro, em Scripts/importar_efeitos.py."""
 import unreal
 
 from mind_comum import EFEITOS
@@ -9,7 +10,7 @@ SOMA = dict(blend_mode=unreal.BlendMode.BLEND_ADDITIVE, two_sided=True)
 COBRE = dict(blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, two_sided=True)
 RUIDO = {"noise_tex": ("fx/noise", "LINEAR_COLOR")}
 # posição nos dados próprios de cada peça, a mesma de Fx/MindFx.h
-COR, RELOGIO, FORMA = 0, 4, 8
+COR, RELOGIO, FORMA, ALCANCE = 0, 4, 8, 12
 
 
 def _material(nome, texturas=None, usos=(), **propriedades):
@@ -33,13 +34,31 @@ def _canto(g):
     return g.no("Custom", {"Uv": g.uv()}, description="Canto do quadrado", output_type=("tipo", 2), inputs=("entradas", ("Uv",)), code="return float2(Uv.x - 0.5, 0.5 - Uv.y);")
 
 
+def _alcance(g):
+    """Do começo ao fim de um risco, em cm; nos jatos contínuos, a velocidade da fonte e a hora em que ele fechou."""
+    return g.ajuste("Reach", (0.0, 0.0, 0.0, 0.0), ALCANCE)
+
+
+def _camera(g):
+    return g.no("CameraPositionWS")
+
+
+def _voo(g, dados):
+    """O que as partículas de quadrados e as de pedras têm em comum: de onde saem e como voam."""
+    qual = g.uv(canal=1)
+    quem = {"Index": g.canais(qual, "r"), "Count": g.canais(qual, "g"), "WorldPosition": _parado(g), "Pivot": g.pivo(), "Forward": _eixo(g, (1.0, 0.0, 0.0))}
+    quando = {"Time": dados["Time"], "Clock": dados["Clock"], "Emitter": dados["Shape"], "Trail": _alcance(g)}
+    como = {"Timing": g.ajuste("Timing", (1.0, 1.0)), "Motion": g.ajuste("Motion", (45.0, 100.0, 300.0, -980.0)), "Drag": g.ajuste("Drag", (0.0, 0.0, 0.0)), "Source": g.ajuste("Source", (0.0, 0.0, 0.0, 0.0))}
+    tamanho = {"Sizes": g.ajuste("Sizes", (1.0, 1.0, 1.0, 0.5)), "Scales": g.canais(g.ajuste("Scales", (1.0, 1.0)), "rg")}
+    return quem, quando, como, tamanho
+
+
 def _particula(g, olhar):
     """Leva cada quadrado ao lugar da partícula dele. Devolve, para o pixel, a cor e o par (sorteio, idade)."""
-    dados, qual = _dados(g), g.uv(canal=1)
+    dados = _dados(g)
+    quem, quando, como, tamanho = _voo(g, dados)
     s = g.codigo("MindFx.ush", "MindParticle", 3, {
-        "Corner": _canto(g), "Index": g.canais(qual, "r"), "Count": g.canais(qual, "g"), "WorldPosition": _parado(g), "Pivot": g.pivo(), "Forward": _eixo(g, (1.0, 0.0, 0.0)), "CameraPosition": g.no("CameraPositionWS"), "Time": dados["Time"],
-        "Clock": dados["Clock"], "Emitter": dados["Shape"], "Tint": dados["Tint"], "Timing": g.ajuste("Timing", (1.0, 1.0)), "Motion": g.ajuste("Motion", (45.0, 100.0, 300.0, -980.0)), "Drag": g.ajuste("Drag", (0.0, 0.0, 0.0)),
-        "Source": g.ajuste("Source", (0.0, 0.0, 0.0, 0.0)), "Size": g.canais(g.ajuste("Size", (10.0, 10.0)), "rg"), "Sizes": g.ajuste("Sizes", (1.0, 1.0, 1.0, 0.5)), "Scales": g.canais(g.ajuste("Scales", (1.0, 1.0)), "rg"),
+        "Corner": _canto(g), **quem, "CameraPosition": _camera(g), **quando, "Tint": dados["Tint"], **como, "Size": g.canais(g.ajuste("Size", (10.0, 10.0)), "rg"), **tamanho,
         "RampA": g.ajuste("RampA", (1.0, 1.0, 1.0, 1.0)), "RampB": g.ajuste("RampB", (1.0, 1.0, 1.0, 1.0)), "RampC": g.ajuste("RampC", (1.0, 1.0, 1.0, 0.0)), "RampMiddle": g.ajuste("RampMiddle", 0.5), "Look": g.valor(float(olhar)),
     }, {"Tone": 4, "Detail": 2})
     g.liga(s["return"], "WORLD_POSITION_OFFSET")
@@ -61,12 +80,36 @@ def brasa():
     return _faisca("M_Ember", 0)
 
 
+def _face(g):
+    """Normal da face, tirada da posição: serve ao que gira solto, e sempre olha para a câmera."""
+    return g.no("Custom", {"WorldPosition": g.posicao(), "ToCamera": g.no("CameraVectorWS")}, description="Face virada para a câmera", output_type=("tipo", 3), inputs=("entradas", ("WorldPosition", "ToCamera")),
+                code="const float3 Side = normalize(cross(ddx(WorldPosition), ddy(WorldPosition)));\nreturn dot(Side, ToCamera) < 0.0 ? -Side : Side;")
+
+
 def palha():
     g = _material("M_Straw", two_sided=True, tangent_space_normal=False)
     cor, _ = _particula(g, 2)
-    lado = g.no("Custom", {"WorldPosition": g.posicao(), "ToCamera": g.no("CameraVectorWS")}, description="Face virada para a câmera", output_type=("tipo", 3), inputs=("entradas", ("WorldPosition", "ToCamera")),
-                code="const float3 Side = normalize(cross(ddx(WorldPosition), ddy(WorldPosition)));\nreturn dot(Side, ToCamera) < 0.0 ? -Side : Side;")
-    g.superficie(BaseColor=g.canais(cor, "rgb"), Metallic=g.valor(0.0), Specular=g.valor(0.3), Roughness=g.valor(0.9), Normal=lado)
+    g.superficie(BaseColor=g.canais(cor, "rgb"), Metallic=g.valor(0.0), Specular=g.valor(0.3), Roughness=g.valor(0.9), Normal=_face(g))
+    return g
+
+
+def petala():
+    g = _material("M_Petal", two_sided=True, tangent_space_normal=False, blend_mode=unreal.BlendMode.BLEND_MASKED)
+    cor, _ = _particula(g, 2)
+    recorte = g.no("Custom", {"Uv": g.uv()}, description="Contorno da pétala", output_type=("tipo", 1), inputs=("entradas", ("Uv",)),
+                   code="const float2 Q = Uv * 2.0 - 1.0;\nreturn abs(Q.x) < sqrt(saturate(1.0 - Q.y * Q.y)) * lerp(1.0, 0.55, Uv.y) ? 1.0 : 0.0;")
+    g.superficie(BaseColor=g.canais(cor, "rgb"), Metallic=g.valor(0.0), Specular=g.valor(0.5), Roughness=g.valor(0.55), Normal=_face(g))
+    g.liga(recorte, "OPACITY_MASK")
+    return g
+
+
+def pedaco():
+    """Pedras e penas: partículas com volume."""
+    g = _material("M_Chunk", two_sided=True, tangent_space_normal=False)
+    dados = _dados(g)
+    quem, quando, como, tamanho = _voo(g, dados)
+    g.liga(g.codigo("MindFx.ush", "MindChunk", 3, {**quem, **quando, **como, **tamanho})["return"], "WORLD_POSITION_OFFSET")
+    g.superficie(BaseColor=g.canais(dados["Tint"], "rgb"), Metallic=g.valor(0.0), Specular=g.valor(0.4), Roughness=g.ajuste("Rough", 0.85), Normal=_face(g))
     return g
 
 
@@ -185,6 +228,151 @@ def marca_no_chao():
     return g
 
 
+# --- feitiços, tiros e portões ---
+def _somado(nome, texturas=None, **propriedades):
+    return _material(nome, texturas, **SOMA, **propriedades)
+
+
+def tiro():
+    g = _somado("M_Beam")
+    d = _dados(g)
+    g.liga(g.codigo("MindSpell.ush", "MindBeamOffset", 3, {"Corner": _canto(g), "WorldPosition": _parado(g), "Pivot": g.pivo(), "CameraPosition": _camera(g), "Time": d["Time"], "Clock": d["Clock"], "Shape": d["Shape"], "Reach": _alcance(g)})["return"], "WORLD_POSITION_OFFSET")
+    g.aceso(g.codigo("MindSpell.ush", "MindBeam", 3, {"Uv": g.uv(), "Tint": d["Tint"], "Time": d["Time"], "Clock": d["Clock"], "Energy": g.ajuste("Energy", 5.0)}))
+    return g
+
+
+def raio():
+    g = _somado("M_Bolt", RUIDO)
+    d, uv = _dados(g), g.uv()
+    g.liga(g.codigo("MindSpell.ush", "MindBoltOffset", 3, {"Noise": g.imagem("noise_tex"), "Uv": uv, "WorldPosition": _parado(g), "Pivot": g.pivo(), "CameraPosition": _camera(g), "Time": d["Time"], "Clock": d["Clock"], "Shape": d["Shape"], "Reach": _alcance(g)})["return"], "WORLD_POSITION_OFFSET")
+    g.aceso(g.codigo("MindSpell.ush", "MindBolt", 3, {"Uv": uv, **d, "Energy": g.ajuste("Energy", 6.0)}))
+    return g
+
+
+def cauda():
+    """Fita de Fx/MindTail: a cor vem nos dois UVs de cima."""
+    g = _somado("M_Tail", RUIDO)
+    uv = g.uv()
+    onde = g.no("Custom", {"Uv": uv, "Time": g.tempo()}, description="Ruído que corre pela cauda", output_type=("tipo", 2), inputs=("entradas", ("Uv", "Time")), code="return float2(Uv.x * 0.8 - Time * 1.1, Uv.y * 0.4);")
+    cor = g.no("Custom", {"Rg": g.uv(canal=1), "B": g.uv(canal=2)}, description="Cor da cauda", output_type=("tipo", 3), inputs=("entradas", ("Rg", "B")), code="return float3(Rg, B.x);")
+    g.aceso(g.codigo("MindSpell.ush", "MindTail", 3, {"Uv": uv, "Noise": g.amostra("noise_tex", onde)["R"], "Tint": cor, "Energy": g.ajuste("Energy", 3.4)}))
+    return g
+
+
+def coluna():
+    g = _somado("M_Pillar", RUIDO)
+    d, uv = _dados(g), g.uv()
+    g.liga(g.codigo("MindSpell.ush", "MindPillarOffset", 3, {"WorldPosition": _parado(g), "Pivot": g.pivo(), "Time": d["Time"], "Clock": d["Clock"]})["return"], "WORLD_POSITION_OFFSET")
+    onde = g.no("Custom", {"Uv": uv, "Time": d["Time"], "Shape": d["Shape"]}, description="Estrias que sobem", output_type=("tipo", 4), inputs=("entradas", ("Uv", "Time", "Shape")),
+                code="return float4(Uv.x * 3.0, Uv.y * 0.35 + Time * Shape.x * 0.55, Uv.x * 7.0 + 0.3, Uv.y * 0.8 + Time * Shape.x);")
+    g.aceso(g.codigo("MindSpell.ush", "MindPillar", 3, {
+        "Uv": uv, "Normal": g.no("VertexNormalWS"), "ToCamera": g.no("CameraVectorWS"), "NoiseWide": g.amostra("noise_tex", g.canais(onde, "rg"))["R"], "NoiseFine": g.amostra("noise_tex", g.canais(onde, "ba"))["A"], "Distance": g.no("PixelDepth"),
+        **d, "Energy": g.ajuste("Energy", 2.1)}))
+    return g
+
+
+def _no_corpo(g, codigo, tempo):
+    """Lugar do ruído preso à malha, em metros."""
+    return g.no("Custom", {"Local": g.parada(), "Time": tempo}, description="Ruído preso ao corpo", output_type=("tipo", 4), inputs=("entradas", ("Local", "Time")), code=f"return {codigo};")
+
+
+def esfera():
+    g = _material("M_Orb", RUIDO, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    d = _dados(g)
+    onde = _no_corpo(g, "float4(Local.xy * 1.4 + float2(Time * 0.9, -Time * 0.6), Local.zy * 2.6 - Time * 0.8)", d["Time"])
+    s = g.codigo("MindSpell.ush", "MindOrb", 3, {"Normal": g.no("VertexNormalWS"), "ToCamera": g.no("CameraVectorWS"), "NoiseWide": g.amostra("noise_tex", g.canais(onde, "rg"))["R"], "NoiseFine": g.amostra("noise_tex", g.canais(onde, "ba"))["A"],
+                                                 "Tint": d["Tint"], "Shape": d["Shape"], "Energy": g.ajuste("Energy", 4.0)}, {"Opacity": 1})
+    g.veu(s["return"], s["Opacity"])
+    return g
+
+
+def caveira():
+    g = _material("M_Skull", RUIDO, two_sided=True)
+    d = _dados(g)
+    onde, racha = _no_corpo(g, "float4(Local.xy * 4.0 + Local.z * 2.5, Local.zy * 11.0)", d["Time"]), _no_corpo(g, "float4(Local.x * 5.0 + Local.z * 3.5, Local.y * 4.2, 0.0, 0.0)", d["Time"])
+    marca = g.no("VertexColor")
+    s = g.codigo("MindSpell.ush", "MindSkull", 3, {
+        "Mark": marca, "Normal": g.no("VertexNormalWS"), "ToCamera": g.no("CameraVectorWS"), "NoiseWide": g.amostra("noise_tex", g.canais(onde, "rg"))["R"], "NoiseFine": g.amostra("noise_tex", g.canais(onde, "ba"))["A"],
+        "NoiseCrack": g.amostra("noise_tex", g.canais(racha, "rg"))["G"], "Tint": d["Tint"], "Time": d["Time"]}, {"Emissive": 3})
+    g.superficie(BaseColor=s["return"], Metallic=g.valor(0.0), Specular=g.valor(0.32), Roughness=g.valor(0.78), EmissiveColor=s["Emissive"])
+    g.liga(g.canais(marca, "g"), "AMBIENT_OCCLUSION")
+    return g
+
+
+def assombracao():
+    g = _material("M_Haunt", RUIDO, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    d = _dados(g)
+    g.liga(g.codigo("MindSpell.ush", "MindHauntOffset", 3, {"WorldPosition": _parado(g), "Pivot": g.pivo(), "Time": d["Time"], "Clock": d["Clock"], "Shape": d["Shape"]})["return"], "WORLD_POSITION_OFFSET")
+    onde = _no_corpo(g, "float4(Local.x * 3.0 + Local.z * 2.0, Local.y * 2.2 - Time * 0.7, Local.x * 7.0, Local.y * 4.0 - Time * 1.3)", d["Time"])
+    s = g.codigo("MindSpell.ush", "MindHaunt", 3, {
+        "Mark": g.no("VertexColor"), "Normal": g.no("VertexNormalWS"), "ToCamera": g.no("CameraVectorWS"), "NoiseWide": g.amostra("noise_tex", g.canais(onde, "rg"))["R"], "NoiseFine": g.amostra("noise_tex", g.canais(onde, "ba"))["A"],
+        "Tint": d["Tint"], "Time": d["Time"], "Clock": d["Clock"], "Energy": g.ajuste("Energy", 1.7)}, {"Opacity": 1})
+    g.veu(s["return"], s["Opacity"])
+    return g
+
+
+def selo():
+    """Decalque: cada selo tem o seu material, com os números que Fx/MindFx manda."""
+    g = _material("M_Sigil", {"runes_tex": ("weapons/runes", "LINEAR_COLOR"), **RUIDO}, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    lugar, centro, tempo, estilo = g.posicao(), g.ajuste("Center", (0.0, 0.0, 0.0, 100.0)), g.tempo(), g.ajuste("Style", 1.0)
+    # nascimento, duração, segundos para abrir e giro; `Fill` manda na abertura do aviso de perigo; `Fade`: hora de sumir e em quantos segundos
+    entradas = {"Time": tempo, "Clock": g.ajuste("Clock", (0.0, 1.0, 0.25, 0.6)), "Fill": g.ajuste("Fill", -1.0), "Fade": g.canais(g.ajuste("Fade", (1e9, 1.0)), "rg")}
+    andamento = g.no("Custom", entradas, description="Abertura, giro e fim", output_type=("tipo", 3), inputs=("entradas", tuple(entradas)),
+                     code="const float T = Time - Clock.x;\nconst float Open = Fill >= 0.0 ? Fill : T / max(Clock.z, 1e-3);\nconst float Life = (1.0 - smoothstep(0.62, 1.0, T / max(Clock.y, 1e-3))) * (1.0 - saturate((Time - Fade.x) / max(Fade.y, 1e-3)));\n"
+                          "return float3(clamp(Open, 0.02, 1.0), T * Clock.w, Life);")
+    ponto = g.codigo("MindSpell.ush", "MindSigilPoint", 2, {"WorldPosition": lugar, "Center": centro})
+    runas = g.amostra("runes_tex", g.codigo("MindSpell.ush", "MindRunesUv", 2, {"P": ponto, "Turn": g.canais(andamento, "g"), "Style": estilo}), nivel=g.valor(1.0))
+    chao = lambda vezes, canal: g.amostra("noise_tex", g.no("Custom", {"P": lugar}, description="Ruído do chão", output_type=("tipo", 2), inputs=("entradas", ("P",)), code=f"return P.xy * 0.01 * {vezes};"))[canal]
+    ruido = g.no("AppendVector", {"A": g.no("AppendVector", {"A": chao(0.21, "R"), "B": chao(0.35, "R")}), "B": chao(0.9, "A")})
+    s = g.codigo("MindSpell.ush", "MindSigil", 3, {
+        "WorldPosition": lugar, "Center": centro, "CameraPosition": _camera(g), "Runes": g.canais(runas["RGB"], "rg"), "Noise": ruido, "Tint": g.canais(g.ajuste("Tint", (1.0, 0.1, 0.15)), "rgb"), "Style": estilo,
+        "Open": g.canais(andamento, "r"), "Life": g.canais(andamento, "b"), "Turn": g.canais(andamento, "g"), "Pure": g.ajuste("Pure", 0.0), "Time": tempo, "Energy": g.ajuste("Energy", 3.0)}, {"Opacity": 1})
+    preto = g.no("SubstrateShadingModels", {"BaseColor": g.valor((0.0, 0.0, 0.0)), "Metallic": g.valor(0.0), "Specular": g.valor(0.5), "Roughness": g.valor(0.6), "Emissive Color": s["return"]})
+    g.liga(g.no("SubstrateConvertToDecal", {"DecalMaterial": preto, "Coverage": s["Opacity"]}), "FRONT_MATERIAL")
+    return g
+
+
+def vortice():
+    g = _material("M_Vortex", RUIDO, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED)
+    d = _dados(g)
+    olhar = g.no("Transform", {"": g.no("CameraVectorWS")}, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+    s = g.codigo("MindSpell.ush", "MindVortex", 3, {"Noise": g.imagem("noise_tex"), "Metres": g.uv(), "Ring": g.canais(g.uv(canal=1), "r"), "ToCamera": olhar, "Tint": d["Tint"], "Shape": d["Shape"], "Time": d["Time"], "Energy": g.ajuste("Energy", 1.0)}, {"Mask": 1})
+    g.aceso(s["return"])
+    g.liga(s["Mask"], "OPACITY_MASK")
+    return g
+
+
+# --- tela ---
+def tela():
+    """A imagem inteira, depois da curva de tons: só entra na câmera quando há golpe, esquiva ou especial (Player/MindCameraManager.h)."""
+    g = _material("M_Screen", material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
+    uv, forca = g.no("ScreenPosition")["ViewportUV"], g.ajuste("Force", (0.0, 0.0, 0.0, 0.0))
+    s = g.codigo("MindScreen.ush", "MindScreenUv", 4, {"Uv": uv, "Force": forca, "ViewSize": g.no("ViewSize")}, {"Green": 2, "Marks": 2})
+    ler = lambda onde, canal: g.canais(g.no("SceneTexture", {"UVs": onde}, scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0, filtered=True)["Color"], canal)
+    cor = g.no("AppendVector", {"A": g.no("AppendVector", {"A": ler(g.canais(s["return"], "rg"), "r"), "B": ler(s["Green"], "g")}), "B": ler(g.canais(s["return"], "ba"), "b")})
+    g.na_tela("SubstratePostProcess", g.codigo("MindScreen.ush", "MindScreen", 3, {
+        "Uv": s["Green"], "ScreenUv": uv, "Color": cor, "Marks": s["Marks"], "Force": forca, "HitColor": g.canais(g.ajuste("HitColor", (1.0, 0.25, 0.35)), "rgb"), "Keep": g.canais(g.ajuste("Keep", (1.0, 0.08, 0.19)), "rgb"), "Time": g.tempo()}))
+    return g
+
+
+def _da_interface(nome, texturas=None):
+    return _material(nome, texturas, material_domain=unreal.MaterialDomain.MD_UI, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+
+
+def rosacea():
+    g = _da_interface("M_Rosace")
+    s = g.codigo("MindScreen.ush", "MindRosace", 3, {"Uv": g.uv(), "Inner": g.ajuste("Inner", 0.48), "Look": g.ajuste("Look", (1.0, 1.0, 1.0, 0.0)), "Tint": g.canais(g.ajuste("Tint", (1.0, 1.0, 1.0)), "rgb"), "Time": g.tempo()}, {"Opacity": 1})
+    g.na_tela("SubstrateUI", s["return"], s["Opacity"])
+    return g
+
+
+def portao_da_tela():
+    g = _da_interface("M_GateUi", RUIDO)
+    s = g.codigo("MindScreen.ush", "MindGateUi", 3, {"Noise": g.imagem("noise_tex"), "Uv": g.uv(), "Arch": g.ajuste("Arch", (300.0, 480.0, 226.0, 0.84)), "Tint": g.canais(g.ajuste("Tint", (0.4, 0.6, 1.0)), "rgb"), "Focus": g.ajuste("Focus", 0.0), "Time": g.tempo()}, {"Opacity": 1})
+    g.na_tela("SubstrateUI", s["return"], s["Opacity"])
+    return g
+
+
 # a luz é medida em cada canto do quadrado: os postes, o vitral, o relâmpago e os clarões dos golpes acendem as gotas
 ILUMINADO = dict(**SOMA, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_PER_VERTEX_NON_DIRECTIONAL)
 
@@ -226,4 +414,5 @@ def respingo():
     return g
 
 
-MESTRES = (faisca, brasa, palha, sangue, gota, fumaca, fumo, figura, crescente, rastro, fantasma, onda, marca_no_chao, chuva, respingo)
+MESTRES = (faisca, brasa, palha, petala, pedaco, sangue, gota, fumaca, fumo, figura, crescente, rastro, fantasma, onda, marca_no_chao, chuva, respingo,
+           tiro, raio, cauda, coluna, esfera, caveira, assombracao, selo, vortice, tela, rosacea, portao_da_tela)

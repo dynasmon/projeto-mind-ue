@@ -55,6 +55,8 @@ public:
 	FVector GetTop() const { return GetFeet() + FVector(0.0, 0.0, Shape.Top + Height); }
 	/** Ponto visível do impacto, na superfície voltada para quem bate. */
 	FVector GetHitPoint(const FVector& From) const;
+	/** Onde um tiro que passa perto toca o corpo. */
+	FVector GetSurfacePoint(const FVector& Origin, const FVector& Direction) const;
 
 	/** Desconta a vida e avisa o dono. Sem efeito em quem já caiu. */
 	void Strike(const FMindBlow& Blow);

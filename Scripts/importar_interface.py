@@ -1,4 +1,4 @@
-"""Traz as letras, as peças de metal e a imagem de carregamento da interface. Por enquanto só o que a Fase 3 mostra; as telas são da Fase 7.
+"""Traz as letras, as peças de ferro, os ícones e a imagem de carregamento da interface. As telas do original são da Fase 7.
 
     Scripts\\mind.ps1 importar -Referencia <pasta ProjetoMind-Migracao>
 """
@@ -15,9 +15,10 @@ ORIGEM = " ".join(sys.argv[1:])
 PASTA = "/Game/Mind/UI"
 # o motor lê os .ttf direto da pasta; importar como asset exige a janela do editor. As licenças OFL estão em Dados/licencas
 LETRAS = ("NewRocker", "Grenze", "GrenzeGotisch", "UnifrakturCook")
-PECAS = {"bar": "gothic/bar.png", "rule": "gothic/rule.png"}
-# feitas por nós: a foto da praça nova, tirada com um ensaio
-NOSSAS = {"plaza": "carregamento.jpg"}
+PECAS = {**{nome: f"gothic/{nome}.png" for nome in ("arch", "bar", "card", "crest", "dagger", "gem_off", "gem_on", "key", "medal", "panel", "plaque", "rule", "slot")},
+         **{nome: f"weapons/{nome}.png" for nome in ("sword_1m", "sword_2m", "sword_heavy", "pistols")}}
+# feitas por nós: a foto da praça nova, tirada com um ensaio, e os ícones do original, que são .svg, desenhados em 128 pixels
+NOSSAS = {"plaza": "carregamento.jpg", **{f"icon_{nome}": f"icones/{nome}.png" for nome in ("s1", "s2", "s3", "sq", "dash", "requiem", "eclipse", "classe_guerreiro", "classe_mago")}}
 
 
 def principal():

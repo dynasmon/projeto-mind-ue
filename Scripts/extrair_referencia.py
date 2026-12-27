@@ -7,7 +7,7 @@
   ambiente.json      céu, neblina, exposição e brilho (scenes/env_night.tres)
   praca_extra.json   propriedades da cena que não estão em praca.json: camadas, sombras, cores das luminárias, sonda
   malhas.json        de cada GLB da praça: triângulos, tamanho, materiais e cor média dos vértices
-  personagens.json   herói, armas, bonecos e inimigos: ossos em repouso, partes e duração dos clipes
+  personagens.json   herói, armas, bonecos, inimigos, portal e corpos dos feitiços: ossos em repouso, partes e duração dos clipes
 
 Usa só a biblioteca padrão. O Python que vem com a Unreal serve: Engine/Binaries/ThirdParty/Python3/Win64/python.exe
 """
@@ -30,7 +30,8 @@ JA_NO_JSON = {"transform", "mesh", "shape", "light_color", "light_energy", "ligh
 SHADERS = ("coals", "env_pbr", "flame", "ground", "lamp_glass", "light_cone", "sky", "skyline", "stained_glass", "window",
            "hero_skin", "hero_cloth", "hero_hair", "weapon", "monster", "monster_eye", "dummy")
 # modelo: arquivo em godot/assets
-MODELOS = {"hero": "hero/hero", "hero_anims": "hero/hero_anims", "goblin_ladino": "monsters/goblin_ladino", "goblin_anims": "monsters/goblin_anims", "weapons": "weapons/weapons", "dummies": "env/dummies"}
+MODELOS = {"hero": "hero/hero", "hero_anims": "hero/hero_anims", "weapons": "weapons/weapons", "dummies": "env/dummies", "portal": "magic/portal", "shapes": "magic/shapes",
+           **{nome: f"monsters/{nome}" for nome in ("goblin_ladino", "goblin_lanceiro", "goblin_xama", "goblin_anims", "ork_bruto", "ork_berserker", "ork_chefe", "orc_anims")}}
 
 # o material comum da Godot não tem arquivo de shader: os parâmetros usados, com o valor padrão do manual
 MATERIAL_COMUM = {

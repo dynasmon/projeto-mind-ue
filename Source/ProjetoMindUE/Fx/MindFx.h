@@ -6,6 +6,7 @@
 class UDecalComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class UMindTail;
 class UPointLightComponent;
 class UPoseableMeshComponent;
 class UPrimitiveComponent;
@@ -29,7 +30,62 @@ struct FMindSprite
 	bool bFlat = false;
 };
 
+/** Anel que desvia o que está atrás dele. */
+struct FMindShock
+{
+	FVector At = FVector::ZeroVector;
+	double Radius = 100.0;
+	FLinearColor Color = FLinearColor::White;
+	double Force = 1.0;
+	double Time = 0.3;
+	bool bFlat = false;
+	/** Só a cor, sem miolo branco: a cor que o preto e branco do especial poupa. */
+	bool bPure = false;
+};
+
+/** Coluna de luz que cai do alto e afina. */
+struct FMindPillar
+{
+	FVector At = FVector::ZeroVector;
+	double Radius = 100.0;
+	double Tall = 300.0;
+	FLinearColor Color = FLinearColor::White;
+	double Time = 0.6;
+	/** 0 neblina, 1 facho. */
+	double Hard = 0.6;
+	/** Velocidade das estrias. */
+	double Flow = 1.6;
+	/** Segundos até tocar o chão. */
+	double Drop = 0.10;
+};
+
+/** Selo luminoso no chão. */
+struct FMindSigil
+{
+	/** O número é o desenho em Shaders/MindSpell.ush. */
+	enum class EStyle : uint8 { Rose = 1, Cathedral = 3, Danger = 4 };
+	EStyle Style = EStyle::Rose;
+	FVector At = FVector::ZeroVector;
+	double Radius = 100.0;
+	FLinearColor Color = FLinearColor::White;
+	double Time = 1.0;
+	/** Segundos até abrir. */
+	double Open = 0.25;
+	/** Radianos por segundo. */
+	double Spin = 0.6;
+	bool bPure = false;
+};
+
 enum class EMindMark : uint8 { Cracks, Blood };
+
+/** Peça acesa até alguém a soltar. Vazia, ou de uma peça que já foi para outro uso, os pedidos não fazem nada. */
+struct FMindFxHandle
+{
+	enum class EPool : uint8 { None, Piece, Lamp, Stain, Tail };
+	EPool Pool = EPool::None;
+	int32 Index = 0;
+	uint32 Serial = 0;
+};
 
 /**
  * Tudo o que brilha, voa ou mancha e não faz parte de um corpo (scripts/fx/fx.gd e spell_fx.gd).
@@ -42,8 +98,10 @@ class PROJETOMINDUE_API UMindFx : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	// --- somem sozinhas ---
+
 	/**
-	 * Um jato de partículas: `sparks`, `embers`, `straw`, `smoke`, `drops`, `mote`, `shade`, `miasma` ou `blood`.
+	 * Um jato de partículas, pelo nome da receita em Scripts/importar_efeitos.py: `sparks`, `smoke`, `mote`, `debris`...
 	 * `Amount`: fração que aparece. `Reach`: tamanho da fonte, em cm; zero usa o da receita.
 	 */
 	void Burst(FName Key, const FVector& At, const FVector& Direction, const FLinearColor& Tint = FLinearColor::White, double Amount = 1.0, double Reach = 0.0);
@@ -52,12 +110,45 @@ public:
 	void Flash(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Time);
 	/** Arco do golpe, inclinado `Tilt` graus em volta de quem olha para `Yaw`. */
 	void Crescent(const FVector& At, double Yaw, double Tilt, double Radius, const FLinearColor& Color, double Time);
-	/** Anel que desvia o que está atrás dele. */
-	void Shock(const FVector& At, double Radius, const FLinearColor& Color, double Force, double Time, bool bFlat = false);
+	void Shock(const FMindShock& Shock);
+	void Pillar(const FMindPillar& Pillar);
+	void Sigil(const FMindSigil& Sigil);
 	/** Mancha ou rachadura no chão. `Open`: segundos até abrir. */
 	void Mark(EMindMark Kind, const FVector& At, double Radius, const FLinearColor& Color, double Time, double Open);
-	/** Pós-imagem: cópia parada da pose, que se desfaz em fumaça. */
-	void Ghost(TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts, const FLinearColor& Color, double Time);
+	/** Risco de um tiro. */
+	void Beam(const FVector& From, const FVector& To, const FLinearColor& Color, double HalfWidth, double Time);
+	/** Descarga elétrica. `Jag`: quanto se afasta da reta, em fração do comprimento. */
+	void Bolt(const FVector& From, const FVector& To, const FLinearColor& Color, double HalfWidth, double Time, double Jag);
+	/** Caveira de fumaça que sobe encarando `Yaw` e se desfaz. */
+	void Haunt(const FVector& At, double Yaw, double Size, const FLinearColor& Color, double Time);
+	/** Pós-imagem: cópia parada da pose, que se desfaz em fumaça. `At`: onde a malha aparece; vazio, no lugar do corpo. */
+	void Ghost(TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts, const FLinearColor& Color, double Time, TOptional<FTransform> At = {});
+
+	// --- ficam até serem soltas ---
+
+	/** Jato que não para. As partículas ficam para trás quando a fonte anda. */
+	FMindFxHandle Stream(FName Key, const FVector& At, const FLinearColor& Tint, double Amount, double Reach = 0.0);
+	FMindFxHandle HoldLamp(const FVector& At, const FLinearColor& Color, double Energy, double Range);
+	/** Malha com um material dos efeitos: `mesh_skull` com `skull`, `mesh_ball` com `orb`. */
+	FMindFxHandle HoldMesh(FName Mesh, FName Material, const FTransform& At, const FLinearColor& Color, const FVector4f& Shape = FVector4f(ForceInitToZero));
+	/** Arco de energia que voa. Depois de `Stay` segundos, some em `Fade`. */
+	FMindFxHandle HoldCrescent(const FTransform& At, const FLinearColor& Color, double Stay, double Fade);
+	/** Corte reto, que só tem a cor pedida. */
+	FMindFxHandle HoldCut(const FVector& From, const FVector& To, const FLinearColor& Color, double HalfWidth);
+	/** Círculo de perigo; enche conforme `Fill`. */
+	FMindFxHandle HoldDanger(const FVector& At, double Radius, const FLinearColor& Color);
+	/** Cauda pelos lugares por onde passou nos últimos `Seconds`. */
+	FMindFxHandle HoldTail(const FLinearColor& Color, double HalfWidth, double Seconds);
+
+	void Move(const FMindFxHandle& Handle, const FTransform& At);
+	/** Quanto falta para o golpe, de 0 a 1, num círculo de perigo. */
+	void Fill(const FMindFxHandle& Handle, double Share);
+	/** Força de uma luz, de 0 a 1. */
+	void Dim(const FMindFxHandle& Handle, double Force);
+	/** Força, de 0 a 1, e meia largura de um corte. */
+	void Tune(const FMindFxHandle& Handle, double Force, double HalfWidth);
+	/** `Fade`: segundos até sumir. */
+	void Release(FMindFxHandle& Handle, double Fade = 0.0);
 
 	/** Usa uma vez cada efeito, atrás da tela de carregamento. `At` tem de estar diante da câmera: o que não é desenhado não fica pronto. */
 	void WarmUp(const FVector& At, TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts);
@@ -70,26 +161,51 @@ public:
 
 	/** Peças em uso agora, para medir. */
 	int32 CountActive() const;
+	/** Altura do chão embaixo do ponto; muito abaixo dele se não houver. */
+	double GetFloor(const FVector& At) const;
 
 private:
-	struct FPiece
+	/** Números que o material de cada peça recebe, nas posições de Scripts/mind_materiais_efeitos.py. */
+	struct FLook
+	{
+		FLinearColor Tint = FLinearColor::White;
+		/** Nascimento, duração, sorteio e fração que aparece. */
+		FVector4f Clock = FVector4f(ForceInitToZero);
+		FVector4f Shape = FVector4f(ForceInitToZero);
+		FVector4f Reach = FVector4f(ForceInitToZero);
+	};
+	struct FEntry
+	{
+		double Until = 0.0;
+		/** Muda a cada uso: um pedido de quem já perdeu a peça não a alcança. */
+		uint32 Serial = 0;
+	};
+	struct FPiece : FEntry
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Component;
-		double Until = 0.0;
+		FLook Look;
+		/** Vida de cada partícula de um jato que não para; 0 nas outras peças. */
+		double StreamLife = 0.0;
 	};
-	struct FLamp
+	struct FLamp : FEntry
 	{
 		TWeakObjectPtr<UPointLightComponent> Light;
 		double Born = 0.0;
-		double Time = 1.0;
+		/** Segundos até apagar; 0 enquanto alguém a segura. */
+		double Time = 0.0;
 		double Peak = 0.0;
-		bool bOn = false;
 	};
-	struct FStain
+	/** Manchas e selos: os dois são decalques. */
+	struct FStain : FEntry
 	{
 		TWeakObjectPtr<UDecalComponent> Decal;
-		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
-		double Until = 0.0;
+		TWeakObjectPtr<UMaterialInstanceDynamic> Mark;
+		TWeakObjectPtr<UMaterialInstanceDynamic> Sigil;
+		double Radius = 0.0;
+	};
+	struct FTail : FEntry
+	{
+		TWeakObjectPtr<UMindTail> Strip;
 	};
 	struct FGhost
 	{
@@ -99,18 +215,32 @@ private:
 	};
 
 	AActor& GetHolder();
+	static void Send(UPrimitiveComponent& Piece, const FLook& Look);
 	/** Uma malha livre, já no lugar, com cor, relógio e forma. */
-	void Place(UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& At, const FLinearColor& Tint, const FVector4f& Clock, const FVector4f& Shape, double Seconds);
+	FMindFxHandle Place(FName Mesh, UMaterialInterface* Material, const FTransform& At, const FLook& Look, double Seconds);
+	FMindFxHandle Light(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Time);
+	/** Um decalque livre, no chão, com o material de mancha ou o de selo. */
+	FStain& Stamp(bool bSigil, const FVector& At, double Radius, double Seconds);
+	FStain& Seal(const FMindSigil& Sigil);
 	FGhost MakeGhost(TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts);
 	double Now() const;
-	/** Altura do chão embaixo do ponto. */
-	double GetFloor(const FVector& At) const;
+	FVector GetCamera() const;
+	/** Quem ainda é dono da peça; nulo se ela já foi para outro uso. */
+	template <typename T>
+	static T* Find(TArray<T>& Pool, const FMindFxHandle& Handle, FMindFxHandle::EPool Kind);
+	template <typename T>
+	static FMindFxHandle Give(TArray<T>& Pool, T& Entry, FMindFxHandle::EPool Kind);
 
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> Holder;
 
+	/** Os materiais de todos os decalques: cada um só segura o que está usando. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
 	TArray<FPiece> Pieces;
 	TArray<FLamp> Lamps;
 	TArray<FStain> Stains;
+	TArray<FTail> Tails;
 	TArray<FGhost> Ghosts;
 };

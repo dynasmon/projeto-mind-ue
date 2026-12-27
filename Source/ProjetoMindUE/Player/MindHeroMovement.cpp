@@ -1,5 +1,6 @@
 #include "Player/MindHeroMovement.h"
 
+#include "Combat/MindGuns.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/MindMath.h"
 #include "Data/MindData.h"
@@ -47,7 +48,7 @@ AMindHero& UMindHeroMovement::Hero() const
 
 bool UMindHeroMovement::HasControl() const
 {
-	return Hero().bControlEnabled && !Hero().IsStunned();
+	return Hero().bControlEnabled && !Hero().IsStunned() && !Hero().IsGhost();
 }
 
 void UMindHeroMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -62,6 +63,14 @@ void UMindHeroMovement::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	DashCooldown = FMath::Max(0.0, DashCooldown - DeltaTime);
 	JumpBuffer = FMath::Max(0.0, JumpBuffer - DeltaTime);
 	LatchLock = FMath::Max(0.0, LatchLock - DeltaTime);
+	if (Hero().IsGhost())
+	{
+		// quem move o corpo é o especial
+		Velocity = BodyAcceleration = FVector::ZeroVector;
+		ClearPushes();
+		Hero().AfterMovement(DeltaTime);
+		return;
+	}
 
 	const FVector OldVelocity = Velocity;
 	bRunning = HasControl() && bWishRun && (!bWishCrouch || !IsMovingOnGround());
@@ -314,7 +323,7 @@ void UMindHeroMovement::AirHold()
 
 void UMindHeroMovement::TurnToVelocity(double Delta)
 {
-	if (Velocity.SizeSquared2D() > FMath::Square(25.0) && !Hero().IsAttacking() && WantsToMove() && HasControl())
+	if (Velocity.SizeSquared2D() > FMath::Square(25.0) && !Hero().IsAttacking() && !Hero().Guns().IsAiming() && WantsToMove() && HasControl())
 	{
 		const double Yaw = Hero().GetActorRotation().Yaw;
 		Hero().Face(Yaw + MindMath::Turn(Yaw, MindMath::YawOf(Velocity)) * MindMath::Ease(TurnResponse, Delta));

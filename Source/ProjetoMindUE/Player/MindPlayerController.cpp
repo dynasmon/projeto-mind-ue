@@ -1,8 +1,10 @@
 #include "Player/MindPlayerController.h"
 
 #include "Combat/MindCombat.h"
+#include "Combat/MindGuns.h"
 #include "Core/MindHitStop.h"
 #include "Core/MindLoading.h"
+#include "Core/MindStage.h"
 #include "Core/MindVideo.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
@@ -26,6 +28,8 @@ namespace
 	/** A câmera desce até olhar de baixo e sobe até olhar de cima, em graus. */
 	constexpr double MinPitch = -54.4;
 	constexpr double MaxPitch = 25.8;
+	/** No especial a câmera gira sozinha, em graus por segundo. */
+	constexpr double CineTurn = 12.6;
 	const TCHAR* InputFolder = TEXT("/Game/Mind/Input/");
 }
 
@@ -68,7 +72,7 @@ void AMindPlayerController::HandleFocus(bool bActive)
 void AMindPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	for (const TCHAR* Name : { TEXT("Move"), TEXT("Look"), TEXT("Run"), TEXT("Crouch"), TEXT("CrouchToggle"), TEXT("Jump"), TEXT("Dash"), TEXT("Attack"), TEXT("Skill1"), TEXT("Skill2"), TEXT("FootIk"), TEXT("Pause"), TEXT("ToggleFps"), TEXT("ToggleHud"), TEXT("ToggleFullscreen") })
+	for (const TCHAR* Name : { TEXT("Move"), TEXT("Look"), TEXT("Run"), TEXT("Crouch"), TEXT("CrouchToggle"), TEXT("Jump"), TEXT("Dash"), TEXT("Attack"), TEXT("Shoot"), TEXT("Skill1"), TEXT("Skill2"), TEXT("Skill3"), TEXT("SkillQ"), TEXT("Special"), TEXT("WeaponNext"), TEXT("WeaponPrev"), TEXT("FootIk"), TEXT("Pause"), TEXT("ToggleFps"), TEXT("ToggleHud"), TEXT("ToggleFullscreen") })
 	{
 		Actions.Add(Name, LoadObject<UInputAction>(nullptr, *FString::Printf(TEXT("%sIA_%s.IA_%s"), InputFolder, Name, Name)));
 	}
@@ -84,6 +88,11 @@ void AMindPlayerController::SetupInputComponent()
 	Press(TEXT("Attack"), WithHero([](AMindHero& Hero) { Hero.Combat().PressAttack(); }));
 	Press(TEXT("Skill1"), WithHero([](AMindHero& Hero) { Hero.Combat().PressSkill(EMindSkill::Launcher); }));
 	Press(TEXT("Skill2"), WithHero([](AMindHero& Hero) { Hero.Combat().PressSkill(EMindSkill::Spin); }));
+	Press(TEXT("Skill3"), WithHero([](AMindHero& Hero) { Hero.Combat().PressSkill(EMindSkill::Barrage); }));
+	Press(TEXT("SkillQ"), WithHero([](AMindHero& Hero) { Hero.Combat().PressSkill(EMindSkill::Wave); }));
+	Press(TEXT("Special"), WithHero([](AMindHero& Hero) { Hero.Combat().PressSkill(EMindSkill::Special); }));
+	Press(TEXT("WeaponNext"), WithHero([](AMindHero& Hero) { Hero.CycleWeapon(1); }));
+	Press(TEXT("WeaponPrev"), WithHero([](AMindHero& Hero) { Hero.CycleWeapon(-1); }));
 	Press(TEXT("CrouchToggle"), WithHero([](AMindHero& Hero) { if (Hero.bControlEnabled) { Hero.Movement().ToggleCrouch(); } }));
 	Press(TEXT("FootIk"), WithHero([](AMindHero& Hero) { Hero.Anim()->bFootIk = !Hero.Anim()->bFootIk; }));
 	Press(TEXT("ToggleFps"), [this] { bShowFps = !bShowFps; }, true);
@@ -114,6 +123,7 @@ void AMindPlayerController::PlayerTick(float DeltaTime)
 
 void AMindPlayerController::Look(AMindHero& Hero, double Real)
 {
+	Hero.View.Yaw = FRotator::NormalizeAxis(Hero.View.Yaw + CineTurn * UMindStage::Get(*GetWorld()).Cine * Real);
 	const UEnhancedPlayerInput* Input = Cast<UEnhancedPlayerInput>(PlayerInput);
 	if (!Input || !Hero.bControlEnabled)
 	{
@@ -137,6 +147,7 @@ void AMindPlayerController::Move(AMindHero& Hero)
 	Movement.WishDir = FRotator(0.0, Hero.View.Yaw, 0.0).RotateVector(FVector(Wish.Y, Wish.X, 0.0));
 	Movement.bWishRun = IsHeld(Actions[TEXT("Run")]);
 	Movement.bWishCrouch = IsHeld(Actions[TEXT("Crouch")]);
+	Hero.Guns().bTrigger = IsHeld(Actions[TEXT("Shoot")]);
 }
 
 void AMindPlayerController::CallGoblins()

@@ -246,7 +246,7 @@ void UMindPresentation::FollowLife()
 	Hero->OnEvaded.AddWeakLambda(this, [this](const FVector&)
 	{
 		Audio().Play(TEXT("evade"));
-		Fx().Shock(Hero->GetChest(), 160.0, Hero->GetWeapon().Color, 1.6, 0.3);
+		Fx().Shock({ Hero->GetChest(), 160.0, Hero->GetWeapon().Color, 1.6, 0.3 });
 		if (AMindCameraManager* View = Camera())
 		{
 			View->KickFov(4.0);
