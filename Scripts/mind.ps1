@@ -97,10 +97,13 @@ switch ($Acao) {
 			$avisos | Select-Object -First 5 | ForEach-Object { "         $($_.event.type): $($_.event.message)" }
 			if ($avisos.Count -gt 5) { "         ... e mais $($avisos.Count - 5), em Saved\Testes\index.json" }
 		}
+		# o que o motor acusa antes do primeiro teste não entra no relatório
+		$acusados = @(Get-Content -Encoding UTF8 "$raiz\Saved\Logs\ProjetoMindUE.log" | Select-String -Pattern 'Ensure condition failed' -Context 0, 3)
+		$acusados | ForEach-Object { "O motor acusou: $(($_.Context.PostContext -replace '^(\[[^\]]*\])+(\w+: Error: ?)?', '').Trim() -join ' ')" }
 		$passaram = $r.succeeded + $r.succeededWithWarnings
 		"$passaram passaram, $($r.failed) falharam, $($r.notRun) não rodaram"
 		# nenhum teste encontrado também é falha: um filtro errado não pode parecer sucesso
-		if ($r.failed -gt 0 -or $r.notRun -gt 0 -or $passaram -eq 0) { exit 1 }
+		if ($r.failed -gt 0 -or $r.notRun -gt 0 -or $passaram -eq 0 -or $acusados.Count -gt 0) { exit 1 }
 	}
 	'fotografar' {
 		$vistas = (Get-Content -Raw -Encoding UTF8 "$raiz\Dados\vistas.json" | ConvertFrom-Json).PSObject.Properties.Name
