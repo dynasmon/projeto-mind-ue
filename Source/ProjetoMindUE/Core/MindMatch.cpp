@@ -11,6 +11,7 @@
 #include "Horde/MindHorde.h"
 #include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
+#include "Player/MindHeroMovement.h"
 #include "TimerManager.h"
 
 namespace
@@ -28,6 +29,11 @@ void UMindMatch::Setup(AMindHero& InHero)
 	Start = Hero->GetFeet();
 	StartYaw = Hero->GetActorRotation().Yaw;
 	Hero->OnDied.AddUObject(this, &UMindMatch::HandleHeroDied);
+	Hero->OnLost.AddWeakLambda(this, [this]
+	{
+		Hero->Movement().StopMovementImmediately();
+		Hero->PlaceAt(Start, StartYaw);
+	});
 	UMindHorde& Horde = UMindHorde::Get(*GetWorld());
 	Horde.OnVictory.AddUObject(this, &UMindMatch::HandleOver, true);
 	Horde.OnDefeat.AddUObject(this, &UMindMatch::HandleOver, false);

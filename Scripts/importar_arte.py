@@ -77,6 +77,32 @@ def criar_chao():
     return arquivo
 
 
+def muros():
+    """Nos muros dos becos e dos cantos, as duas faces de tijolo saíram do modelo olhando para fora: vistos da praça, eles sumiam e aparecia o
+    vazio. Vira a face de dentro, que é a que tem outra igual 36 cm atrás dela."""
+    glb = Glb(os.path.join(ORIGEM, "malhas_praca", "walls.glb"))
+    parte = next(p for m in glb.json["meshes"] for p in m["primitives"] if glb.json["materials"][p["material"]]["name"] == "st_brick")
+    onde = parte["attributes"]
+    pontos, normais, tangentes = (glb.ler(onde[nome]) for nome in ("POSITION", "NORMAL", "TANGENT"))
+
+    def plano(i):
+        eixo = max(range(3), key=lambda e: abs(normais[i][e]))
+        return eixo, round(normais[i][eixo]), round(pontos[i][eixo] * round(normais[i][eixo]), 2)
+
+    planos = [plano(i) for i in range(len(pontos))]
+    virar = {(eixo, lado, longe) for eixo, lado, longe in planos if eixo != 1 and (eixo, lado, round(longe + 0.36, 2)) in planos}
+    if len(virar) != 7:
+        raise RuntimeError(f"muros: esperava 7 faces para virar, achei {sorted(virar)}")
+    onde["NORMAL"] = glb.novo([tuple(-c for c in n) if p in virar else n for n, p in zip(normais, planos)], "VEC3")
+    onde["TANGENT"] = glb.novo([(*t[:3], -t[3]) if p in virar else t for t, p in zip(tangentes, planos)], "VEC4")
+    indices = [i for i, in glb.ler(parte["indices"])]
+    triangulos = [indices[i:i + 3] for i in range(0, len(indices), 3)]
+    parte["indices"] = glb.novo([(i,) for t in triangulos for i in (t[::-1] if planos[t[0]] in virar else t)], "SCALAR", 5125)
+    arquivo = os.path.join(PROJETO, "Intermediate", "walls.glb")
+    glb.gravar(arquivo)
+    return arquivo
+
+
 def opcoes_de_malha():
     p = unreal.InterchangeGenericAssetsPipeline()
     p.material_pipeline.set_editor_property("import_materials", False)
@@ -103,7 +129,7 @@ def malhas():
                 raise RuntimeError(f"{nome}: objetos com materiais diferentes para a mesma malha")
     pedidos = {}
     for nome, certos in sorted(pedidas.items()):
-        arquivo = os.path.join(ORIGEM, "malhas_praca", f"{nome}.glb")
+        arquivo = muros() if nome == "walls" else os.path.join(ORIGEM, "malhas_praca", f"{nome}.glb")
         assinatura = marca(ler(arquivo), certos, nome in FINAS, 1)
         if not atual(f"{MALHAS}/SM_{nome}", assinatura):
             pedidos[nome] = (arquivo, dict(zip(RESUMOS[nome]["materiais"], certos)), assinatura)

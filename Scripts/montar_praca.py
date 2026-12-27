@@ -226,6 +226,24 @@ def ambiente():
     praca.set_box(limites, unreal.Vector(x[1] - 2 * raio * CM, z[1] - 2 * raio * CM, y[1]))
 
 
+def cerca():
+    """No original dá para sair da praça: os portões ao lado da catedral não têm colisão e, de salto em salto pelas paredes, passa-se por cima
+    dos muros. Aqui o que sobra entre os prédios é maciço até onde ninguém chega, e uma cerca segura quem subir nos telhados."""
+    alto, oeste, leste, norte, sul = 6000, -2490, 2490, -2995, 2790
+    blocos = {"AtrasDaNave": ((-705, norte), (705, -2690)), "PortaoSul": ((-240, 2535), (240, sul))}
+    for lado, nome in ((-1, "Oeste"), (1, "Leste")):
+        blocos |= {
+            "PortaoLateral" + nome: ((lado * 1480, norte), (lado * 1960, -2520)), "MuroNorte" + nome: ((lado * 1940, norte), (lado * leste, -2070)),
+            "BecoNorte" + nome: ((lado * 2120, -920), (lado * leste, -580)), "BecoSul" + nome: ((lado * 2120, 580), (lado * leste, 920)),
+            "MuroSul" + nome: ((lado * 1620, 2150), (lado * leste, sul))}
+    blocos |= {"CercaOeste": ((oeste - 100, norte), (oeste, sul)), "CercaLeste": ((leste, norte), (leste + 100, sul)),
+               "CercaNorte": ((oeste - 100, norte - 100), (leste + 100, norte)), "CercaSul": ((oeste - 100, sul), (leste + 100, sul + 100))}
+    for nome, (a, b) in blocos.items():
+        ator = avulso(unreal.BlockingVolume, "Cerca" + nome.removeprefix("Cerca"), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, alto / 2))
+        praca.set_box(ator, unreal.Vector(abs(a[0] - b[0]), abs(a[1] - b[1]), alto))
+        ator.brush_component.set_collision_profile_name("PracaCamera")
+
+
 def chuva(feitos):
     """A chuva para no que estiver mais alto em cada ponto: o mapa sai das malhas que acabaram de ser postas."""
     seguram = [feitos[o["nome"]] for o in OBJETOS if o["tipo"] == "MeshInstance3D" and o["malha"] not in ATRAVESSA]
@@ -253,6 +271,7 @@ for objeto in OBJETOS:
         ator.attach_to_actor(pai, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
     feitos[objeto["nome"]] = ator
 ambiente()
+cerca()
 chuva(feitos)
 mundo = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 poligonos = praca.build_navigation(mundo)

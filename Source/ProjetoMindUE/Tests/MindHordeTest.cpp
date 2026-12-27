@@ -258,6 +258,9 @@ bool FMindHordeRestartTest::RunTest(const FString&)
 		Hero.TakeHit(9999.0, EMindHitKind::Heavy, FVector::ZeroVector, 0.0);
 		Arena.Run(4.6);
 		Arena.Check(Hero.IsAlive() && FVector::Dist2D(Hero.GetFeet(), Start) < 5.0, TEXT("no treino, volta de pé ao começo"));
+		Hero.PlaceAt(FVector(300.0, 0.0, -5000.0), 0.0);
+		Arena.Run(0.1);
+		Arena.Check((Hero.GetFeet() - Start).Size() < 5.0, TEXT("quem cai do mapa volta ao começo"), Hero.GetFeet().ToString());
 	}
 	return true;
 }

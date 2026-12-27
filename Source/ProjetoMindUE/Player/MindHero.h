@@ -129,6 +129,8 @@ public:
 	FOnHealed OnHealed;
 	FSimpleMulticastDelegate OnDied;
 	FSimpleMulticastDelegate OnRevived;
+	/** Caiu para fora do mapa. */
+	FSimpleMulticastDelegate OnLost;
 	FOnFootstep OnFootstep;
 	/** O jogador trocou de arma. */
 	FOnEquipped OnEquipped;

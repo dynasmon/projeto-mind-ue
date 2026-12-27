@@ -456,6 +456,10 @@ void AMindHero::BeforeMovement(double Delta)
 
 void AMindHero::AfterMovement(double Delta)
 {
+	if (GetFeet().Z < MindData::Rules().Enemy.Abyss)
+	{
+		OnLost.Broadcast();
+	}
 	HeroCombat->Advance(Delta);
 	if (HeroMovement->IsDashing())
 	{
