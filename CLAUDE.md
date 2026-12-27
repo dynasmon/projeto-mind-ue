@@ -68,6 +68,7 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - **Malha `.glb`:** entra com os eixos e o tamanho certos, sem ajuste. Os `.glb` do pacote não trazem textura.
 - **Neblina volumétrica:** recebe uma única luz direcional, a de maior `ForwardShadingPriority`.
 - **Canais de luz:** 0 é a praça, 1 só o casario do fundo e 2 os personagens (`Core/MindLighting.h`). Luz num ator escondido não acende, e o gerente de câmera nasce escondido.
+- **Cabelo:** o modelo de luz dele ignora o `SpecularScale` das luzes. O brilho se ajusta no material (`MindHair`).
 - **Câmera ortográfica:** precisa de `SetUseCameraHeightAsViewTarget(false)`; sem isso o motor corta o que está acima do chão.
 - **Editar código durante a compilação ou o empacotamento:** mistura versões do mesmo cabeçalho e o jogo trava em lugares sem relação. Esperar terminar; se aconteceu, tocar no cabeçalho e refazer.
 - **`DefaultScalability.ini`:** só aceita variáveis que o motor marca como de qualidade. As outras param o empacotamento e vão em `[SystemSettings]`.
