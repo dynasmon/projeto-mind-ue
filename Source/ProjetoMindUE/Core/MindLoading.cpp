@@ -138,7 +138,8 @@ void UMindLoading::Tick(float DeltaTime)
 	}
 	case EStage::Settle:
 	{
-		const bool bTexturesReady = IStreamingManager::Get().GetTextureStreamingManager().GetNumWantingResources() == 0 || Clock > StreamPatience;
+		FStreamingManagerCollection& Streaming = IStreamingManager::Get();
+		const bool bTexturesReady = !Streaming.IsTextureStreamingEnabled() || Streaming.GetTextureStreamingManager().GetNumWantingResources() == 0 || Clock > StreamPatience;
 		Goal = FMath::Lerp(ShowDone, 1.0, FMath::Min(1.0, static_cast<double>(Frames) / SettleFrames));
 		if (Frames >= SettleFrames && bTexturesReady)
 		{
