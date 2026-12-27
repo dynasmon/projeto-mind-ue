@@ -20,7 +20,7 @@ No editor, `G` esconde as linhas das colisões. O botão Jogar começa a partida
 ```powershell
 powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar -Config Shipping
 ```
-O jogo fica em `Builds\Shipping\Windows\ProjetoMindUE.exe`. A primeira abertura em cada computador demora cerca de 45 segundos, para preparar os efeitos para a placa de vídeo.
+O jogo fica em `Builds\Shipping\Windows\ProjetoMindUE.exe`. A primeira abertura em cada computador demora cerca de 50 segundos, para preparar os efeitos para a placa de vídeo.
 
 ## Testar e fotografar
 ```powershell
