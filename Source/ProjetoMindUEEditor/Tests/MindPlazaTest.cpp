@@ -426,6 +426,7 @@ namespace
 			{
 				Near(TEXT("intensidade em lux"), Sun->Intensity, MindUnits::Lux(Energy), 1e-4);
 				Near(TEXT("brilho na neblina"), Sun->VolumetricScatteringIntensity, Fog, 1e-5);
+				True(TEXT("a neblina recebe uma só luz direcional: a que tem névoa"), (Sun->ForwardShadingPriority > 0) == (Fog > 0.0));
 				Near(TEXT("tamanho no céu, em graus"), Sun->LightSourceAngle, More.Has(TEXT("light_angular_distance")) ? More.Number(TEXT("light_angular_distance")) : 0.0, 1e-5);
 				return;
 			}

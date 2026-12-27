@@ -102,7 +102,9 @@ def luz(objeto):
     c.set_mobility(unreal.ComponentMobility.MOVABLE)
     ajustar(c, light_color=cor_de_luz(dado["cor"]), cast_shadows=dado["sombra"], use_temperature=False, lighting_channels=canais(1) if extra.get("light_cull_mask") == 2 else canais(0))
     if tipo == "DirectionalLight3D":
-        ajustar(c, intensity=praca.lux(dado["energia"]), volumetric_scattering_intensity=dado["nevoa"], atmosphere_sun_light=False, light_source_angle=extra.get("light_angular_distance", 0.0))
+        # a neblina recebe uma única luz direcional: a que tem névoa no original
+        ajustar(c, intensity=praca.lux(dado["energia"]), volumetric_scattering_intensity=dado["nevoa"], forward_shading_priority=int(dado["nevoa"] > 0),
+                atmosphere_sun_light=False, light_source_angle=extra.get("light_angular_distance", 0.0))
         return ator
     nome = {"@SpotLight3D": "FocoFachada", "@OmniLight3D": "BrilhoCampanario"}.get(objeto["nome"].split("/")[-1].rsplit("@", 1)[0], objeto["nome"].split("/")[-1])
     ajustar(c, attenuation_radius=dado["alcance_m"] * CM, source_radius=extra.get("light_size", 0.0) * CM)
