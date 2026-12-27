@@ -51,7 +51,7 @@ float3 MindRainOffset(
 		return CameraPosition - WorldPosition;
 	}
 	// muitas gotas miúdas e poucas graúdas
-	const float Heft = lerp(0.35, 1.25, B.z * B.z * B.z);
+	const float Heft = lerp(0.35, 1.0, B.z * B.z * B.z);
 	Shown *= Heft;
 	// mais fina que um pixel, a tira piscaria: fica com um pixel e meio e, na mesma medida, mais clara
 	const float Thick = Size.x * Heft * (1.0 + Distance * 0.0009) * (bFar ? 1.6 : 1.0);

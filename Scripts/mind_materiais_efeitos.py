@@ -211,7 +211,7 @@ def chuva():
     g.liga(s["return"], "WORLD_POSITION_OFFSET")
     cobre = g.no("Custom", {"Alpha": g.amostra("tex", g.uv())["A"], "Shown": g.no("VertexInterpolator", {"": s["Shown"]}), "Strength": g.ajuste("Strength", 0.55)}, description="Quanto a tira cobre", output_type=("tipo", 1),
                  inputs=("entradas", ("Alpha", "Shown", "Strength")), code="return Alpha * Shown * Strength;")
-    g.superficie(**_molhado(g, (0.342, 0.477, 0.823), 0.10, 3.0), Opacity=cobre)
+    g.superficie(**_molhado(g, (0.342, 0.477, 0.823), 0.10, 0.5), Opacity=cobre)
     return g
 
 

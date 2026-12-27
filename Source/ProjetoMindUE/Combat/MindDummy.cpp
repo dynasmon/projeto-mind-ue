@@ -16,6 +16,8 @@ namespace
 	constexpr double MaxStep = 1.0 / 120.0;
 	constexpr double FlashTime = 0.09;
 	constexpr double MaxTilt = 0.75;
+	/** O modelo olha para as costas do marcador: na Godot, a frente do boneco é +Z e a do marcador, -Z. */
+	constexpr double MeshYaw = 90.0;
 }
 
 AMindDummy::AMindDummy()
@@ -25,6 +27,7 @@ AMindDummy::AMindDummy()
 	{
 		UStaticMeshComponent* Component = CreateDefaultSubobject<UStaticMeshComponent>(Name);
 		Component->SetupAttachment(Parent);
+		Component->SetRelativeRotation(FRotator(0.0, MeshYaw, 0.0));
 		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		return Component;
 	};

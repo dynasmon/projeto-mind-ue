@@ -122,6 +122,10 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Mind")
 	TObjectPtr<UStaticMeshComponent> BackSword;
 
+	/** Nos coldres das coxas, esquerda e direita. Só aparecem: atirar é da Fase 4. */
+	UPROPERTY(VisibleAnywhere, Category = "Mind")
+	TArray<TObjectPtr<UStaticMeshComponent>> HolsterGuns;
+
 	UPROPERTY(VisibleAnywhere, Category = "Mind")
 	TObjectPtr<UMindBladeTrail> Trail;
 

@@ -50,15 +50,16 @@ AMindHero::AMindHero(const FObjectInitializer& Initializer)
 	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 
 	// o encaixe no osso fica para Dress: aqui o corpo ainda não tem malha
-	const auto Sword = [&](const TCHAR* Name)
+	const auto Carried = [&](const TCHAR* Name)
 	{
 		UStaticMeshComponent* Component = CreateDefaultSubobject<UStaticMeshComponent>(Name);
 		Component->SetupAttachment(Body);
 		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		return Component;
 	};
-	HandSword = Sword(TEXT("EspadaNaMao"));
-	BackSword = Sword(TEXT("EspadaNasCostas"));
+	HandSword = Carried(TEXT("EspadaNaMao"));
+	BackSword = Carried(TEXT("EspadaNasCostas"));
+	HolsterGuns = { Carried(TEXT("PistolaEsquerda")), Carried(TEXT("PistolaDireita")) };
 	Trail = CreateDefaultSubobject<UMindBladeTrail>(TEXT("Rastro"));
 	Trail->SetupAttachment(GetRootComponent());
 }
@@ -157,6 +158,16 @@ void AMindHero::Dress()
 	}
 	HandSword->AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, TEXT("weapon_r"));
 	BackSword->AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, TEXT("back_weapon"));
+
+	const TTuple<const TCHAR*, const TCHAR*> Guns[] = { { TEXT("pistol_black"), TEXT("holster_l") }, { TEXT("pistol_chrome"), TEXT("holster_r") } };
+	for (int32 Index = 0; Index < HolsterGuns.Num(); ++Index)
+	{
+		UStaticMeshComponent& Gun = *HolsterGuns[Index];
+		Gun.SetStaticMesh(MindData::Catalog(TEXT("Weapons")).Find<UStaticMesh>(Guns[Index].Key));
+		Gun.AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, Guns[Index].Value);
+		MindLighting::MarkCharacter(Gun);
+		MindPrimitiveData::Reset(Gun);
+	}
 }
 
 void AMindHero::Equip(FName WeaponId)
