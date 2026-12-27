@@ -1,18 +1,21 @@
-﻿# Compila, importa os dados, monta a praça, testa, fotografa ou abre o Projeto Mind.
+﻿# Compila, importa os dados, monta a praça, testa, fotografa, empacota ou abre o Projeto Mind.
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 compilar
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 importar [-Referencia <pasta ProjetoMind-Migracao>]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 montar
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 testar [-Filtro ProjetoMind.Dados]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 fotografar [-Vista menu]
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar [-Config Shipping]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
-# importar leva os números de Dados\ para os Data Assets e os controles; com -Referencia, traz também texturas, malhas e materiais.
+# importar leva os números de Dados\ para os Data Assets e os controles; com -Referencia, traz também texturas, malhas, materiais e animações.
 # montar refaz a praça em /Game/Mind/Maps/L_Praca.
 # fotografar grava em Saved\Fotos a praça vista de cada ponto de Dados\vistas.json.
+# empacotar deixa em Builds\<Config>\Windows o jogo pronto, que abre sem o editor. Development aceita as ferramentas de medir; Shipping é a versão final.
 param(
-	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'fotografar', 'abrir')][string]$Acao,
+	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'fotografar', 'empacotar', 'abrir')][string]$Acao,
 	[string]$Filtro = 'ProjetoMind',
 	[string]$Referencia,
-	[string]$Vista
+	[string]$Vista,
+	[ValidateSet('Development', 'Shipping')][string]$Config = 'Development'
 )
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot
@@ -71,7 +74,9 @@ switch ($Acao) {
 		Assert-EditorFechado
 		Update-Modulo
 		Invoke-Editor '-run=MindImport', '-nullrhi'
-		if ($Referencia) { Invoke-Python "importar_arte.py $((Resolve-Path $Referencia).Path)" }
+		if ($Referencia) {
+			foreach ($script in 'importar_arte.py', 'importar_personagens.py', 'importar_efeitos.py', 'importar_sons.py', 'importar_interface.py') { Invoke-Python "$script $((Resolve-Path $Referencia).Path)" }
+		}
 	}
 	'montar' {
 		Assert-EditorFechado
@@ -107,6 +112,20 @@ switch ($Acao) {
 		if ($Vista) { $argumentos += "-MindVista=$Vista" }
 		Invoke-Editor $argumentos
 		"As fotos estão em $fotos"
+	}
+	'empacotar' {
+		Assert-EditorFechado
+		Update-Modulo
+		$destino = Join-Path $raiz "Builds\$Config"
+		$registro = Join-Path $raiz "Saved\Logs\Mind-empacotar-$Config.log"
+		& "$motor\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$projeto" -noP4 -platform=Win64 "-clientconfig=$Config" -build -skipbuildeditor -cook -stage -pak -package -archive "-archivedirectory=$destino" -unattended -utf8output *> $registro
+		$codigo = $LASTEXITCODE
+		if ($codigo -ne 0) {
+			Get-Content -Encoding Unicode $registro | Select-String -Pattern 'error|ERROR|Error:' | Select-Object -First 20
+			"Falhou (código $codigo). O registro completo está em $registro"
+			exit $codigo
+		}
+		"O jogo está em $destino\Windows\ProjetoMindUE.exe"
 	}
 	'abrir' {
 		Start-Process "$motor\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$projeto`"", '-ModelContextProtocolStartServer'

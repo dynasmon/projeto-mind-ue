@@ -1,0 +1,247 @@
+#include "Tools/MindRehearsal.h"
+
+#include "Combat/MindCombat.h"
+#include "Combat/MindTarget.h"
+#include "Core/MindMath.h"
+#include "Data/MindCatalog.h"
+#include "Data/MindData.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "DynamicRHI.h"
+#include "Enemies/MindEnemy.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformMisc.h"
+#include "Horde/MindSkirmish.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Player/MindCameraManager.h"
+#include "Player/MindHero.h"
+#include "Player/MindHeroMovement.h"
+#include "ProjetoMindUE.h"
+#include "RenderTimer.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "UnrealClient.h"
+
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
+
+namespace
+{
+	const FName Raider = TEXT("goblin_ladino");
+	/** Quadros até o Lumen, as sombras e o TSR assentarem. */
+	constexpr int32 SettleFrames = 120;
+
+	TArray<double> Numbers(const FJsonObject& Object, const TCHAR* Key)
+	{
+		TArray<double> Result;
+		for (const TSharedPtr<FJsonValue>& Value : Object.GetArrayField(Key))
+		{
+			Result.Add(Value->AsNumber());
+		}
+		return Result;
+	}
+}
+
+bool UMindRehearsal::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* World = Cast<UWorld>(Outer);
+	return World && World->IsGameWorld() && FCString::Stristr(FCommandLine::Get(), TEXT("-MindEnsaio=")) != nullptr;
+}
+
+void UMindRehearsal::OnWorldBeginPlay(UWorld& World)
+{
+	Super::OnWorldBeginPlay(World);
+	Wait = SettleFrames;
+	FString File, Text;
+	FParse::Value(FCommandLine::Get(), TEXT("-MindEnsaio="), File);
+	TSharedPtr<FJsonObject> Json;
+	if (!FFileHelper::LoadFileToString(Text, *File) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json))
+	{
+		UE_LOGF(LogMind, Error, "Ensaio: não leu %ls", *File);
+		FPlatformMisc::RequestExit(false);
+		return;
+	}
+	Folder = FPaths::ConvertRelativePathToFull(Json->HasField(TEXT("saida")) ? Json->GetStringField(TEXT("saida")) : FPaths::ProjectSavedDir() / TEXT("Ensaios"));
+	for (const TSharedPtr<FJsonValue>& Step : Json->GetArrayField(TEXT("cena")))
+	{
+		Steps.Add(Step->AsObject());
+	}
+	for (const TCHAR* Id : { TEXT("Hero"), TEXT("Goblin"), TEXT("Weapons"), TEXT("Dummies"), TEXT("Fx") })
+	{
+		MindData::Catalog(Id);
+	}
+}
+
+AMindHero* UMindRehearsal::GetHero() const
+{
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	return Player ? Cast<AMindHero>(Player->GetPawn()) : nullptr;
+}
+
+void UMindRehearsal::Do(const FString& What)
+{
+	AMindHero& Hero = *GetHero();
+	const TMap<FString, TFunction<void()>> Actions = {
+		{ TEXT("pular"), [&] { Hero.PressJump(); } },
+		{ TEXT("esquivar"), [&] { Hero.PressDash(); } },
+		{ TEXT("atacar"), [&] { Hero.Combat().PressAttack(); } },
+		{ TEXT("lancar"), [&] { Hero.Combat().PressSkill(EMindSkill::Launcher); } },
+		{ TEXT("girar"), [&] { Hero.Combat().PressSkill(EMindSkill::Spin); } },
+		{ TEXT("agachar"), [&] { Hero.Movement().ToggleCrouch(); } },
+		{ TEXT("curar"), [&] { Hero.Heal(1000.0); } },
+		{ TEXT("chamar"), [&] { GetWorld()->GetSubsystem<UMindSkirmish>()->Toggle(); } } };
+	if (const TFunction<void()>* Action = Actions.Find(What))
+	{
+		(*Action)();
+	}
+	else
+	{
+		UE_LOGF(LogMind, Error, "Ensaio: não sei fazer '%ls'", *What);
+	}
+}
+
+void UMindRehearsal::Play(const FJsonObject& Step)
+{
+	AMindHero& Hero = *GetHero();
+	if (Step.HasField(TEXT("lugar")))
+	{
+		const TArray<double> At = Numbers(Step, TEXT("lugar"));
+		const double Yaw = Step.GetNumberField(TEXT("guinada"));
+		Hero.PlaceAt(FVector(At[0], At[1], At[2]), Yaw);
+		LookTo = FRotator(-7.0, Yaw, 0.0);
+		LookTime = 0.0;
+		Hero.View = LookTo;
+		CastChecked<AMindCameraManager>(GetWorld()->GetFirstPlayerController()->PlayerCameraManager)->Snap();
+	}
+	if (Step.HasField(TEXT("olhar")))
+	{
+		const TArray<double> Look = Numbers(Step, TEXT("olhar"));
+		LookFrom = Hero.View;
+		LookTo = FRotator(Look[1], Look[0], 0.0);
+		LookStart = Clock;
+		LookTime = Step.HasField(TEXT("em")) ? Step.GetNumberField(TEXT("em")) : 0.0;
+	}
+	if (Step.HasField(TEXT("andar")))
+	{
+		const TArray<double> Way = Numbers(Step, TEXT("andar"));
+		Walk = FVector2D(Way[0], Way[1]);
+		bRun = Step.HasField(TEXT("correr")) && Step.GetBoolField(TEXT("correr"));
+	}
+	if (Step.HasField(TEXT("faz")))
+	{
+		Do(Step.GetStringField(TEXT("faz")));
+	}
+	if (Step.HasField(TEXT("goblins")))
+	{
+		for (const TSharedPtr<FJsonValue>& Value : Step.GetArrayField(TEXT("goblins")))
+		{
+			const TArray<TSharedPtr<FJsonValue>>& At = Value->AsArray();
+			const FVector Feet(At[0]->AsNumber(), At[1]->AsNumber(), 5.0);
+			AMindEnemy* Goblin = GetWorld()->GetSubsystem<UMindSkirmish>()->Spawn(Raider, Feet, MindMath::Flat(Hero.GetFeet() - Feet).GetSafeNormal());
+			if (Step.HasField(TEXT("calmos")))
+			{
+				Goblin->Wait(99.0);
+			}
+		}
+	}
+	if (Step.HasField(TEXT("comando")))
+	{
+		GEngine->Exec(GetWorld(), *Step.GetStringField(TEXT("comando")));
+	}
+	if (Step.HasField(TEXT("medir")))
+	{
+		Part = Step.GetStringField(TEXT("medir"));
+	}
+	if (Step.HasField(TEXT("foto")))
+	{
+		FScreenshotRequest::RequestScreenshot(Folder / Step.GetStringField(TEXT("foto")) + TEXT(".png"), true, false);
+	}
+	if (Step.HasField(TEXT("fim")))
+	{
+		Finish();
+	}
+}
+
+void UMindRehearsal::Record()
+{
+	const AMindHero& Hero = *GetHero();
+	FFrame& Frame = Frames.AddDefaulted_GetRef();
+	Frame.Time = Clock;
+	Frame.Part = Part;
+	Frame.Frame = FApp::GetDeltaTime() * 1000.0;
+	Frame.Game = FPlatformTime::ToMilliseconds(GGameThreadTime);
+	Frame.Render = FPlatformTime::ToMilliseconds(GRenderThreadTime);
+	Frame.Gpu = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
+	Frame.Hero = Hero.GetFeet();
+	for (const AMindEnemy* Enemy : GetWorld()->GetSubsystem<UMindSkirmish>()->Living)
+	{
+		const double Distance = FVector::Dist2D(Enemy->GetFeet(), Hero.GetFeet());
+		Frame.Nearest = Frame.Nearest < 0.0 ? Distance : FMath::Min(Frame.Nearest, Distance);
+	}
+}
+
+void UMindRehearsal::Finish()
+{
+	FString Table = TEXT("t;trecho;quadro_ms;jogo_ms;desenho_ms;gpu_ms;x;y;z;goblin_cm\n");
+	for (const FFrame& F : Frames)
+	{
+		Table += FString::Printf(TEXT("%.4f;%s;%.3f;%.3f;%.3f;%.3f;%.1f;%.1f;%.1f;%.0f\n"), F.Time, *F.Part, F.Frame, F.Game, F.Render, F.Gpu, F.Hero.X, F.Hero.Y, F.Hero.Z, F.Nearest);
+	}
+	FFileHelper::SaveStringToFile(Table, *(Folder / TEXT("quadros.csv")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	Steps.Reset();
+	FPlatformMisc::RequestExit(false);
+}
+
+void UMindRehearsal::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	AMindHero* Hero = GetHero();
+	if (Steps.IsEmpty() || !Hero)
+	{
+		return;
+	}
+#if WITH_EDITOR
+	// os materiais compilados pela primeira vez aparecem cinza até ficarem prontos
+	if (Wait > 0 && FAssetCompilingManager::Get().GetNumRemainingAssets() > 0)
+	{
+		FAssetCompilingManager::Get().FinishAllCompilation();
+		return;
+	}
+#endif
+	if (Wait > 0)
+	{
+		// o primeiro lugar já vale enquanto a luz assenta; o teclado de verdade não atrapalha o roteiro
+		if (Wait-- == SettleFrames && Steps[0]->HasField(TEXT("lugar")))
+		{
+			Play(*Steps[0]);
+			GetWorld()->GetFirstPlayerController()->SetActorTickEnabled(false);
+		}
+		return;
+	}
+	while (Steps.IsValidIndex(Next) && Steps[Next]->GetNumberField(TEXT("t")) <= Clock)
+	{
+		Play(*Steps[Next++]);
+	}
+	if (Steps.IsEmpty())
+	{
+		return;
+	}
+	const double K = LookTime > 0.0 ? MindMath::SmoothStep(0.0, LookTime, Clock - LookStart) : 1.0;
+	Hero->View = LookTime > 0.0 ? LookFrom + (LookTo - LookFrom).GetNormalized() * K : LookTo;
+	Hero->Movement().WishDir = FRotator(0.0, Hero->View.Yaw, 0.0).RotateVector(FVector(Walk.X, Walk.Y, 0.0));
+	Hero->Movement().bWishRun = bRun;
+	Record();
+	Clock += DeltaTime;
+}
+
+TStatId UMindRehearsal::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UMindRehearsal, STATGROUP_Tickables);
+}

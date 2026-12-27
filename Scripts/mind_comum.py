@@ -9,6 +9,7 @@ import unreal
 PROJETO = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 PASTA = "/Game/Mind/Environment"
 MALHAS, TEXTURAS, MATERIAIS = f"{PASTA}/Meshes", f"{PASTA}/Textures", f"{PASTA}/Materials"
+PERSONAGENS, EFEITOS = "/Game/Mind/Characters", "/Game/Mind/Fx"
 MARCA = "MindFonte"
 
 editor = unreal.EditorAssetLibrary
@@ -80,8 +81,71 @@ def carregar(caminho):
 
 
 def textura(arquivo):
-    """Caminho do asset de um arquivo de imagem: env/tex/brick_diff.jpg vira T_brick_diff."""
-    return f"{TEXTURAS}/T_{os.path.splitext(os.path.basename(arquivo))[0]}"
+    """Caminho do asset de um arquivo de imagem: env/tex/brick_diff.jpg vira T_brick_diff, na pasta de quem a usa."""
+    partes, nome = arquivo.split("/"), os.path.splitext(os.path.basename(arquivo))[0]
+    pasta = TEXTURAS
+    if nome not in ("noise", "ripples"):  # as duas da pasta fx que a praça também usa
+        pasta = next((destino for origem, destino in {"hero": PERSONAGENS, "monsters": PERSONAGENS, "weapons": PERSONAGENS, "fx": EFEITOS}.items() if origem in partes), PASTA) + "/Textures"
+    return f"{pasta}/T_{nome}"
+
+
+C, G = unreal.TextureCompressionSettings, unreal.TextureGroup
+TIPOS = {
+    "cor": dict(srgb=True, compression_settings=C.TC_BC7, flip_green_channel=False, lod_group=G.TEXTUREGROUP_WORLD),
+    # as normais do original são OpenGL: a Unreal espera o verde para baixo
+    "normal": dict(srgb=False, compression_settings=C.TC_NORMALMAP, flip_green_channel=True, lod_group=G.TEXTUREGROUP_WORLD_NORMAL_MAP),
+    "mascara": dict(srgb=False, compression_settings=C.TC_MASKS, flip_green_channel=False, lod_group=G.TEXTUREGROUP_WORLD_SPECULAR),
+    "dados": dict(srgb=False, compression_settings=C.TC_BC7, flip_green_channel=False, lod_group=G.TEXTUREGROUP_WORLD),
+}
+
+
+def ler(arquivo):
+    with open(arquivo, "rb") as origem:
+        return origem.read()
+
+
+def importar(arquivos, opcoes=None):
+    """Importa uma lista de (arquivo, asset) de uma vez, para o motor trabalhar em paralelo."""
+    tarefas = []
+    for arquivo, caminho in arquivos:
+        pasta, nome = caminho.rsplit("/", 1)
+        tarefa = unreal.AssetImportTask()
+        for chave, valor in dict(filename=arquivo, destination_path=pasta, destination_name=nome, automated=True, replace_existing=True, replace_existing_settings=True, save=False, options=opcoes).items():
+            tarefa.set_editor_property(chave, valor)
+        tarefas.append(tarefa)
+    if tarefas:
+        ferramentas.import_asset_tasks(tarefas)
+    return tarefas
+
+
+def importar_texturas(origem, pedidos):
+    """`pedidos`: caminho `res://` de cada imagem e as opções dela."""
+    novas = {}
+    for caminho, opcoes in sorted(pedidos.items()):
+        arquivo = os.path.join(origem, "godot", caminho.removeprefix("res://"))
+        assinatura = marca(ler(arquivo), opcoes)
+        if not atual(textura(caminho), assinatura):
+            novas[textura(caminho)] = (arquivo, opcoes, assinatura)
+    importar([(arquivo, asset) for asset, (arquivo, _, _) in novas.items()])
+    for asset, (_, opcoes, assinatura) in novas.items():
+        imagem = carregar(asset)
+        for chave, valor in opcoes.items():
+            imagem.set_editor_property(chave, valor)
+        gravar(imagem, assinatura)
+    aviso(f"{len(pedidos)} texturas, {len(novas)} importadas")
+
+
+def catalogo(nome, itens):
+    """Índice por onde o jogo acha estes assets, pelo nome do original. É também o que os leva para o jogo empacotado."""
+    fabrica = unreal.DataAssetFactory()
+    fabrica.set_editor_property("data_asset_class", unreal.MindCatalog)
+    caminho = f"/Game/Mind/Data/Catalogs/DA_{nome}"
+    assinatura = marca(itens)
+    if not atual(caminho, assinatura):
+        asset = abrir_ou_criar(caminho, unreal.MindCatalog, fabrica)
+        asset.set_editor_property("items", {chave: carregar(valor) for chave, valor in itens.items()})
+        gravar(asset, assinatura)
+        aviso(f"catálogo {nome}: {len(itens)} assets")
 
 
 def aviso(texto):

@@ -1,0 +1,62 @@
+#pragma once
+
+#include "Subsystems/WorldSubsystem.h"
+#include "MindPresentation.generated.h"
+
+class AMindCameraManager;
+class AMindDummy;
+class AMindEnemy;
+class AMindHero;
+class UMindAudio;
+class UMindFx;
+struct FMindHit;
+struct FMindHurt;
+
+/**
+ * Responde aos avisos das regras com som, efeitos, tremor de câmera e pausa de impacto (scripts/core/presentation.gd).
+ * É o único ponto de ligação: herói, combate e inimigos não sabem que esta classe existe.
+ */
+UCLASS()
+class PROJETOMINDUE_API UMindPresentation : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	/** Começa a acompanhar cada um. Chamado por quem monta a partida. */
+	void Follow(AMindHero& InHero);
+	void Follow(AMindDummy& Dummy);
+	void Follow(AMindEnemy& Enemy);
+	/** Chuva, tochas e trovões. */
+	void StartAmbience();
+
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+private:
+	void FollowMovement();
+	void FollowCombat();
+	void FollowLife();
+
+	void HandleStep(const FVector& At);
+	void HandleLanding(double Impact);
+	void HandleHit(const FMindHit& Hit);
+	void HandleHurt(const FMindHurt& Hurt);
+	/** Pé, corpo ou lâmina na água: respingo e ondas nas poças. */
+	void Wet(const FVector& At, double Strength);
+	/** A lâmina que raspa na pedra solta faíscas. */
+	void ScrapeStone();
+
+	UMindFx& Fx() const;
+	UMindAudio& Audio() const;
+	AMindCameraManager* Camera() const;
+	/** Daqui a tantos segundos do jogo, se este mundo ainda existir. */
+	void Later(double Seconds, TFunction<void()> Do);
+
+	UPROPERTY(Transient)
+	TObjectPtr<AMindHero> Hero;
+
+	/** Ponta da lâmina no quadro anterior. */
+	FVector LastTip = FVector::ZeroVector;
+	bool bBladeWasOut = false;
+	double NextScrape = 0.0;
+};

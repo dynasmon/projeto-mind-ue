@@ -9,7 +9,7 @@ public class ProjetoMindUE : ModuleRules
 		// Permite incluir a partir da raiz do módulo: "Data/MindUnits.h"
 		PublicIncludePaths.Add("ProjetoMindUE");
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "Json" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "EnhancedInput", "InputCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AudioMixer", "Json", "NavigationSystem", "RenderCore", "RHI", "Slate", "SlateCore" });
 	}
 }

@@ -4,7 +4,12 @@
 #include "Import/MindAssets.h"
 #include "Import/MindJson.h"
 #include "Materials/Material.h"
+#include "Core/MindPrimitiveData.h"
+#include "Internationalization/Regex.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "StaticMeshAttributes.h"
@@ -18,10 +23,19 @@ namespace
 	const FString MeshFolder = TEXT("/Game/Mind/Environment/Meshes");
 	const FString TextureFolder = TEXT("/Game/Mind/Environment/Textures");
 	const FString MaterialFolder = TEXT("/Game/Mind/Environment/Materials");
+	const FString CharacterFolder = TEXT("/Game/Mind/Characters");
 
-	/** O material-mestre de cada shader do original. O material comum da Godot virou dois: o liso e o que recorta pelo alfa. */
+	/** Os materiais-mestre de cada shader do original. O primeiro é o que vale para quem não está em `Special`. */
 	const TMap<FString, TArray<FString>> Masters = {
-		{ TEXT("StandardMaterial3D"), { TEXT("M_Plain"), TEXT("M_Cutout") } },
+		// na praça, o material comum da Godot virou dois: o liso e o que recorta pelo alfa
+		{ TEXT("StandardMaterial3D"), { TEXT("M_Plain"), TEXT("M_Cutout"), TEXT("M_Eye"), TEXT("M_HairCard"), TEXT("M_Metal") } },
+		{ TEXT("res://shaders/dummy.gdshader"), { TEXT("M_Dummy"), TEXT("M_DummyPalette") } },
+		{ TEXT("res://shaders/hero_cloth.gdshader"), { TEXT("M_Leather"), TEXT("M_Cloth") } },
+		{ TEXT("res://shaders/hero_hair.gdshader"), { TEXT("M_Hair") } },
+		{ TEXT("res://shaders/hero_skin.gdshader"), { TEXT("M_Skin") } },
+		{ TEXT("res://shaders/monster.gdshader"), { TEXT("M_Monster"), TEXT("M_MonsterGear") } },
+		{ TEXT("res://shaders/monster_eye.gdshader"), { TEXT("M_MonsterEye") } },
+		{ TEXT("res://shaders/weapon.gdshader"), { TEXT("M_Weapon") } },
 		{ TEXT("res://shaders/coals.gdshader"), { TEXT("M_Coals") } },
 		{ TEXT("res://shaders/env_pbr.gdshader"), { TEXT("M_Surface") } },
 		{ TEXT("res://shaders/flame.gdshader"), { TEXT("M_Flame") } },
@@ -33,6 +47,37 @@ namespace
 		{ TEXT("res://shaders/stained_glass.gdshader"), { TEXT("M_StainedGlass") } },
 		{ TEXT("res://shaders/window.gdshader"), { TEXT("M_Window") } },
 	};
+
+	/** Materiais de personagem que não usam o primeiro mestre do shader deles. */
+	const TMap<FString, FString> Special = {
+		{ TEXT("eye"), TEXT("M_Eye") }, { TEXT("brow"), TEXT("M_HairCard") }, { TEXT("lash"), TEXT("M_HairCard") }, { TEXT("metal_dark"), TEXT("M_Metal") },
+		{ TEXT("casual"), TEXT("M_Cloth") }, { TEXT("suit"), TEXT("M_Cloth") }, { TEXT("coat"), TEXT("M_Cloth") },
+		{ TEXT("mon_gear"), TEXT("M_MonsterGear") }, { TEXT("dm_pal"), TEXT("M_DummyPalette") },
+	};
+
+	/** Uniforms que não viram parâmetro: um escolhe o mestre, outro só serve ao antisserrilhado da Godot e o brilho alongado do cabelo já vem do modelo de luz. */
+	const TSet<FString> Unused = { TEXT("use_palette"), TEXT("tex_size"), TEXT("aniso") };
+
+	/** Posição de cada valor que o jogo passa por ator, nos materiais e em `MindPrimitiveData`. */
+	const TMap<FString, int32> PerActor = {
+		{ TEXT("Flash"), MindPrimitiveData::Flash }, { TEXT("FlashColor"), MindPrimitiveData::FlashColor }, { TEXT("Dissolve"), MindPrimitiveData::Dissolve },
+		{ TEXT("Aura"), MindPrimitiveData::Aura }, { TEXT("Eyes"), MindPrimitiveData::Eyes }, { TEXT("Charge"), MindPrimitiveData::Charge },
+	};
+
+	template <typename T>
+	const T* FindMaterial(const FString& Name)
+	{
+		const T* Found = MindAssets::Find<T>(MaterialFolder / Name);
+		return Found ? Found : MindAssets::Find<T>(CharacterFolder / TEXT("Materials") / Name);
+	}
+
+	/** A pasta de cada imagem, a mesma conta de Scripts/mind_comum.py. */
+	FString TextureAsset(const FString& File)
+	{
+		const FString Base = FPaths::GetBaseFilename(File);
+		const bool bCharacter = File.Contains(TEXT("/hero/")) || File.Contains(TEXT("/monsters/")) || File.Contains(TEXT("/weapons/"));
+		return FString::Printf(TEXT("%s/T_%s.T_%s"), *(bCharacter ? CharacterFolder / TEXT("Textures") : TextureFolder), *Base, *Base);
+	}
 
 	/** `normal_strength` vira `NormalStrength`, a mesma conta de Scripts/mind_comum.py. */
 	FString Pascal(const FString& Key)
@@ -52,7 +97,7 @@ namespace
 		return Linear <= 0.0031308 ? Linear * 12.92 : 1.055 * FMath::Pow(Linear, 1.0 / 2.4) - 0.055;
 	}
 
-	/** Compara malhas, texturas e materiais da praça com malhas.json, shaders.json, materiais.json e globais.json. */
+	/** Compara malhas da praça, texturas e materiais com malhas.json, shaders.json, materiais.json e globais.json. */
 	class FArtCheck : public FMindCheck
 	{
 	public:
@@ -67,6 +112,17 @@ namespace
 					for (const TSharedPtr<FJsonValue>& Material : *Names)
 					{
 						Used.Add(FPaths::GetBaseFilename(Material->AsString()));
+					}
+				}
+			}
+			const TSharedPtr<FJsonObject> Characters = FMindJson::Load(TEXT("personagens.json"));
+			for (const auto& Model : Characters->Values)
+			{
+				for (const auto& Part : Model.Value->AsObject()->GetObjectField(TEXT("partes"))->Values)
+				{
+					for (const TSharedPtr<FJsonValue>& Material : Part.Value->AsObject()->GetArrayField(TEXT("materiais")))
+					{
+						Worn.Add(Material->AsString());
 					}
 				}
 			}
@@ -121,6 +177,11 @@ namespace
 			for (const auto& Uniform : Shaders->GetObjectField(Key)->Values)
 			{
 				const FString Field(*Uniform.Key);
+				if (Unused.Contains(Field))
+				{
+					Data.Drop(Field);
+					continue;
+				}
 				const FString Type = Data.Text(Field + TEXT(".tipo"));
 				const bool bColor = Data.Bool(Field + TEXT(".cor"));
 				True(Field + TEXT(": só imagem pode ser cor ou não; vec4 é sempre cor e os outros, nunca"), Type == TEXT("sampler2D") || bColor == (Type == TEXT("vec4")));
@@ -128,7 +189,7 @@ namespace
 				bool bFound = false;
 				for (const FString& Asset : *Assets)
 				{
-					const UMaterial* Master = MindAssets::Find<UMaterial>(MaterialFolder / Asset);
+					const UMaterial* Master = FindMaterial<UMaterial>(Asset);
 					if (!Master)
 					{
 						Fail(TEXT("não existe ") + Asset);
@@ -144,6 +205,10 @@ namespace
 					else
 					{
 						bFound |= Compare(*Master, Field, Value);
+						if (const int32* Index = PerActor.Find(Pascal(Field)))
+						{
+							Slot(*Master, Pascal(Field), *Index);
+						}
 					}
 				}
 				True(Field + TEXT(": nenhum material-mestre tem"), bFound);
@@ -154,7 +219,7 @@ namespace
 		void Material(const FString& Key, FMindLeaves Data)
 		{
 			Name = TEXT("MI_") + Key;
-			const UMaterialInstanceConstant* Asset = MindAssets::Find<UMaterialInstanceConstant>(MaterialFolder / Name);
+			const UMaterialInstanceConstant* Asset = FindMaterial<UMaterialInstanceConstant>(Name);
 			if (!Asset)
 			{
 				Fail(TEXT("não existe"));
@@ -169,19 +234,29 @@ namespace
 				Fail(TEXT("shader desconhecido: ") + Shader);
 				return;
 			}
-			bool bCutout = false;
-			if (Assets->Num() > 1)
+			const FString* Own = Worn.Contains(Key) ? Special.Find(Key) : nullptr;
+			FString Expects = Own ? *Own : (*Assets)[0];
+			if (Type == TEXT("StandardMaterial3D") && Common(*Asset, Data, Key == TEXT("eye")) && !Own)
 			{
-				bCutout = Common(*Asset, Data);
+				Expects = TEXT("M_Cutout");
 			}
-			Same(TEXT("material-mestre"), GetNameSafe(Asset->Parent), (*Assets)[bCutout ? 1 : 0]);
+			Same(TEXT("material-mestre"), GetNameSafe(Asset->Parent), Expects);
+			if (Data.Has(TEXT("parametros.pal_color")))
+			{
+				Palette(*Asset->GetMaterial(), Data);
+			}
+			if (Data.Has(TEXT("parametros.use_palette")))
+			{
+				True(TEXT("paleta"), Data.Bool(TEXT("parametros.use_palette")));
+			}
+			Data.Drop(TEXT("parametros.tex_size"));
 
 			TSet<FName> Expected;
 			for (const auto& Uniform : (*Uniforms)->Values)
 			{
 				const FString Field(*Uniform.Key);
 				const FString Path = TEXT("parametros.") + Field;
-				if (Data.Has(Path))
+				if (!Unused.Contains(Field) && Data.Has(Path))
 				{
 					const FJsonObject& Info = *Uniform.Value->AsObject();
 					Expected.Add(*Pascal(Field));
@@ -237,6 +312,8 @@ namespace
 		TSharedPtr<FJsonObject> Globals = FMindJson::Load(TEXT("globais.json"));
 		/** Materiais de praca.json, pelo nome curto. */
 		TSet<FString> Used;
+		/** Materiais dos personagens, das armas e dos bonecos. */
+		TSet<FString> Worn;
 		TSet<FString> Images;
 
 	private:
@@ -347,7 +424,7 @@ namespace
 				{
 					return false;
 				}
-				Same(Uniform, Image->GetPathName(), FString::Printf(TEXT("%s/T_%s.T_%s"), *TextureFolder, *FPaths::GetBaseFilename(Value.Image), *FPaths::GetBaseFilename(Value.Image)));
+				Same(Uniform, Image->GetPathName(), TextureAsset(Value.Image));
 				True(Uniform + TEXT(": arquivo de imagem do projeto original"), Value.Image.StartsWith(TEXT("res://assets/")) && (Value.Image.EndsWith(TEXT(".png")) || Value.Image.EndsWith(TEXT(".jpg"))));
 				Texture(*Image, Uniform, Value.bColor);
 				return true;
@@ -375,16 +452,67 @@ namespace
 		void Texture(const UTexture& Image, const FString& Uniform, bool bColor)
 		{
 			Images.Add(Image.GetName());
-			const bool bNormal = Uniform == TEXT("normal_tex") || Uniform == TEXT("normal_texture");
-			const TextureCompressionSettings Compression = bNormal ? TC_Normalmap : Uniform == TEXT("arm_tex") ? TC_Masks : Uniform == TEXT("ripple_tex") ? TC_VectorDisplacementmap : TC_BC7;
+			const bool bNormal = Uniform.Contains(TEXT("normal"));
+			const bool bMask = Uniform == TEXT("arm_tex") || Uniform.EndsWith(TEXT("orm_tex")) || Uniform == TEXT("detail_orm");
+			const TextureCompressionSettings Compression = bNormal ? TC_Normalmap : bMask ? TC_Masks : Uniform == TEXT("ripple_tex") ? TC_VectorDisplacementmap : TC_BC7;
 			True(Image.GetName() + TEXT(": espaço de cor"), bool(Image.SRGB) == bColor);
 			True(Image.GetName() + TEXT(": verde invertido"), bool(Image.bFlipGreenChannel) == bNormal);
 			True(Image.GetName() + TEXT(": compressão"), Image.CompressionSettings == Compression);
 			True(Image.GetName() + TEXT(": imagem de origem"), Image.Source.IsValid());
 		}
 
-		/** O que o material comum da Godot diz fora dos parâmetros. Devolve se ele recorta pelo alfa. */
-		bool Common(const UMaterialInstanceConstant& Asset, FMindLeaves& Data)
+		/** Valor que cada ator passa ao material: a posição tem de ser a mesma nos dois lados. */
+		void Slot(const UMaterial& Master, const FString& Parameter, int32 Index)
+		{
+			for (const TObjectPtr<UMaterialExpression>& Expression : Master.GetExpressions())
+			{
+				if (const UMaterialExpressionScalarParameter* Scalar = Cast<UMaterialExpressionScalarParameter>(Expression); Scalar && Scalar->ParameterName == *Parameter)
+				{
+					True(Parameter + TEXT(": posição nos dados do ator"), Scalar->bUseCustomPrimitiveData && Scalar->PrimitiveDataIndex == Index);
+				}
+				if (const UMaterialExpressionVectorParameter* Vector = Cast<UMaterialExpressionVectorParameter>(Expression); Vector && Vector->ParameterName == *Parameter)
+				{
+					True(Parameter + TEXT(": posição nos dados do ator"), Vector->bUseCustomPrimitiveData && Vector->PrimitiveDataIndex == Index);
+				}
+			}
+		}
+
+		/** As 16 cores e superfícies de uma paleta ficam escritas no código do material-mestre. */
+		void Palette(const UMaterial& Master, FMindLeaves& Data)
+		{
+			TArray<double> Written;
+			for (const TObjectPtr<UMaterialExpression>& Expression : Master.GetExpressions())
+			{
+				if (const UMaterialExpressionCustom* Node = Cast<UMaterialExpressionCustom>(Expression); Node && Node->Description == TEXT("Paleta"))
+				{
+					FRegexMatcher Row(FRegexPattern(TEXT("float4\\(([^)]*)\\)")), Node->Code);
+					while (Row.FindNext())
+					{
+						TArray<FString> Numbers;
+						Row.GetCaptureGroup(1).ParseIntoArray(Numbers, TEXT(","));
+						Algo::Transform(Numbers, Written, [](const FString& Number) { return FCString::Atod(*Number); });
+					}
+				}
+			}
+			if (Written.Num() != 2 * 16 * 4)
+			{
+				Fail(FString::Printf(TEXT("paleta com %d números"), Written.Num()));
+				Data.Drop(TEXT("parametros.pal_color"));
+				Data.Drop(TEXT("parametros.pal_mr"));
+				return;
+			}
+			for (int32 Index = 0; Index < 16; ++Index)
+			{
+				const auto Row = [&](int32 First) { return FLinearColor(Written[First], Written[First + 1], Written[First + 2], Written[First + 3]); };
+				const FString Color = FString::Printf(TEXT("parametros.pal_color.%d"), Index);
+				const FString Surface = FString::Printf(TEXT("parametros.pal_mr.%d"), Index);
+				Near(Color, Row(Index * 4), Read(Data, Color, TEXT("vec4"), true).Vector, 1e-5);
+				Near(Surface, Row(64 + Index * 4), Read(Data, Surface, TEXT("vec4"), false).Vector, 1e-5);
+			}
+		}
+
+		/** O que o material comum da Godot diz fora dos parâmetros. Devolve se ele recorta pelo alfa. `bSolid`: pede recorte, mas a imagem não tem furo. */
+		bool Common(const UMaterialInstanceConstant& Asset, FMindLeaves& Data, bool bSolid)
 		{
 			const auto Option = [&](const TCHAR* Key)
 			{
@@ -394,12 +522,14 @@ namespace
 				True(Path + TEXT(" conhecido"), !bSet || Data.Integer(Path) == 2);
 				return bSet;
 			};
-			const bool bCutout = Option(TEXT("transparency"));
+			const bool bCutout = Option(TEXT("transparency")) && !bSolid;
 			const bool bBothSides = Option(TEXT("cull_mode"));
 			const bool bNormal = Data.Has(TEXT("parametros.normal_enabled")) && Data.Bool(TEXT("parametros.normal_enabled"));
 			UTexture* Normal = nullptr;
 			True(TEXT("recorte pelo alfa"), Asset.GetBlendMode() == (bCutout ? BLEND_Masked : BLEND_Opaque));
-			Near(TEXT("alfa em que recorta"), Asset.GetOpacityMaskClipValue(), bCutout ? 0.5 : Asset.GetOpacityMaskClipValue(), 1e-5);
+			const FString Threshold = TEXT("parametros.alpha_scissor_threshold");
+			const double Clip = Data.Has(Threshold) ? Data.Number(Threshold) : 0.5;
+			Near(TEXT("alfa em que recorta"), Asset.GetOpacityMaskClipValue(), bCutout ? Clip : Asset.GetOpacityMaskClipValue(), 1e-5);
 			True(TEXT("dos dois lados"), Asset.IsTwoSided() == bBothSides);
 			True(TEXT("usa a normal"), Asset.GetTextureParameterValue(FName(TEXT("NormalTexture")), Normal) == bNormal);
 			return bCutout;
@@ -452,7 +582,7 @@ bool FMindPlazaMeshesTest::RunTest(const FString&)
 	return true;
 }
 
-/** Shaders, materiais e texturas que a praça usa. Os dos personagens e efeitos entram nas próximas fases. */
+/** Shaders, materiais e texturas que a praça usa. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaMaterialsTest, "ProjetoMind.Praca.Materiais", MindArtFlags)
 bool FMindPlazaMaterialsTest::RunTest(const FString&)
 {
@@ -464,7 +594,6 @@ bool FMindPlazaMaterialsTest::RunTest(const FString&)
 	// o céu está no ambiente, e não em materiais.json; ele usa só valores padrão
 	TSet<FString> Expected = { TEXT("MI_sky") };
 	TestEqual(TEXT("céu com o material-mestre dele"), GetNameSafe(LoadObject<UMaterialInstanceConstant>(nullptr, *(MaterialFolder / TEXT("MI_sky.MI_sky")))->Parent), FString(TEXT("M_Sky")));
-	int32 Later = 0;
 	for (const FString& Key : KeysOf(*Check.Materials))
 	{
 		if (Check.Used.Contains(Key))
@@ -472,17 +601,37 @@ bool FMindPlazaMaterialsTest::RunTest(const FString&)
 			Check.Material(Key, Check.MaterialData(Key));
 			Expected.Add(TEXT("MI_") + Key);
 		}
-		else
-		{
-			++Later;
-		}
 	}
 	TestEqual(TEXT("materiais da praça, todos em materiais.json"), Expected.Num(), Check.Used.Num() + 1);
 	Check.Global(Check.GlobalData());
 	Check.Leftovers(MaterialFolder, TEXT("MI_"), Expected);
+	// os bonecos usam seis imagens da pasta da praça
+	for (const FString& Key : Check.Worn)
+	{
+		Check.Material(Key, Check.MaterialData(Key));
+	}
 	Check.Leftovers(TextureFolder, TEXT("T_"), Check.Images);
 	Check.Report(*this);
-	AddInfo(FString::Printf(TEXT("%d valores conferidos em %d materiais e %d texturas; %d materiais de personagens e efeitos ficam para as próximas fases"), Check.NumValues, Check.Used.Num(), Check.Images.Num(), Later));
+	AddInfo(FString::Printf(TEXT("%d valores conferidos em %d materiais e %d texturas"), Check.NumValues, Check.Used.Num() + Check.Worn.Num(), Check.Images.Num()));
+	return true;
+}
+
+/** Os 23 materiais dos personagens, das armas e dos bonecos. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindCharacterMaterialsTest, "ProjetoMind.Personagens.Materiais", MindArtFlags)
+bool FMindCharacterMaterialsTest::RunTest(const FString&)
+{
+	FArtCheck Check;
+	TSet<FString> Expected;
+	for (const FString& Key : Check.Worn)
+	{
+		Check.Material(Key, Check.MaterialData(Key));
+		Expected.Add(TEXT("MI_") + Key);
+	}
+	Check.Leftovers(CharacterFolder / TEXT("Materials"), TEXT("MI_"), Expected);
+	Check.Leftovers(CharacterFolder / TEXT("Textures"), TEXT("T_"), Check.Images);
+	Check.Report(*this);
+	TestEqual(TEXT("materiais"), Expected.Num(), 23);
+	AddInfo(FString::Printf(TEXT("%d valores conferidos em %d texturas"), Check.NumValues, Check.Images.Num()));
 	return true;
 }
 
@@ -492,6 +641,13 @@ bool FMindPlazaArtSensitivityTest::RunTest(const FString&)
 {
 	FArtCheck Check;
 	const auto Never = [](const FString&) { return false; };
+	const auto Discarded = [](const FString& Key)
+	{
+		FString Field = Key;
+		Field.RemoveFromStart(TEXT("parametros."));
+		Field.Split(TEXT("."), &Field, nullptr);
+		return Unused.Contains(Field) && !Key.StartsWith(TEXT("parametros.use_palette"));
+	};
 	int32 Changed = 0;
 	for (const FString& Key : KeysOf(*Check.Meshes))
 	{
@@ -499,11 +655,11 @@ bool FMindPlazaArtSensitivityTest::RunTest(const FString&)
 	}
 	for (const FString& Key : KeysOf(*Check.Shaders))
 	{
-		Changed += Check.TryEachValue(*this, Key, Check.ShaderData(Key), [&](const FMindLeaves& Wrong) { Check.Shader(Key, Wrong); }, Never);
+		Changed += Check.TryEachValue(*this, Key, Check.ShaderData(Key), [&](const FMindLeaves& Wrong) { Check.Shader(Key, Wrong); }, Discarded);
 	}
-	for (const FString& Key : Check.Used)
+	for (const FString& Key : Check.Used.Union(Check.Worn))
 	{
-		Changed += Check.TryEachValue(*this, Key, Check.MaterialData(Key), [&](const FMindLeaves& Wrong) { Check.Material(Key, Wrong); }, Never);
+		Changed += Check.TryEachValue(*this, Key, Check.MaterialData(Key), [&](const FMindLeaves& Wrong) { Check.Material(Key, Wrong); }, Discarded);
 	}
 	Changed += Check.TryEachValue(*this, TEXT("globais"), Check.GlobalData(), [&](const FMindLeaves& Wrong) { Check.Global(Wrong); }, Never);
 	TestTrue(TEXT("trocou valores"), Changed > 1000);

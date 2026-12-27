@@ -1,0 +1,34 @@
+#pragma once
+
+#include "Animation/MindPose.h"
+
+/** O que o jogo pede ao tronco neste quadro. Ângulos em radianos. */
+struct FMindFlexInput
+{
+	/** Torque dos golpes desde a última pose, no espaço da malha. */
+	FVector Kick = FVector::ZeroVector;
+	/** Giro da cabeça e para cima. */
+	FVector2D Look = FVector2D::ZeroVector;
+	/** Tronco para cima, para a ponta da arma achar o jogador. */
+	double Lean = 0.0;
+	double Stiffness = 150.0;
+	bool bCalm = false;
+};
+
+/**
+ * Vida por cima de qualquer animação: cada golpe torce a coluna como uma mola, a cabeça procura o jogador
+ * e o tronco sobe ou desce para mirar a arma (scripts/enemies/flex.gd).
+ */
+class FMindFlex
+{
+public:
+	void FindBones(const FBoneContainer& Bones);
+	void Apply(FCompactPose& Pose, const FMindFlexInput& Input, double Delta);
+
+private:
+	TArray<FCompactPoseBoneIndex, TInlineAllocator<5>> Spine;
+	FVector Angle = FVector::ZeroVector;
+	FVector Speed = FVector::ZeroVector;
+	FVector2D Look = FVector2D::ZeroVector;
+	double Lean = 0.0;
+};

@@ -1,0 +1,18 @@
+#pragma once
+
+#include "Components/LightComponent.h"
+#include "Components/PrimitiveComponent.h"
+
+/** Canais de luz do jogo: 0 é a praça inteira, 1 a luz que só toca o casario do fundo e 2 as que acompanham os personagens. */
+namespace MindLighting
+{
+	/** Recebe as luzes da praça e as dos personagens. */
+	inline void MarkCharacter(UPrimitiveComponent& Part) { Part.SetLightingChannels(true, false, true); }
+
+	/** Só ilumina personagens. */
+	inline void MarkCharacterLight(ULightComponent& Light)
+	{
+		Light.LightingChannels.bChannel0 = false;
+		Light.LightingChannels.bChannel2 = true;
+	}
+}

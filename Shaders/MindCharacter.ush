@@ -1,0 +1,254 @@
+#pragma once
+
+#include "/Project/MindCommon.ush"
+
+// hero_skin, hero_cloth, hero_hair, weapon, monster, monster_eye e dummy (.gdshader): tudo o que se mexe na praça.
+// `Flash` acende o corpo no golpe e `Dissolve` o desfaz; os dois vêm de cada ator (Core/MindPrimitiveData.h).
+
+/** Quanto a chuva molha aqui: mais no que olha para cima. `Low` é a parte de baixo. */
+float MindBodyWet(float3 WorldNormal, float Wetness, float Low)
+{
+	return Wetness * lerp(Low, 1.0, saturate(WorldNormal.z * 0.5 + 0.5));
+}
+
+/** Na Godot parte da oclusão também escurece a luz direta. Devolve essa parte e deixa o resto em `Occlusion`. */
+float MindDirectOcclusion(float Ao, float LightAffect, out float Occlusion)
+{
+	const float Direct = lerp(1.0, Ao, LightAffect);
+	Occlusion = Ao / max(Direct, 1e-3);
+	return Direct;
+}
+
+/** Contorno: 0 de frente, 1 na beirada. */
+float MindRim(float3 WorldNormal, float3 ToCamera, float Power)
+{
+	return pow(1.0 - saturate(dot(WorldNormal, ToCamera)), Power);
+}
+
+/** Filetes de água que descem por uma superfície. `Across` atravessa a queda e `Along` a acompanha, em metros. Devolve o quanto há de água em cada ponto. */
+float MindRivulets(float Across, float Along, float Time, float4 NoiseA, float4 NoiseB)
+{
+	const float Bed = smoothstep(0.50, 0.68, NoiseA.r * 0.65 + NoiseA.a * 0.35);
+	const float Flow = smoothstep(0.42, 0.75, NoiseB.g);
+	return Bed * lerp(0.35, 1.0, Flow);
+}
+
+float3 MindSkin(
+	float3 Albedo, float3 Orm, float3 NormalMap, float3 WorldNormal, float3 Tint, float Sss, float NormalStrength, float Wetness, float Flash, float3 FlashColor,
+	out float3 Normal, out float Specular, out float Roughness, out float Opacity, out float3 Emissive)
+{
+	const float Wet = MindBodyWet(WorldNormal, Wetness, 0.7);
+	Normal = MindNormalStrength(NormalMap, NormalStrength);
+	Specular = MindSpecular(0.42);
+	Roughness = lerp(Orm.g, Orm.g * 0.62, Wet);
+	// 0,30 na Godot dava uma pele de cera sob a luz fria; aqui a mesma força vira cobertura do perfil de pele
+	Opacity = saturate(Sss * 3.0);
+	Emissive = FlashColor * Flash * 1.6;
+	return Albedo * Tint * lerp(1.0, 0.90, Wet);
+}
+
+float3 MindCloth(
+	float3 Albedo, float3 Orm, float3 NormalMap, float3 WorldNormal, float FrontFace, float3 Tint, float3 Lining, float UseLining, float NormalStrength, float RoughnessMul, float SpecularLevel,
+	float MetallicMul, float Absorb, float WetRough, float BacklightAmount, float RimAmount, float Wetness, float Flash, float3 FlashColor,
+	out float3 Normal, out float Metallic, out float Specular, out float Roughness, out float Occlusion, out float3 Fuzz, out float3 Emissive)
+{
+	float3 A = Albedo * Tint;
+	A = lerp(A, Lining * (0.55 + 0.45 * Orm.r), step(0.5, UseLining) * step(FrontFace, 0.0));
+	const float Wet = MindBodyWet(WorldNormal, Wetness, 0.55);
+	const float R = Orm.g * RoughnessMul;
+	Normal = MindNormalStrength(NormalMap, NormalStrength);
+	Metallic = Orm.b * MetallicMul;
+	Specular = MindSpecular(SpecularLevel);
+	Roughness = clamp(lerp(R, min(R, WetRough + (Orm.g - 0.5) * 0.35), Wet), 0.05, 1.0);
+	Emissive = FlashColor * Flash * 1.6;
+	A *= lerp(1.0, 1.0 - Absorb, Wet) * MindDirectOcclusion(Orm.r, 0.25, Occlusion);
+	// a penugem do tecido faz o papel da luz de contorno, e some quando ele encharca
+	Fuzz = lerp(A, 1.0, 0.4) * saturate(RimAmount + BacklightAmount) * (1.0 - 0.6 * Wet);
+	return A;
+}
+
+/** O cabelo é sombreado ao longo dos fios: `Strand` ocupa o lugar da normal. */
+float3 MindHair(
+	float4 Albedo, float3 NormalMap, float Dither, float3 Tint, float Scissor, float RoughnessBase, float Wetness, float Flash, float3 FlashColor,
+	out float3 Strand, out float Scatter, out float Specular, out float Roughness, out float Backlit, out float Mask, out float3 Emissive)
+{
+	Strand = normalize(float3(NormalMap.x * 0.7, 1.0, NormalMap.y * 0.35));
+	Scatter = 0.12;
+	Specular = lerp(0.35, 0.5, Wetness);
+	Roughness = lerp(RoughnessBase, RoughnessBase * 0.72, Wetness);
+	Backlit = 0.35;
+	// o pontilhado muda a cada quadro, e a reconstrução temporal o transforma em pontas macias
+	Mask = Albedo.a - Scissor + (Dither - 0.5) * 0.34;
+	Emissive = FlashColor * Flash;
+	return Albedo.rgb * Tint * lerp(1.0, 0.8, Wetness);
+}
+
+float MindHash(float3 P)
+{
+	P = frac(P * 0.3183099 + 0.1) * 17.0;
+	return frac(P.x * P.y * P.z * (P.x + P.y + P.z));
+}
+
+/** `Local` é a posição na malha parada, em metros e eixos da Godot: Y corre pela lâmina. */
+float3 MindWeapon(
+	float4 PalColor, float4 PalSurface, int Id, float3 DetailNormal, float3 DetailOrm, float2 Runes, float2 Uv, float4 WaterA, float4 WaterB, float3 VertexColor, float3 Local, float3 VertexNormal, float3 ToCamera, float Time,
+	float3 RuneColor, float Charge, float Dissolve, float Wetness, float Rain, float Flash, float3 FlashColor,
+	out float3 Normal, out float Metallic, out float Specular, out float Roughness, out float Occlusion, out float Mask, out float3 Emissive)
+{
+	Emissive = FlashColor * Flash * 1.6;
+	Mask = 1.0;
+	if (Dissolve > 0.001)
+	{
+		const float N = MindHash(floor(Local * 95.0));
+		const float Threshold = Dissolve * 1.12;
+		Mask = step(Threshold - 0.06, N);
+		Emissive += RuneColor * smoothstep(0.10, 0.0, abs(N - Threshold)) * 6.0;
+	}
+	const float Wear = saturate(VertexColor.r * 1.4 - 0.12 + (DetailOrm.g - 0.5) * 0.25);
+	Metallic = PalSurface.x;
+	float3 A = lerp(PalColor.rgb, lerp(PalColor.rgb * 1.9 + 0.10, float3(0.78, 0.76, 0.74), 0.55 * Metallic), Wear * lerp(0.35, 0.85, Metallic));
+	A *= lerp(0.82, 1.0, DetailOrm.r) * lerp(0.45, 1.0, VertexColor.g);
+
+	// a chuva escorre pela lâmina: filetes lisos sobre o aço, com a beirada desviando o reflexo
+	const float Water = MindRivulets(Local.x, Local.y, Time, WaterA, WaterB) * saturate(Rain + Wetness * 0.5);
+	Roughness = clamp(PalSurface.y + (DetailOrm.g - 0.5) * 0.30 - Wear * 0.10 - Wetness * 0.06, 0.06, 1.0);
+	Roughness = lerp(Roughness, 0.07, Water * 0.85);
+	Specular = MindSpecular(0.5);
+	Normal = MindNormalStrength(DetailNormal, PalSurface.z * (1.0 - 0.7 * Water));
+	Normal = normalize(Normal + float3((WaterB.rg - 0.5) * 0.5 * Water, 0.0));
+	if (Id == 6)
+	{
+		const float Pulse = 0.75 + 0.25 * sin(Time * 2.6 - Uv.x * 9.0);
+		Emissive += RuneColor * (Runes.r * (0.9 + 9.0 * Charge) + Runes.g * (0.12 + 2.4 * Charge)) * Pulse;
+		A *= lerp(1.0, 0.3, Runes.r);
+	}
+	else if (Id == 5)
+	{
+		Emissive += RuneColor * (0.5 + MindRim(VertexNormal, ToCamera, 2.0) * 1.6 + 4.0 * Charge);
+	}
+	return A * MindDirectOcclusion(VertexColor.g, 0.4, Occlusion);
+}
+
+/**
+ * Morte em sombra: o corpo escurece e depois se desfaz do chão para cima. `Up` vai de 0 nos pés a 1 na cabeça.
+ * Devolve o brilho da borda; `Shade` diz o quanto o corpo já virou sombra.
+ */
+float3 MindShadeDeath(float NoiseWide, float NoiseFine, float Up, float Dissolve, float3 ShadowColor, out float Shade, out float Mask)
+{
+	Shade = 0.0;
+	Mask = 1.0;
+	if (Dissolve <= 0.001)
+	{
+		return 0.0;
+	}
+	const float N = saturate((NoiseWide * 0.65 + NoiseFine * 0.35 - 0.22) / 0.56);
+	Shade = smoothstep(0.0, 0.42, Dissolve * 1.6 - Up * 0.35 - (1.0 - N) * 0.25);
+	const float Threshold = (Dissolve - 0.35) / 0.65 * 1.35 - 0.10;
+	const float K = N * 0.55 + Up * 0.62;
+	Mask = step(Threshold, K);
+	return ShadowColor * (smoothstep(0.10, 0.0, K - Threshold) * 7.0 + smoothstep(0.30, 0.0, K - Threshold) * 0.5) * step(0.0, Threshold);
+}
+
+/** Leituras do ruído para a morte em sombra: a larga em XY e a fina em ZW. `Local` em metros. */
+float4 MindShadeUv(float3 Local)
+{
+	return float4(Local.xy * 0.62 + Local.z * 0.31, Local.zy * 2.1 + Local.x);
+}
+
+/** O que a pele e o equipamento dos monstros têm em comum: sangue, sombra, clarão do golpe e contorno. */
+float3 MindMonsterFinish(
+	float3 A, float Ao, float Rough, float Metal, float3 Glow, float NoiseWide, float NoiseFine, float Up, float3 VertexColor, float3 WorldNormal, float3 ToCamera,
+	float3 ShadowColor, float Dissolve, float4 Aura, float Wetness, float Flash, float3 FlashColor,
+	out float Metallic, out float Specular, out float Roughness, out float Occlusion, out float Mask, out float3 Emissive)
+{
+	float Shade;
+	Glow += MindShadeDeath(NoiseWide, NoiseFine, Up, Dissolve, ShadowColor, Shade, Mask);
+	const float Wet = MindBodyWet(WorldNormal, Wetness, 0.45);
+	Roughness = lerp(Rough, Rough * 0.60, Wet);
+	Metallic = Metal * (1.0 - Shade);
+	Specular = MindSpecular(lerp(0.45, 0.15, Shade));
+	const float Edge = MindRim(WorldNormal, ToCamera, 2.0);
+	Emissive = Glow * (1.0 - Shade * 0.4) + ShadowColor * Edge * Shade * 1.6 + FlashColor * Flash * (0.30 + 2.1 * Edge) + Aura.rgb * Aura.a * (Edge * 2.4 + 0.05);
+	const float Direct = MindDirectOcclusion(Ao * VertexColor.g, 0.4, Occlusion);
+	return lerp(A * lerp(1.0, 0.72, Wet) * lerp(0.42, 1.0, VertexColor.g), float3(0.004, 0.004, 0.010), Shade) * Direct;
+}
+
+float3 MindMonsterSkin(
+	float3 Albedo, float3 Orm, float3 NormalMap, float NoiseWide, float NoiseFine, float Up, float3 VertexColor, float3 WorldNormal, float3 ToCamera,
+	float3 Tint, float Desaturate, float3 PaintColor, float Paint, float3 ShadowColor, float Dissolve, float4 Aura, float Wetness, float Flash, float3 FlashColor,
+	out float3 Normal, out float Specular, out float Roughness, out float Occlusion, out float Mask, out float3 Emissive)
+{
+	float3 A = lerp(Albedo, dot(Albedo, float3(0.299, 0.587, 0.114)), Desaturate) * Tint;
+	A = lerp(A, PaintColor, Orm.b * Paint);
+	Normal = NormalMap;
+	float Metallic;
+	return MindMonsterFinish(A, Orm.r, lerp(Orm.g, 0.82, Orm.b * Paint * 0.6), 0.0, 0.0, NoiseWide, NoiseFine, Up, VertexColor, WorldNormal, ToCamera, ShadowColor, Dissolve, Aura, Wetness, Flash, FlashColor,
+		Metallic, Specular, Roughness, Occlusion, Mask, Emissive);
+}
+
+float3 MindMonsterGear(
+	float4 PalColor, float4 PalSurface, int Id, float3 DetailOrm, float3 NormalMap, float Blot, float NoiseWide, float NoiseFine, float Up, float3 VertexColor, float3 WorldNormal, float3 ToCamera, float Time,
+	float3 GlowColor, float3 ShadowColor, float Dissolve, float4 Aura, float Wetness, float Flash, float3 FlashColor,
+	out float3 Normal, out float Metallic, out float Specular, out float Roughness, out float Occlusion, out float Mask, out float3 Emissive)
+{
+	const float Rust = smoothstep(0.52, 0.80, Blot);
+	const float Wear = saturate(VertexColor.r * 1.3 - 0.12 + (Blot - 0.5) * 0.3);
+	float3 A = PalColor.rgb * lerp(0.62, 1.22, DetailOrm.g * 0.55 + Blot * 0.45);
+	A = lerp(A, lerp(A * 1.8, float3(0.55, 0.52, 0.50), PalSurface.x), Wear * lerp(0.35, 0.75, PalSurface.x));
+	A = lerp(A, float3(0.13, 0.055, 0.025), PalSurface.x * Rust * 0.65);
+	const float Rough = clamp(PalSurface.y + (DetailOrm.g - 0.5) * 0.3 + PalSurface.x * Rust * 0.3, 0.06, 1.0);
+	const float3 Glow = Id == 5 ? GlowColor * (2.2 + 1.2 * sin(Time * 3.1)) : 0.0;
+	Normal = MindNormalStrength(NormalMap, PalSurface.z);
+	return MindMonsterFinish(A, DetailOrm.r, Rough, PalSurface.x * (1.0 - Rust * 0.6), Glow, NoiseWide, NoiseFine, Up, VertexColor, WorldNormal, ToCamera, ShadowColor, Dissolve, Aura, Wetness, Flash, FlashColor,
+		Metallic, Specular, Roughness, Occlusion, Mask, Emissive);
+}
+
+/** A íris, no canal alfa, brilha no escuro e apaga quando o monstro cai. */
+float3 MindMonsterEye(float4 Texel, float3 GlowColor, float Energy, float Eyes, float Dissolve, out float Mask, out float3 Emissive)
+{
+	const float L = max(Texel.r, max(Texel.g, Texel.b));
+	Mask = step(Dissolve, 0.55);
+	Emissive = lerp(GlowColor, 1.0, L * L * 0.35) * L * Texel.a * Energy * Eyes;
+	return Texel.rgb * 0.35 * GlowColor;
+}
+
+/** Leituras do ruído para o boneco que se desfaz em brasas. */
+float4 MindEmberUv(float3 Local)
+{
+	return float4(Local.xy * 0.55 + Local.z * 0.31, Local.zy * 1.9 + Local.x);
+}
+
+float3 MindDummy(
+	float3 A, float3 Arm, float NormalScale, float3 NormalMap, float3 Glow, float NoiseWide, float NoiseFine, float Height, float3 VertexColor, float3 WorldNormal, float3 ToCamera,
+	float Absorb, float3 Ember, float Dissolve, float Wetness, float Flash, float3 FlashColor,
+	out float3 Normal, out float Metallic, out float Specular, out float Roughness, out float Occlusion, out float Mask, out float3 Emissive)
+{
+	Mask = 1.0;
+	if (Dissolve > 0.001)
+	{
+		const float N = saturate((NoiseWide * 0.72 + NoiseFine * 0.28 - 0.22) / 0.56) * 0.75 + (1.0 - saturate(Height / 2.0)) * 0.25;
+		const float Threshold = Dissolve * 1.10 - 0.04;
+		Mask = step(Threshold, N);
+		Glow += Ember * (smoothstep(0.09, 0.0, N - Threshold) * 7.0 + smoothstep(0.25, 0.0, N - Threshold) * 0.6);
+	}
+	const float Wet = MindBodyWet(WorldNormal, Wetness, 0.45) * (1.0 - Arm.b);
+	Normal = MindNormalStrength(NormalMap, NormalScale);
+	Metallic = Arm.b;
+	Specular = MindSpecular(0.45);
+	Roughness = lerp(Arm.g, Arm.g * 0.62, Wet);
+	Emissive = Glow + FlashColor * Flash * (0.32 + 1.9 * MindRim(WorldNormal, ToCamera, 1.6));
+	return A * lerp(1.0, 1.0 - Absorb, Wet) * lerp(0.45, 1.0, VertexColor.g) * MindDirectOcclusion(Arm.r * VertexColor.g, 0.4, Occlusion);
+}
+
+float3 MindDummyPalette(
+	float4 PalColor, float4 PalSurface, int Id, float3 DetailArm, float NormalStrength, float3 NormalMap, float Eyes, float NoiseWide, float NoiseFine, float Height, float3 VertexColor, float3 WorldNormal, float3 ToCamera,
+	float Absorb, float3 Ember, float Dissolve, float Wetness, float Flash, float3 FlashColor,
+	out float3 Normal, out float Metallic, out float Specular, out float Roughness, out float Occlusion, out float Mask, out float3 Emissive)
+{
+	const float Wear = saturate(VertexColor.r * 1.3 - 0.15) * PalSurface.x;
+	const float3 A = lerp(PalColor.rgb * lerp(0.75, 1.15, DetailArm.g), float3(0.55, 0.52, 0.50), Wear * 0.7);
+	const float3 Arm = float3(1.0, clamp(PalSurface.y + (DetailArm.g - 0.5) * 0.3, 0.05, 1.0), PalSurface.x);
+	const float3 Glow = Id == 5 ? float3(1.0, 0.10, 0.05) * (0.6 + 7.0 * Eyes) : 0.0;
+	return MindDummy(A, Arm, NormalStrength * PalSurface.z, NormalMap, Glow, NoiseWide, NoiseFine, Height, VertexColor, WorldNormal, ToCamera, Absorb, Ember, Dissolve, Wetness, Flash, FlashColor,
+		Normal, Metallic, Specular, Roughness, Occlusion, Mask, Emissive);
+}

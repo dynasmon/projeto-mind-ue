@@ -4,16 +4,16 @@
 
 Só importa o que a praça usa (praca.json) e só refaz o que mudou, no arquivo de origem ou nas opções daqui.
 """
-import json
 import math
 import os
-import struct
 import sys
 
 import unreal
 
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts"))
-from mind_comum import MALHAS, MATERIAIS, PROJETO, TEXTURAS, atual, aviso, carregar, dados, ferramentas, gravar, marca, textura
+from mind_comum import C, MALHAS, MATERIAIS, PROJETO, TIPOS, atual, aviso, carregar, dados, gravar, importar, importar_texturas, ler, marca
+from mind_glb import Glb
+from mind_grafo import SHADERS, colecao, instancia, shader_de
 import mind_materiais
 
 ORIGEM = " ".join(sys.argv[1:])  # o editor separa em cada espaço, e o nome da pasta pode ter algum
@@ -21,14 +21,6 @@ PRACA = dados("praca.json")["objetos"]
 MATERIAIS_JSON = dados("materiais.json")
 RESUMOS = dados("malhas.json")
 
-C, G = unreal.TextureCompressionSettings, unreal.TextureGroup
-TIPOS = {
-    "cor": dict(srgb=True, compression_settings=C.TC_BC7, flip_green_channel=False, lod_group=G.TEXTUREGROUP_WORLD),
-    # as normais do original são OpenGL: a Unreal espera o verde para baixo
-    "normal": dict(srgb=False, compression_settings=C.TC_NORMALMAP, flip_green_channel=True, lod_group=G.TEXTUREGROUP_WORLD_NORMAL_MAP),
-    "mascara": dict(srgb=False, compression_settings=C.TC_MASKS, flip_green_channel=False, lod_group=G.TEXTUREGROUP_WORLD_SPECULAR),
-    "dados": dict(srgb=False, compression_settings=C.TC_BC7, flip_green_channel=False, lod_group=G.TEXTUREGROUP_WORLD),
-}
 # peças finas somem de longe se o Nanite não preservar a área delas
 FINAS = {"cables", "fire_escape", "large_iron_gate", "brazier", "street_lamp_01", "industrial_wall_lamp", "walls"}
 
@@ -43,25 +35,7 @@ def tipo_da_textura(material, chave):
         return "normal"
     if chave == "arm_tex":
         return "mascara"
-    return "cor" if mind_materiais.SHADERS[mind_materiais.shader_de(material)][chave]["cor"] else "dados"
-
-
-def importar(arquivos, opcoes=None):
-    """Importa uma lista de (arquivo, asset) de uma vez, para o motor trabalhar em paralelo."""
-    tarefas = []
-    for arquivo, caminho in arquivos:
-        pasta, nome = caminho.rsplit("/", 1)
-        tarefa = unreal.AssetImportTask()
-        for chave, valor in dict(filename=arquivo, destination_path=pasta, destination_name=nome, automated=True, replace_existing=True, replace_existing_settings=True, save=False, options=opcoes).items():
-            tarefa.set_editor_property(chave, valor)
-        tarefas.append(tarefa)
-    if tarefas:
-        ferramentas.import_asset_tasks(tarefas)
-
-
-def ler(arquivo):
-    with open(arquivo, "rb") as origem:
-        return origem.read()
+    return "cor" if SHADERS[shader_de(material)][chave]["cor"] else "dados"
 
 
 def texturas(nomes):
@@ -70,50 +44,25 @@ def texturas(nomes):
         for chave, valor in MATERIAIS_JSON[nome]["parametros"].items():
             if isinstance(valor, str) and valor.startswith("res://"):
                 usos[valor] = tipo_da_textura(MATERIAIS_JSON[nome], chave)
-    pedidos = {}
-    for caminho, tipo in sorted(usos.items()):
-        arquivo = os.path.join(ORIGEM, "godot", caminho.removeprefix("res://"))
-        opcoes = TIPOS[tipo] if not caminho.endswith("ripples.png") else {**TIPOS[tipo], "compression_settings": C.TC_VECTOR_DISPLACEMENTMAP}
-        assinatura = marca(ler(arquivo), opcoes)
-        if not atual(textura(caminho), assinatura):
-            pedidos[textura(caminho)] = (arquivo, opcoes, assinatura)
-    importar([(arquivo, asset) for asset, (arquivo, _, _) in pedidos.items()])
-    for asset, (_, opcoes, assinatura) in pedidos.items():
-        imagem = carregar(asset)
-        for chave, valor in opcoes.items():
-            imagem.set_editor_property(chave, valor)
-        gravar(imagem, assinatura)
-    aviso(f"{len(usos)} texturas, {len(pedidos)} importadas")
+    # os três canais das ondas são normais e fase: sem compressão que os misture
+    especiais = {"ripples.png": {"compression_settings": C.TC_VECTOR_DISPLACEMENTMAP}}
+    importar_texturas(ORIGEM, {caminho: {**TIPOS[tipo], **especiais.get(caminho.split("/")[-1], {})} for caminho, tipo in usos.items()})
 
 
 def criar_feixe():
     """O tronco de cone dos feixes falsos (0,16 m em cima, 2,3 m embaixo, 3,5 m de altura), que no original é uma malha gerada."""
     topo, base, altura = next(o["cilindro_m"] for o in PRACA if o.get("cilindro_m"))
     lados, inclinacao = 24, (base - topo) / altura
-    vertices = b""
+    n = 1.0 / math.sqrt(1.0 + inclinacao * inclinacao)
+    posicoes, normais, uvs = [], [], []
     for i in range(lados + 1):
         s, c = math.sin(math.tau * i / lados), math.cos(math.tau * i / lados)
-        n = 1.0 / math.sqrt(1.0 + inclinacao * inclinacao)
         for raio, y, v in ((topo, altura / 2, 0.0), (base, -altura / 2, 0.5)):  # a Godot usa meia textura no lado do cilindro
-            vertices += struct.pack("<8f", s * raio, y, c * raio, s * n, inclinacao * n, c * n, i / lados, v)
-    indices = b"".join(struct.pack("<6H", a, a + 1, a + 2, a + 2, a + 1, a + 3) for a in range(0, lados * 2, 2))
-    vista = lambda inicio, n, tipo, alvo: {"buffer": 0, "byteOffset": inicio, "byteLength": n, "target": alvo, **({"byteStride": 32} if tipo else {})}
-    gltf = {
-        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": "light_cone"}], "materials": [{"name": "light_cone"}],
-        "meshes": [{"name": "light_cone", "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": 0}]}],
-        "accessors": [
-            {"bufferView": 0, "componentType": 5126, "count": lados * 2 + 2, "type": "VEC3", "min": [-base, -altura / 2, -base], "max": [base, altura / 2, base]},
-            {"bufferView": 0, "byteOffset": 12, "componentType": 5126, "count": lados * 2 + 2, "type": "VEC3"},
-            {"bufferView": 0, "byteOffset": 24, "componentType": 5126, "count": lados * 2 + 2, "type": "VEC2"},
-            {"bufferView": 1, "componentType": 5123, "count": lados * 6, "type": "SCALAR"}],
-        "bufferViews": [vista(0, len(vertices), True, 34962), vista(len(vertices), len(indices), False, 34963)],
-        "buffers": [{"byteLength": len(vertices) + len(indices)}]}
-    texto = json.dumps(gltf).encode()
-    texto += b" " * (-len(texto) % 4)
-    binario = vertices + indices + b"\0" * (-len(vertices + indices) % 4)
+            posicoes.append((s * raio, y, c * raio))
+            normais.append((s * n, inclinacao * n, c * n))
+            uvs.append((i / lados, v))
     arquivo = os.path.join(PROJETO, "Intermediate", "light_cone.glb")
-    with open(arquivo, "wb") as destino:
-        destino.write(struct.pack("<4sII", b"glTF", 2, 28 + len(texto) + len(binario)) + struct.pack("<I4s", len(texto), b"JSON") + texto + struct.pack("<I4s", len(binario), b"BIN\0") + binario)
+    Glb.malha("light_cone", posicoes, normais, [uvs], [t for a in range(0, lados * 2, 2) for t in ((a, a + 1, a + 2), (a + 2, a + 1, a + 3))]).gravar(arquivo)
     return arquivo
 
 
@@ -168,9 +117,9 @@ def malhas():
 
 usados = materiais_da_praca()
 texturas(usados)
-mind_materiais.colecao()
+colecao()
 refeitos = sum(criar().construir() for criar in [*mind_materiais.MESTRES.values(), mind_materiais.liso, mind_materiais.recorte, mind_materiais.rosacea])
-instancias = sum(mind_materiais.instancia(nome, MATERIAIS_JSON[nome]) for nome in usados)
-instancias += mind_materiais.instancia("sky", {"tipo": "ShaderMaterial", "shader": "res://shaders/sky.gdshader", "parametros": {}})
+instancias = sum(instancia(nome, MATERIAIS_JSON[nome], mind_materiais.mestre_de(MATERIAIS_JSON[nome])) for nome in usados)
+instancias += instancia("sky", {"tipo": "ShaderMaterial", "shader": "res://shaders/sky.gdshader", "parametros": {}}, "M_Sky")
 aviso(f"{len(usados) + 1} materiais, {refeitos} mestres e {instancias} instâncias refeitos")
 malhas()

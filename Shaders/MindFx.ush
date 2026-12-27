@@ -1,0 +1,353 @@
+#pragma once
+
+#include "/Project/MindCommon.ush"
+
+// Efeitos do combate e do tempo. As partículas são quadrados de uma malha só: o caminho de cada uma sai de uma conta
+// fechada, com a idade dela e alguns números sorteados. Nada é simulado nem guardado entre um quadro e outro.
+// Comprimentos em cm e tempos em segundos do jogo, que param junto com a pausa de impacto.
+
+static const float MindTau = 6.28318531;
+
+/** Três números de 0 a 1, sempre os mesmos para a mesma partícula do mesmo efeito. */
+float3 MindChance(float Index, float Seed, int Which)
+{
+	return float3(Rand3DPCG16(int3(int(Index), int(Seed), Which))) / 65535.0;
+}
+
+/** Interpola três valores: no começo, em `Middle` e no fim. */
+float4 MindRamp(float Age, float4 A, float4 B, float4 C, float Middle)
+{
+	return Age < Middle ? lerp(A, B, Age / max(Middle, 1e-3)) : lerp(B, C, (Age - Middle) / max(1.0 - Middle, 1e-3));
+}
+
+// --- partículas ---------------------------------------------------------------------------------
+
+/**
+ * Canto de uma partícula, em relação à posição que o vértice tem na malha.
+ * `Corner`: -0,5 a 0,5. `Clock`: nascimento, duração, sorteio e fração que aparece. `Emitter`: alcance (0 usa o da receita), -, -, altura do chão.
+ * `Timing`: vida, explosividade, giro em graus por segundo e turbulência. `Motion`: abertura em graus, velocidade mínima e máxima, gravidade.
+ * `Drag`: freio mínimo e máximo, quique no chão. `Source`: medidas da fonte; em W, 0 é esfera, 1 é caixa e 2 é anel.
+ * `Look`: 0 de frente para a câmera, 1 esticada na direção em que voa, 2 girando solta.
+ */
+float3 MindParticle(
+	float2 Corner, float Index, float Count, float3 WorldPosition, float3 Pivot, float3 Forward, float3 CameraPosition, float Time,
+	float4 Clock, float4 Emitter, float4 Tint, float4 Timing, float4 Motion, float4 Drag, float4 Source, float2 Size, float4 Sizes, float2 Scales,
+	float4 RampA, float4 RampB, float4 RampC, float RampMiddle, float Look,
+	out float4 Tone, out float2 Detail)
+{
+	const float3 A = MindChance(Index, Clock.z, 0);
+	const float3 B = MindChance(Index, Clock.z, 1);
+	const float3 C = MindChance(Index, Clock.z, 2);
+	const float Life = Timing.x;
+	const float Seconds = Time - Clock.x - (1.0 - Timing.y) * Life * Index / Count;
+	const float Age = Seconds / Life;
+	Tone = MindRamp(saturate(Age), RampA, RampB, RampC, RampMiddle) * Tint;
+	Detail = float2(Index * 0.6180339, saturate(Age));
+	if (Age < 0.0 || Age > 1.0 || Index + 0.5 > Count * Clock.w)
+	{
+		// os quatro cantos no mesmo ponto: o quadrado some sem custar um pixel
+		return Pivot - WorldPosition;
+	}
+
+	// de onde sai
+	const float3 Up = abs(Forward.z) < 0.98 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+	const float3 Right = normalize(cross(Up, Forward));
+	const float3 Top = cross(Forward, Right);
+	const float3 Extents = Emitter.x > 0.0 ? Emitter.xxx : Source.xyz;
+	float3 Start;
+	if (Source.w < 0.5)
+	{
+		float2 Turn;
+		sincos(B.x * MindTau, Turn.x, Turn.y);
+		const float Rise = B.y * 2.0 - 1.0;
+		Start = float3(Turn * sqrt(1.0 - Rise * Rise), Rise) * pow(B.z, 1.0 / 3.0) * Extents.x;
+	}
+	else if (Source.w < 1.5)
+	{
+		const float3 Box = (B * 2.0 - 1.0) * Extents;
+		Start = Right * Box.x + Top * Box.y + Forward * Box.z;
+	}
+	else
+	{
+		float2 Turn;
+		sincos(B.x * MindTau, Turn.x, Turn.y);
+		Start = float3(Turn * lerp(Extents.x, Extents.y, B.y), B.z * Extents.z);
+	}
+
+	// para onde vai: um cone em volta de Forward, com freio constante e gravidade
+	float2 Around;
+	sincos(A.y * MindTau, Around.x, Around.y);
+	const float Tilt = radians(Motion.x) * A.x;
+	const float3 Direction = Forward * cos(Tilt) + (Right * Around.x + Top * Around.y) * sin(Tilt);
+	const float Speed = lerp(Motion.y, Motion.z, A.z);
+	const float Brake = max(lerp(Drag.x, Drag.y, C.x), 1e-3);
+	const float Moving = min(Seconds, Speed / Brake);
+	float3 Position = Pivot + Start + Direction * (Speed * Moving - 0.5 * Brake * Moving * Moving);
+	Position.z += 0.5 * Motion.w * Seconds * Seconds;
+	const float3 Velocity = Direction * max(Speed - Brake * Seconds, 1e-3) + float3(0.0, 0.0, Motion.w * Seconds);
+	Position += Timing.w * Seconds * sin(Position.yzx * 0.021 + float3(1.0, 2.0, 3.0) * (A + Seconds * 0.7) * 2.1);
+	const float Below = Emitter.w - Position.z;
+	Position.z += Below > 0.0 ? Below * (1.0 + Drag.z) + 0.4 : 0.0;
+
+	// tamanho e orientação
+	const float Scale = lerp(Scales.x, Scales.y, C.y) * MindRamp(Age, Sizes.xxxx, Sizes.yyyy, Sizes.zzzz, Sizes.w).x;
+	const float2 Offset = Corner * Size * Scale;
+	const float3 ToCamera = normalize(CameraPosition - Position);
+	float2 Spin;
+	sincos((C.z * 2.0 - 1.0) * MindTau * 0.5 + radians(Timing.z) * (A.x * 2.0 - 1.0) * Seconds, Spin.x, Spin.y);
+	float3 Across, Along;
+	if (Look < 0.5)
+	{
+		const float3 Side = normalize(cross(float3(0.0, 0.0, 1.0), ToCamera));
+		const float3 Rise = cross(ToCamera, Side);
+		Across = Side * Spin.y + Rise * Spin.x;
+		Along = Rise * Spin.y - Side * Spin.x;
+	}
+	else if (Look < 1.5)
+	{
+		Along = normalize(Velocity);
+		Across = normalize(cross(Along, ToCamera) + 1e-4);
+	}
+	else
+	{
+		const float3 Axis = normalize(B - 0.5);
+		const float3 Side = normalize(cross(Axis, A - 0.5) + 1e-4);
+		Along = Side * Spin.y + cross(Axis, Side) * Spin.x;
+		Across = Axis;
+	}
+	return Position + Across * Offset.x + Along * Offset.y - WorldPosition;
+}
+
+/** fx_particle.gdshader: faíscas e brasas. */
+float3 MindSpark(float2 Uv, float4 Tone, float Energy)
+{
+	const float2 Q = abs(Uv - 0.5) * 2.0;
+	const float A = (1.0 - smoothstep(0.2, 1.0, Q.x)) * (1.0 - smoothstep(0.5, 1.0, Q.y));
+	return lerp(Tone.rgb, 1.0, A * 0.45) * Energy * A * Tone.a;
+}
+
+/** blood.gdshader: gota espessa, quase preta, com reflexo molhado. A normal faz do quadrado uma esfera. */
+float3 MindBlood(float2 Uv, float4 Tone, float3 ToCamera, out float3 Normal, out float Mask)
+{
+	const float2 Q = (Uv - 0.5) * 2.0;
+	const float R = length(Q);
+	const float3 Side = normalize(cross(float3(0.0, 0.0, 1.0), ToCamera));
+	Normal = normalize(Side * Q.x + cross(ToCamera, Side) * Q.y + ToCamera * (sqrt(saturate(1.0 - R * R)) + 0.15));
+	Mask = R < 1.0 && Tone.a > 0.03 ? 1.0 : 0.0;
+	return Tone.rgb;
+}
+
+/** Onde o ruído do fumo é lido: duas torções, dois corpos e um veio. */
+float2 MindWispUv(float2 Uv, float Index, float Time, int Which)
+{
+	const float2 Rows[5] = {
+		Uv * 0.70 + float2(Index, Index * 1.7) + float2(0.0, Time * 0.08),
+		Uv * 0.70 + float2(Index * 2.9, -Index) + float2(Time * 0.05, 0.0),
+		Uv * 0.55 + float2(Index, Index * 1.7) + float2(0.0, Time * 0.10),
+		Uv * 1.35 + float2(Index * 2.3, Index) + float2(0.0, Time * 0.22),
+		Uv * 0.80 + float2(Index * 3.1, Index * 0.4) + float2(0.0, Time * 0.26) };
+	return Rows[Which];
+}
+
+/** wisp.gdshader: chama ou fumaça corroída por ruído. `Dark`: 0 só acende, 1 encobre o fundo e acende na borda. */
+float3 MindWisp(float2 Uv, float4 Tone, float WarpX, float WarpY, float BodyWide, float BodyFine, float Ridge, float Energy, float Dark, float Near, out float Opacity)
+{
+	const float2 Warp = float2(WarpX, WarpY) - 0.48;
+	const float2 P = (Uv - 0.5) * 2.0;
+	const float Inside = smoothstep(1.0, 0.70, max(abs(P.x), abs(P.y)));
+	const float R = length(P + Warp * 1.7);
+	const float N = BodyWide * 0.62 + BodyFine * 0.38;
+	const float Age = 1.0 - Tone.a;
+	const float Body = (smoothstep(1.05, 0.10, R) * 1.20 - (1.0 - N) * (0.62 + Age * 1.15)) * Inside;
+	const float A = smoothstep(0.0, lerp(0.28, 0.50, Dark), Body) * Near;
+	const float Edge = smoothstep(0.0, 0.10, Body) * smoothstep(0.34, 0.10, Body) * Near;
+	const float Vein = pow(1.0 - abs(Ridge * 2.0 - 1.0), 5.0);
+	const float Heat = saturate(Body * 1.6) * (1.0 - Age) * Vein;
+	Opacity = A * Dark * 0.92;
+	return lerp(Tone.rgb, 1.0, Heat * 0.55) * (A * (1.0 - Dark) * (0.09 + 0.80 * Vein) + Edge * lerp(0.30, 0.12 + 2.1 * Vein * Vein, Dark)) * Energy * lerp(1.0, Tone.a, 0.5);
+}
+
+// --- figuras soltas -----------------------------------------------------------------------------
+
+/** Progresso de um efeito, de 0 a 1. */
+float MindProgress(float4 Clock, float Time)
+{
+	return saturate((Time - Clock.x) / max(Clock.y, 1e-3));
+}
+
+/** fx_sprite.gdshader. `Shape`: tamanho no começo e no fim, em cm, curva com que some e 1 para deitado no chão. */
+float3 MindSpriteOffset(float2 Corner, float3 WorldPosition, float3 Pivot, float3 CameraPosition, float Time, float4 Clock, float4 Shape, float Push)
+{
+	const float K = MindProgress(Clock, Time);
+	float2 Spin;
+	sincos(Clock.z, Spin.x, Spin.y);
+	const float2 Q = float2(Corner.x * Spin.y - Corner.y * Spin.x, Corner.x * Spin.x + Corner.y * Spin.y) * lerp(Shape.x, Shape.y, 1.0 - pow(1.0 - K, 3.0));
+	const float3 ToCamera = normalize(CameraPosition - Pivot);
+	const float3 Side = normalize(cross(float3(0.0, 0.0, 1.0), ToCamera));
+	const float3 Place = Shape.w > 0.5 ? float3(Q, 0.0) : Side * Q.x + cross(ToCamera, Side) * Q.y + ToCamera * Push;
+	return Pivot + Place - WorldPosition;
+}
+
+/** Ângulo e idade em que o ruído rasga o anel. */
+float4 MindRingUv(float2 Uv, float Time, float4 Clock)
+{
+	const float Angle = atan2(Uv.y - 0.5, Uv.x - 0.5) / MindTau;
+	const float Life = 1.0 - MindProgress(Clock, Time);
+	return float4(Angle * 2.0 + Clock.z, 0.2 + Life * 0.18, Angle * 7.0 - Clock.z, 0.6 - Life * 0.3);
+}
+
+float3 MindSprite(float Alpha, float NoiseWide, float NoiseFine, float Rough, float4 Tint, float Time, float4 Clock, float4 Shape, float Energy)
+{
+	const float Torn = smoothstep(0.40, 0.66, NoiseWide * 0.65 + NoiseFine * 0.35) * 1.5;
+	const float A = Alpha * lerp(1.0, Torn, Rough);
+	const float Life = pow(1.0 - MindProgress(Clock, Time), Shape.z);
+	return lerp(Tint.rgb, 1.0, smoothstep(0.55, 1.0, A) * 0.8) * Energy * saturate(A) * Life * Tint.a;
+}
+
+/** crescent.gdshader: a malha é um arco de raio 1; `Shape.y` é 1 quando ele se revela no sentido do golpe. */
+float3 MindCrescentOffset(float3 WorldPosition, float3 Pivot, float Time, float4 Clock)
+{
+	const float Left = 1.0 - MindProgress(Clock, Time);
+	return (WorldPosition - Pivot) * (0.88 + 0.22 * (1.0 - Left * Left) - 1.0);
+}
+
+float4 MindCrescentUv(float2 Uv, float Time, float4 Clock)
+{
+	const float Y = clamp(Uv.y / lerp(0.35, 1.0, sin(Uv.x * MindTau * 0.5)), 0.0, 1.2);
+	return float4(Uv.x * 0.8 - (1.0 - MindProgress(Clock, Time)) * 0.25, saturate(Y), Uv.x * 0.7 + Time * 0.35, Y * 0.35);
+}
+
+float3 MindCrescent(float2 Uv, float Slash, float Noise, float4 Tint, float Time, float4 Clock, float4 Shape, float Energy)
+{
+	const float K = MindProgress(Clock, Time);
+	const float Life = 1.0 - K;
+	const float Y = clamp(Uv.y / lerp(0.35, 1.0, sin(Uv.x * MindTau * 0.5)), 0.0, 1.2);
+	const float Ends = smoothstep(0.0, 0.16, Uv.x) * smoothstep(1.0, 0.84, Uv.x);
+	const float Sweep = clamp(K * 5.0, 0.001, 1.0);
+	const float Shown = Shape.y > 0.5 && Sweep < 0.999 ? 1.0 - smoothstep(Sweep - 0.22, Sweep, 1.0 - Uv.x) : 1.0;
+	const float Torn = smoothstep(0.0, 0.35, Life - (1.0 - Noise) * 0.55 * (1.0 - Life) - 0.02);
+	const float Edge = exp(-Y * 13.0);
+	const float A = (Slash * (1.0 - Y) * 0.9 + Edge) * Ends * Torn * Shown * step(Y, 1.0);
+	return lerp(Tint.rgb, 1.0, saturate(Edge * 0.9) * 0.85) * Energy * saturate(A) * smoothstep(0.0, 0.25, Life);
+}
+
+/** blade_trail.gdshader. `Along`: 0 na cauda, 1 na ponta do golpe; `Across`: 0 no fio, 1 no cabo; `Mark`: idade e o quanto a espada já se soltou. */
+float2 MindTrailUv(float2 Uv, float3 Mark)
+{
+	return float2(Uv.x * 0.6 + Mark.r * 0.25, saturate(Uv.y * 0.92 + 0.02));
+}
+
+float3 MindTrail(float2 Uv, float2 TintRg, float2 TintB, float3 Mark, float Streaks, float Energy)
+{
+	const float Age = Mark.r;
+	const float Tail = smoothstep(0.0, 0.85, Uv.x);
+	const float Edge = exp(-Uv.y * 26.0);
+	const float Veil = pow(1.0 - Uv.y, 2.2);
+	const float Streak = smoothstep(0.28, 0.85, Streaks) * Veil;
+	const float Head = 1.0 - smoothstep(0.70, 1.0, Uv.x) * Mark.b;
+	const float A = (Edge * 0.95 + Veil * 0.20 + Streak * 0.42) * Tail * Tail * Head * pow(saturate(1.0 - Age), 1.6);
+	return lerp(float3(TintRg, TintB.x), 1.0, saturate(Edge * 0.9) * (1.0 - Age * 0.8)) * Energy * saturate(A);
+}
+
+/** ghost.gdshader: o corpo vira fumaça com contorno aceso. */
+float2 MindGhostUv(float3 Local, float Time, int Which)
+{
+	return Which == 0 ? float2(Local.x * 3.0 + Local.z * 2.0, Local.y * 2.2 - Time * 0.7) : float2(Local.x * 7.0, Local.y * 4.0 - Time * 1.3);
+}
+
+float3 MindGhost(float3 Normal, float3 ToCamera, float NoiseWide, float NoiseFine, float4 Tint, float Time, float4 Clock, float Energy, out float Opacity)
+{
+	const float Life = 1.0 - MindProgress(Clock, Time);
+	const float F = pow(1.0 - saturate(dot(Normal, ToCamera)), 1.7);
+	const float S = NoiseWide * 0.6 + NoiseFine * 0.4;
+	const float Keep = smoothstep(1.0 - Life, 1.0 - Life + 0.22, S + 0.30 * Life);
+	const float Veil = 0.10 * lerp(0.65, 1.15, smoothstep(0.36, 0.70, S));
+	Opacity = 0.42 * Keep * Life;
+	return lerp(Tint.rgb * (F * 1.1 + Veil), F, 0.18 * F) * Energy * Keep * Life;
+}
+
+/** shock.gdshader: quanto o anel desvia o que está atrás, em fração da tela, e a luz do fio dele. `Shape`: raio, força, pureza da cor e 1 para deitado. */
+float3 MindShock(float2 Uv, float Noise, float3 AxisX, float3 AxisY, float4 Tint, float Time, float4 Clock, float4 Shape, out float2 Bend, out float Opacity)
+{
+	const float K = 1.0 - pow(1.0 - MindProgress(Clock, Time), 2.2);
+	const float2 P = (Uv - 0.5) * 2.0;
+	const float R = length(P);
+	const float Radius = K * 0.94;
+	const float Width = lerp(0.05, 0.11, K);
+	const float Side = (R - Radius) / Width;
+	const float Band = exp(-Side * Side);
+	const float Fade = pow(1.0 - K, 0.8);
+	const float2 Direction = P / max(R, 1e-3);
+	const float3 Seen = mul(AxisX * Direction.x + AxisY * Direction.y, (float3x3)ResolvedView.TranslatedWorldToView);
+	Bend = float2(Seen.x, -Seen.y) * Side * Band * 0.030 * Shape.y * Fade;
+	const float Thin = (R - Radius - Width * 0.35) / (Width * 0.22);
+	const float Edge = exp(-Thin * Thin);
+	Opacity = saturate(Band * 2.2) * (R < 1.0 && Band * Fade > 0.004 ? 1.0 : 0.0);
+	return lerp(Tint.rgb, 1.0, Edge * 0.5 * (1.0 - Shape.z)) * (Edge * lerp(1.9, 0.9, Shape.z) + Band * 0.35 * Noise) * Fade * Tint.a;
+}
+
+// --- marcas no chão -----------------------------------------------------------------------------
+
+float2 MindCell(float2 P)
+{
+	return frac(sin(float2(dot(P, float2(127.1, 311.7)), dot(P, float2(269.5, 183.3)))) * 43758.5453);
+}
+
+/** Distância à borda entre células de Voronoi: 0 na rachadura. */
+float MindCrack(float2 P, float Seed)
+{
+	const float2 Cell = floor(P);
+	const float2 Inside = P - Cell;
+	float First = 9.0;
+	float Second = 9.0;
+	for (int Y = -1; Y <= 1; ++Y)
+	{
+		for (int X = -1; X <= 1; ++X)
+		{
+			const float2 To = float2(X, Y) + MindCell(Cell + float2(X, Y) + Seed) - Inside;
+			const float D = dot(To, To);
+			Second = D < First ? First : min(Second, D);
+			First = min(First, D);
+		}
+	}
+	return sqrt(Second) - sqrt(First);
+}
+
+/**
+ * ground_mark.gdshader, como decalque: `Uv` de 0 a 1 no quadrado, `Radius` em metros. `Mode`: 0 rachaduras que esfriam, 1 sangue.
+ * `Clock`: nascimento, duração, sorteio e segundos para abrir.
+ */
+float3 MindMark(float2 Uv, float Radius, float NoiseWide, float NoiseFine, float EdgeWide, float EdgeFine, float Drops, float3 Tint, float Mode, float Time, float4 Clock, out float Opacity, out float3 Glow)
+{
+	const float2 P = (Uv - 0.5) * 2.0;
+	const float R = length(P);
+	const float Life = 1.0 - MindProgress(Clock, Time);
+	const float Open = clamp((Time - Clock.x) / max(Clock.w, 1e-3), 0.05, 1.0);
+	Glow = 0.0;
+	if (Mode < 0.5)
+	{
+		const float2 Q = P * Radius + (float2(NoiseWide, NoiseFine) - 0.5) * 0.7;
+		const float C = min(MindCrack(Q * 0.95, Clock.z), MindCrack(Q * 2.1 + 7.0, Clock.z) + 0.12 + R * 0.25);
+		const float Reach = smoothstep(Open, Open - 0.35, R + (NoiseWide - 0.5) * 0.45);
+		const float Crack = smoothstep(0.075, 0.0, C) * Reach;
+		const float Hot = pow(Life, 2.2);
+		Opacity = max(Crack * 0.95, Reach * 0.42 * smoothstep(1.0, 0.0, R) * (0.5 + NoiseWide)) * smoothstep(0.0, 0.25, Life);
+		Glow = lerp(Tint, float3(1.0, 0.95, 0.85), smoothstep(0.03, 0.0, C) * Hot) * Crack * Hot * 7.0 + Tint * exp(-C * 11.0) * Reach * Hot * 0.55;
+		return 0.012;
+	}
+	const float Edge = 0.42 + 0.26 * EdgeWide + 0.34 * pow(EdgeFine, 3.0);
+	const float Body = smoothstep(Edge * Open + 0.03, Edge * Open - 0.05, R);
+	const float Spots = smoothstep(0.80, 0.86, Drops) * smoothstep(1.0, 0.45, R) * Open;
+	Opacity = saturate(max(Body, Spots)) * 0.90 * smoothstep(0.0, 0.5, Life);
+	return Tint * (0.035 + 0.05 * NoiseFine);
+}
+
+/** Onde o ruído de cada parte da marca é lido. */
+float2 MindMarkUv(float2 Uv, float Radius, float Seed, int Which)
+{
+	const float2 P = (Uv - 0.5) * 2.0;
+	const float2 Q = P * Radius;
+	const float Turn = atan2(P.x, P.y) / MindTau;
+	const float2 Rows[5] = { Q * 0.17 + Seed * 0.37, Q * 0.55 + Seed * 0.71, float2(Turn * 1.7 + Seed, Seed * 0.3), float2(Turn * 4.0 + Seed, 0.7), Q * 1.35 + Seed };
+	return Rows[Which];
+}

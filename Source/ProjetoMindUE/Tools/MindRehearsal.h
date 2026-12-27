@@ -1,0 +1,67 @@
+#pragma once
+
+#include "Subsystems/WorldSubsystem.h"
+#include "MindRehearsal.generated.h"
+
+class AMindHero;
+class FJsonObject;
+
+/**
+ * Joga sozinho um roteiro em JSON, fotografa nos instantes pedidos e grava o tempo de cada quadro. É como se conferem o visual
+ * e o desempenho sem ninguém no teclado. Só existe com `-MindEnsaio=<arquivo>` na linha de comando.
+ *
+ * `cena` é uma lista em ordem de tempo; `t` em segundos do jogo e lugares em cm:
+ *   {"t": 0, "lugar": [x, y, z], "guinada": -90}   põe o herói num ponto
+ *   {"t": 0, "olhar": [guinada, altura]}           vira a câmera; com "em": segundos, vira aos poucos
+ *   {"t": 1, "andar": [frente, direita], "correr": true}
+ *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, agachar, chamar, curar
+ *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}
+ *   {"t": 3, "foto": "nome"}   {"t": 3, "comando": "stat gpu"}   {"t": 4, "medir": "trecho"}   {"t": 9, "fim": true}
+ */
+UCLASS()
+class UMindRehearsal : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void OnWorldBeginPlay(UWorld& World) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+private:
+	void Play(const FJsonObject& Step);
+	void Do(const FString& What);
+	void Record();
+	void Finish();
+	AMindHero* GetHero() const;
+
+	struct FFrame
+	{
+		double Time = 0.0;
+		FString Part;
+		double Frame = 0.0;
+		double Game = 0.0;
+		double Render = 0.0;
+		double Gpu = 0.0;
+		FVector Hero = FVector::ZeroVector;
+		/** Do goblin mais próximo, ou -1. */
+		double Nearest = -1.0;
+	};
+
+	TArray<TSharedPtr<FJsonObject>> Steps;
+	TArray<FFrame> Frames;
+	FString Folder;
+	FString Part;
+	int32 Next = 0;
+	double Clock = 0.0;
+	/** Quadros até a cena estar pronta: materiais compilados e luz assentada. */
+	int32 Wait = 0;
+	/** A câmera virando aos poucos. */
+	FRotator LookFrom = FRotator::ZeroRotator;
+	FRotator LookTo = FRotator::ZeroRotator;
+	double LookStart = 0.0;
+	double LookTime = 0.0;
+	FVector2D Walk = FVector2D::ZeroVector;
+	bool bRun = false;
+};

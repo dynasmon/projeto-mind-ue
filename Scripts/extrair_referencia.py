@@ -2,11 +2,12 @@
 
     python Scripts/extrair_referencia.py <pasta ProjetoMind-Migracao>
 
-  shaders.json       uniforms de cada shader usado na praça, com tipo e valor padrão
+  shaders.json       uniforms de cada shader usado, com tipo e valor padrão
   globais.json       valores que todos os shaders leem: água, chuva, relâmpago e relógio do céu (project.godot)
   ambiente.json      céu, neblina, exposição e brilho (scenes/env_night.tres)
   praca_extra.json   propriedades da cena que não estão em praca.json: camadas, sombras, cores das luminárias, sonda
-  malhas.json        de cada GLB: triângulos, tamanho, materiais e cor média dos vértices
+  malhas.json        de cada GLB da praça: triângulos, tamanho, materiais e cor média dos vértices
+  personagens.json   herói, armas, bonecos e inimigos: ossos em repouso, partes e duração dos clipes
 
 Usa só a biblioteca padrão. O Python que vem com a Unreal serve: Engine/Binaries/ThirdParty/Python3/Win64/python.exe
 """
@@ -16,13 +17,22 @@ import struct
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mind_glb import Glb
+
 DADOS = Path(__file__).resolve().parent.parent / "Dados"
 # o que já está em praca.json, ou não muda o que se vê
 JA_NO_JSON = {"transform", "mesh", "shape", "light_color", "light_energy", "light_volumetric_fog_energy", "light_projector", "shadow_enabled",
               "omni_range", "omni_attenuation", "spot_range", "spot_attenuation", "spot_angle"}
 
 
-# o material comum da Godot não tem arquivo de shader: os parâmetros que a praça usa, com o valor padrão do manual
+# os que já viraram material na Unreal
+SHADERS = ("coals", "env_pbr", "flame", "ground", "lamp_glass", "light_cone", "sky", "skyline", "stained_glass", "window",
+           "hero_skin", "hero_cloth", "hero_hair", "weapon", "monster", "monster_eye", "dummy")
+# modelo: arquivo em godot/assets
+MODELOS = {"hero": "hero/hero", "hero_anims": "hero/hero_anims", "goblin_ladino": "monsters/goblin_ladino", "goblin_anims": "monsters/goblin_anims", "weapons": "weapons/weapons", "dummies": "env/dummies"}
+
+# o material comum da Godot não tem arquivo de shader: os parâmetros usados, com o valor padrão do manual
 MATERIAL_COMUM = {
     "albedo_color": {"tipo": "vec4", "cor": True, "padrao": [1.0, 1.0, 1.0, 1.0]},
     "albedo_texture": {"tipo": "sampler2D", "cor": True, "padrao": None},
@@ -72,7 +82,7 @@ def blocos(caminho):
 
 def shaders(raiz):
     saida = {"StandardMaterial3D": MATERIAL_COMUM}
-    for nome in ("coals", "env_pbr", "flame", "ground", "lamp_glass", "light_cone", "sky", "skyline", "stained_glass", "window"):
+    for nome in SHADERS:
         texto = (raiz / f"godot/shaders/{nome}.gdshader").read_text(encoding="utf-8")
         uniforms = {}
         for tipo, chave, dicas, padrao in re.findall(r"^(?:instance )?uniform (\w+) (\w+)\s*(?::\s*([^=;]+?))?\s*(?:=\s*([^;]+))?;", texto, re.M):
@@ -149,6 +159,25 @@ def malha(caminho):
             "cor_media": [round(c / vertices, 5) for c in cor] if vertices else None}
 
 
+def modelo(caminho):
+    """Partes, ossos e clipes de um GLB. Posições em metros, nos eixos da Godot."""
+    glb = Glb(caminho)
+    nos = glb.json["nodes"]
+    pais = {filho: no["name"] for no in nos for filho in no.get("children", [])}
+    partes = {}
+    for no in nos:
+        if "mesh" not in no:
+            continue
+        primitivas = glb.json["meshes"][no["mesh"]]["primitives"]
+        limites = [glb.json["accessors"][parte["attributes"]["POSITION"]] for parte in primitivas]
+        partes[no["name"]] = {"triangulos": sum(glb.json["accessors"][parte["indices"]]["count"] // 3 for parte in primitivas),
+                              "min_m": [min(a["min"][i] for a in limites) for i in range(3)], "max_m": [max(a["max"][i] for a in limites) for i in range(3)],
+                              "materiais": [glb.json["materials"][parte["material"]]["name"] for parte in primitivas if "material" in parte]}
+    ossos = {nos[i]["name"]: {"pai": pais.get(i), "posicao_m": nos[i].get("translation", [0.0] * 3), "giro": nos[i].get("rotation", [0.0, 0.0, 0.0, 1.0])} for pele in glb.json.get("skins", []) for i in pele["joints"]}
+    clipes = {a["name"]: round(max(glb.json["accessors"][s["input"]]["max"][0] for s in a["samplers"]), 6) for a in glb.json.get("animations", [])}
+    return {"partes": partes, "ossos": ossos, "clipes": clipes}
+
+
 def gravar(nome, dados):
     with open(DADOS / nome, "w", encoding="utf-8", newline="\n") as arquivo:
         json.dump(dados, arquivo, ensure_ascii=False, indent=1, sort_keys=True)
@@ -163,3 +192,4 @@ if __name__ == "__main__":
     gravar("ambiente.json", ambiente(pacote))
     gravar("praca_extra.json", praca_extra(pacote))
     gravar("malhas.json", {g.stem: malha(g) for g in sorted((pacote / "malhas_praca").glob("*.glb"))})
+    gravar("personagens.json", {nome: modelo(pacote / f"godot/assets/{arquivo}.glb") for nome, arquivo in MODELOS.items()})

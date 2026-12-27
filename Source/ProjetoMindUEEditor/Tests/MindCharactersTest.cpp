@@ -1,0 +1,227 @@
+#include "Animation/AnimSequence.h"
+#include "Data/MindCatalog.h"
+#include "Data/MindUnits.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Import/MindAssets.h"
+#include "Import/MindJson.h"
+#include "MeshDescription.h"
+#include "Tests/MindCheck.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	constexpr EAutomationTestFlags MindCharacterFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+
+	/** Um arquivo do original: onde os assets dele foram parar e o catálogo por onde o jogo os acha. */
+	struct FModel
+	{
+		const TCHAR* Key;
+		const TCHAR* Folder;
+		const TCHAR* Prefix;
+		const TCHAR* Catalog;
+	};
+	/** Osso solto que o exportador do Blender deixa nos arquivos de clipes. Nada está preso a ele. */
+	const FString Leftover = TEXT("neutral_bone");
+
+	const FModel Models[] = {
+		{ TEXT("hero"), TEXT("Hero/Meshes"), TEXT("SK_"), TEXT("Hero") },
+		{ TEXT("hero_anims"), TEXT("Hero/Animations"), TEXT("A_"), TEXT("Hero") },
+		{ TEXT("goblin_ladino"), TEXT("Goblin/Meshes"), TEXT("SK_"), TEXT("Goblin") },
+		{ TEXT("goblin_anims"), TEXT("Goblin/Animations"), TEXT("A_"), TEXT("Goblin") },
+		{ TEXT("weapons"), TEXT("Weapons"), TEXT("SM_"), TEXT("Weapons") },
+		{ TEXT("dummies"), TEXT("Dummies"), TEXT("SM_"), TEXT("Dummies") },
+	};
+
+	/** Compara as malhas, os ossos e os clipes importados com personagens.json, medido nos arquivos originais. */
+	class FCharacterCheck : public FMindCheck
+	{
+	public:
+		FMindLeaves ModelData(const FModel& Model) const { return FMindLeaves(Json->TryGetField(Model.Key)); }
+
+		void Check(const FModel& Model, FMindLeaves Data)
+		{
+			const FJsonObject& Source = *Json->GetObjectField(Model.Key);
+			const FString Folder = FString(TEXT("/Game/Mind/Characters/")) + Model.Folder;
+			const UMindCatalog* Catalog = MindAssets::Find<UMindCatalog>(FString(TEXT("/Game/Mind/Data/Catalogs/DA_")) + Model.Catalog);
+			const bool bClips = !Source.GetObjectField(TEXT("clipes"))->Values.IsEmpty();
+			const auto Listed = [&](const FString& Key, const UObject* Asset)
+			{
+				True(TEXT("no catálogo"), Catalog && Catalog->Items.FindRef(*Key) == Asset);
+			};
+
+			for (const auto& Part : Source.GetObjectField(TEXT("partes"))->Values)
+			{
+				const FString Key(*Part.Key);
+				if (bClips)
+				{
+					// o arquivo dos clipes só traz uma malha de enfeite
+					Data.Drop(TEXT("partes.") + Key);
+					continue;
+				}
+				Name = Model.Prefix + Key;
+				const FFacts* Actual = Facts(Folder / Name);
+				if (!Actual)
+				{
+					Fail(TEXT("não existe"));
+					continue;
+				}
+				const FString Path = TEXT("partes.") + Key;
+				Listed(Key, Actual->Asset);
+				Near(TEXT("triângulos"), Actual->Triangles, Data.Integer(Path + TEXT(".triangulos")), 0.0);
+				Near(TEXT("canto de menor coordenada"), Actual->Box.Min, MindUnits::Position(Data.Vector(Path + TEXT(".min_m"))), 0.01);
+				Near(TEXT("canto de maior coordenada"), Actual->Box.Max, MindUnits::Position(Data.Vector(Path + TEXT(".max_m"))), 0.01);
+				int32 Count = 0;
+				for (; Data.Has(FString::Printf(TEXT("%s.materiais.%d"), *Path, Count)); ++Count)
+				{
+					const FString Material = Data.Text(FString::Printf(TEXT("%s.materiais.%d"), *Path, Count));
+					True(TEXT("material ") + Material, Actual->Materials.Contains(TEXT("MI_") + Material));
+				}
+				Near(TEXT("quantidade de materiais"), Actual->Materials.Num(), Count, 0.0);
+			}
+
+			const USkeleton* Skeleton = MindAssets::Find<USkeleton>(FString::Printf(TEXT("/Game/Mind/Characters/%s/SKEL_%s"), Model.Catalog, Model.Catalog));
+			const FString Rig = FString(Model.Catalog) == TEXT("Hero") ? TEXT("HeroRig") : TEXT("Rig");
+			for (const auto& Bone : Source.GetObjectField(TEXT("ossos"))->Values)
+			{
+				const FString Key(*Bone.Key);
+				const FString Path = TEXT("ossos.") + Key;
+				Name = FString(Model.Key) + TEXT(", osso ") + Key;
+				const FReferenceSkeleton& Bones = Skeleton->GetReferenceSkeleton();
+				const int32 Index = Bones.FindBoneIndex(*Key);
+				if (Key == Leftover)
+				{
+					Data.Drop(Path);
+					continue;
+				}
+				if (Index == INDEX_NONE)
+				{
+					Fail(TEXT("não existe"));
+					continue;
+				}
+				const int32 Parent = Bones.GetParentIndex(Index);
+				const FString Expected = Data.Text(Path + TEXT(".pai"));
+				// no arquivo, a raiz ainda fica dentro de um objeto que não é osso
+				Same(TEXT("pai"), Parent == INDEX_NONE ? Rig : Bones.GetBoneName(Parent).ToString(), Expected);
+				const FTransform& Rest = Bones.GetRefBonePose()[Index];
+				Near(TEXT("posição"), Rest.GetLocation(), MindUnits::Position(Data.Vector(Path + TEXT(".posicao_m"))), 0.01);
+				Near(TEXT("giro"), Rest.GetRotation(), MindUnits::Rotation(Data.Quat(Path + TEXT(".giro"))), 1e-4);
+			}
+
+			for (const auto& Clip : Source.GetObjectField(TEXT("clipes"))->Values)
+			{
+				const FString Key(*Clip.Key);
+				Name = Model.Prefix + Key;
+				const UAnimSequence* Asset = MindAssets::Find<UAnimSequence>(Folder / Name);
+				if (!Asset)
+				{
+					Fail(TEXT("não existe"));
+					continue;
+				}
+				Listed(Key, Asset);
+				True(TEXT("esqueleto"), Asset->GetSkeleton() == Skeleton);
+				// a 48 quadros por segundo, só as viradas de 90 graus não caem num quadro inteiro
+				Near(TEXT("duração"), Asset->GetPlayLength(), Data.Number(TEXT("clipes.") + Key), 0.0045);
+			}
+			Finish(Data);
+		}
+
+		/** Asset que nenhum arquivo do original pede. */
+		void Leftovers(const FModel& Model)
+		{
+			Name = Model.Folder;
+			const FJsonObject& Source = *Json->GetObjectField(Model.Key);
+			const bool bClips = !Source.GetObjectField(TEXT("clipes"))->Values.IsEmpty();
+			const TSharedPtr<FJsonObject> Known = Source.GetObjectField(bClips ? TEXT("clipes") : TEXT("partes"));
+			for (const FString& Asset : MindAssets::NamesIn(FString(TEXT("/Game/Mind/Characters/")) + Model.Folder))
+			{
+				// a guarda de duas mãos nasce no script de importação, como nascia em godot/tools/post_import.gd
+				True(TEXT("sobra ") + Asset, Asset == TEXT("A_idle_two_hand") || Known->HasField(Asset.RightChop(FCString::Strlen(Model.Prefix))));
+			}
+		}
+
+		TSharedPtr<FJsonObject> Json = FMindJson::Load(TEXT("personagens.json"));
+
+	private:
+		struct FFacts
+		{
+			const UObject* Asset = nullptr;
+			int32 Triangles = 0;
+			FBox Box = FBox(ForceInit);
+			TArray<FString> Materials;
+		};
+
+		const FFacts* Facts(const FString& Path)
+		{
+			if (const FFacts* Known = Measured.Find(Path))
+			{
+				return Known;
+			}
+			const FMeshDescription* Source = nullptr;
+			FFacts Result;
+			const UObject* Asset = MindAssets::Find<UObject>(Path);
+			if (const USkeletalMesh* Skinned = Cast<USkeletalMesh>(Asset))
+			{
+				Result.Asset = Skinned;
+				Source = Skinned->GetMeshDescription(0);
+				for (const FSkeletalMaterial& Material : Skinned->GetMaterials())
+				{
+					Result.Materials.Add(GetNameSafe(Material.MaterialInterface));
+				}
+			}
+			else if (const UStaticMesh* Static = Cast<UStaticMesh>(Asset))
+			{
+				Result.Asset = Static;
+				Source = Static->GetMeshDescription(0);
+				for (const FStaticMaterial& Material : Static->GetStaticMaterials())
+				{
+					Result.Materials.Add(GetNameSafe(Material.MaterialInterface));
+				}
+			}
+			if (!Source)
+			{
+				return nullptr;
+			}
+			Result.Triangles = Source->Triangles().Num();
+			Result.Box = Source->ComputeBoundingBox();
+			return &Measured.Add(Path, Result);
+		}
+
+		TMap<FString, FFacts> Measured;
+	};
+}
+
+/** Herói, goblin, armas e bonecos: partes, ossos na pose de descanso e clipes. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindCharacterModelsTest, "ProjetoMind.Personagens.Modelos", MindCharacterFlags)
+bool FMindCharacterModelsTest::RunTest(const FString&)
+{
+	FCharacterCheck Check;
+	for (const FModel& Model : Models)
+	{
+		Check.Check(Model, Check.ModelData(Model));
+		Check.Leftovers(Model);
+	}
+	Check.Report(*this);
+	AddInfo(FString::Printf(TEXT("%d valores conferidos"), Check.NumValues));
+	return true;
+}
+
+/** Teste do teste: com um único valor trocado por vez, a comparação tem de reclamar todas as vezes. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindCharacterSensitivityTest, "ProjetoMind.Personagens.PercebeCadaValor", MindCharacterFlags)
+bool FMindCharacterSensitivityTest::RunTest(const FString&)
+{
+	FCharacterCheck Check;
+	int32 Changed = 0;
+	for (const FModel& Model : Models)
+	{
+		const bool bClips = !Check.Json->GetObjectField(Model.Key)->GetObjectField(TEXT("clipes"))->Values.IsEmpty();
+		const auto Skip = [&](const FString& Key) { return bClips && (Key.StartsWith(TEXT("partes.")) || Key.StartsWith(TEXT("ossos.") + Leftover)); };
+		Changed += Check.TryEachValue(*this, Model.Key, Check.ModelData(Model), [&](const FMindLeaves& Wrong) { Check.Check(Model, Wrong); }, Skip);
+	}
+	TestTrue(TEXT("trocou valores"), Changed > 1000);
+	AddInfo(FString::Printf(TEXT("%d valores trocados, um por vez"), Changed));
+	return true;
+}
+
+#endif

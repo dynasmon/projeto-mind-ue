@@ -1,0 +1,68 @@
+#include "Combat/MindTarget.h"
+
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+
+void UMindTarget::BeginPlay()
+{
+	Super::BeginPlay();
+	GetWorld()->GetSubsystem<UMindTargets>()->All.Add(this);
+}
+
+void UMindTarget::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (UMindTargets* Targets = GetWorld()->GetSubsystem<UMindTargets>())
+	{
+		Targets->All.RemoveSingleSwap(this);
+	}
+	Super::EndPlay(Reason);
+}
+
+FVector UMindTarget::GetFeet() const
+{
+	return GetOwner()->GetActorLocation() - FVector(0.0, 0.0, OriginHeight);
+}
+
+FVector UMindTarget::GetHitPoint(const FVector& From) const
+{
+	const FVector Center = GetCenter();
+	FVector Out = From - Center;
+	Out.Z = FMath::Clamp(Out.Z, -35.0, 35.0);
+	return Center + Out.GetSafeNormal() * (Shape.Skin + 2.0);
+}
+
+void UMindTarget::Strike(const FMindBlow& Blow)
+{
+	if (!bAlive)
+	{
+		return;
+	}
+	Hp = FMath::Max(0, Hp - Blow.Damage);
+	bAlive = Hp > 0;
+	OnStruck.ExecuteIfBound(Blow);
+	if (!bAlive)
+	{
+		OnDied.Broadcast(*this);
+	}
+}
+
+void UMindTarget::Restore()
+{
+	Hp = MaxHp;
+	bAlive = true;
+	Height = LiftSpeed = 0.0;
+	OnRestored.Broadcast(*this);
+}
+
+TArray<UMindTarget*, TInlineAllocator<16>> UMindTargets::Alive(const UWorld& World)
+{
+	TArray<UMindTarget*, TInlineAllocator<16>> Result;
+	for (UMindTarget* Target : World.GetSubsystem<UMindTargets>()->All)
+	{
+		if (Target->bAlive)
+		{
+			Result.Add(Target);
+		}
+	}
+	return Result;
+}

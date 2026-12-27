@@ -43,6 +43,96 @@
    "tipo": "sampler2D"
   }
  },
+ "res://shaders/dummy.gdshader": {
+  "absorb": {
+   "cor": false,
+   "padrao": 0.4,
+   "tipo": "float"
+  },
+  "albedo_tex": {
+   "cor": true,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "arm_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "dissolve": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "ember": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    0.24,
+    0.06,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "eyes": {
+   "cor": false,
+   "padrao": 0.35,
+   "tipo": "float"
+  },
+  "flash": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "flash_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "noise_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "normal_strength": {
+   "cor": false,
+   "padrao": 1.0,
+   "tipo": "float"
+  },
+  "normal_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "tint": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "use_palette": {
+   "cor": false,
+   "padrao": false,
+   "tipo": "bool"
+  },
+  "uv_scale": {
+   "cor": false,
+   "padrao": [
+    1.0,
+    1.0
+   ],
+   "tipo": "vec2"
+  }
+ },
  "res://shaders/env_pbr.gdshader": {
   "albedo_tex": {
    "cor": true,
@@ -219,6 +309,220 @@
    "tipo": "vec4"
   }
  },
+ "res://shaders/hero_cloth.gdshader": {
+  "absorb": {
+   "cor": false,
+   "padrao": 0.35,
+   "tipo": "float"
+  },
+  "albedo_tex": {
+   "cor": true,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "backlight_amount": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "flash": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "flash_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "lining": {
+   "cor": true,
+   "padrao": [
+    0.25,
+    0.02,
+    0.03,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "metallic_mul": {
+   "cor": false,
+   "padrao": 1.0,
+   "tipo": "float"
+  },
+  "normal_strength": {
+   "cor": false,
+   "padrao": 1.0,
+   "tipo": "float"
+  },
+  "normal_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "orm_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "rim_amount": {
+   "cor": false,
+   "padrao": 0.15,
+   "tipo": "float"
+  },
+  "roughness_mul": {
+   "cor": false,
+   "padrao": 1.0,
+   "tipo": "float"
+  },
+  "specular": {
+   "cor": false,
+   "padrao": 0.5,
+   "tipo": "float"
+  },
+  "tint": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "use_lining": {
+   "cor": false,
+   "padrao": false,
+   "tipo": "bool"
+  },
+  "uv_scale": {
+   "cor": false,
+   "padrao": 1.0,
+   "tipo": "float"
+  },
+  "wet_rough": {
+   "cor": false,
+   "padrao": 0.42,
+   "tipo": "float"
+  }
+ },
+ "res://shaders/hero_hair.gdshader": {
+  "albedo_tex": {
+   "cor": true,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "aniso": {
+   "cor": false,
+   "padrao": 0.75,
+   "tipo": "float"
+  },
+  "flash": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "flash_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "normal_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "roughness_base": {
+   "cor": false,
+   "padrao": 0.42,
+   "tipo": "float"
+  },
+  "scissor": {
+   "cor": false,
+   "padrao": 0.38,
+   "tipo": "float"
+  },
+  "tex_size": {
+   "cor": false,
+   "padrao": [
+    2048.0,
+    2048.0
+   ],
+   "tipo": "vec2"
+  },
+  "tint": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  }
+ },
+ "res://shaders/hero_skin.gdshader": {
+  "albedo_tex": {
+   "cor": true,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "flash": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "flash_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "normal_strength": {
+   "cor": false,
+   "padrao": 0.8,
+   "tipo": "float"
+  },
+  "normal_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "orm_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "sss": {
+   "cor": false,
+   "padrao": 0.3,
+   "tipo": "float"
+  },
+  "tint": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  }
+ },
  "res://shaders/lamp_glass.gdshader": {
   "energy": {
    "cor": false,
@@ -266,6 +570,150 @@
    "cor": false,
    "padrao": 0.1,
    "tipo": "float"
+  }
+ },
+ "res://shaders/monster.gdshader": {
+  "albedo_tex": {
+   "cor": true,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "aura": {
+   "cor": true,
+   "padrao": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tipo": "vec4"
+  },
+  "desaturate": {
+   "cor": false,
+   "padrao": 0.25,
+   "tipo": "float"
+  },
+  "dissolve": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "flash": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "flash_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "glow_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    0.25,
+    0.06,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "height": {
+   "cor": false,
+   "padrao": 2.0,
+   "tipo": "float"
+  },
+  "noise_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "normal_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "orm_tex": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "paint": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "paint_color": {
+   "cor": true,
+   "padrao": [
+    0.42,
+    0.02,
+    0.03,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "shadow_color": {
+   "cor": true,
+   "padrao": [
+    0.3,
+    0.36,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "tint": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "use_palette": {
+   "cor": false,
+   "padrao": false,
+   "tipo": "bool"
+  }
+ },
+ "res://shaders/monster_eye.gdshader": {
+  "dissolve": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "energy": {
+   "cor": false,
+   "padrao": 7.0,
+   "tipo": "float"
+  },
+  "eyes": {
+   "cor": false,
+   "padrao": 0.6,
+   "tipo": "float"
+  },
+  "glow_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    0.35,
+    0.05,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "tex": {
+   "cor": true,
+   "padrao": null,
+   "tipo": "sampler2D"
   }
  },
  "res://shaders/sky.gdshader": {
@@ -394,6 +842,43 @@
   },
   "tex": {
    "cor": true,
+   "padrao": null,
+   "tipo": "sampler2D"
+  }
+ },
+ "res://shaders/weapon.gdshader": {
+  "charge": {
+   "cor": false,
+   "padrao": 0.15,
+   "tipo": "float"
+  },
+  "detail_normal": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "detail_orm": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "dissolve": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "rune_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    0.06,
+    0.1,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "runes_tex": {
+   "cor": false,
    "padrao": null,
    "tipo": "sampler2D"
   }
