@@ -6,6 +6,7 @@
 #include "Data/MindUnits.h"
 #include "Dom/JsonObject.h"
 #include "Engine/World.h"
+#include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
@@ -125,6 +126,10 @@ void UMindPhotoSubsystem::Place(const FView& View)
 		if (APawn* Pawn = Player->GetPawn())
 		{
 			Pawn->SetActorHiddenInGame(true);
+		}
+		if (AHUD* Panel = Player->GetHUD())
+		{
+			Panel->bShowHUD = false;
 		}
 	}
 }
