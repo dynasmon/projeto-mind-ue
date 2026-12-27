@@ -121,7 +121,9 @@ switch ($Acao) {
 		Update-Modulo
 		$destino = Join-Path $raiz "Builds\$Config"
 		$registro = Join-Path $raiz "Saved\Logs\Mind-empacotar-$Config.log"
-		& "$motor\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$projeto" -noP4 -platform=Win64 "-clientconfig=$Config" -build -skipbuildeditor -cook -stage -pak -package -archive "-archivedirectory=$destino" -unattended -utf8output *> $registro
+		# os símbolos de depuração (230 MB) só servem para investigar: na versão final ficam em Binaries\Win64, fora do pacote
+		$extras = @(if ($Config -eq 'Shipping') { '-nodebuginfo' })
+		& "$motor\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$projeto" -noP4 -platform=Win64 "-clientconfig=$Config" -build -skipbuildeditor -cook -stage -pak -package -archive "-archivedirectory=$destino" @extras -unattended -utf8output *> $registro
 		$codigo = $LASTEXITCODE
 		if ($codigo -ne 0) {
 			Get-Content -Encoding Unicode $registro | Select-String -Pattern 'error|ERROR|Error:' | Select-Object -First 20

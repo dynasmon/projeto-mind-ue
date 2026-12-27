@@ -12,6 +12,13 @@ namespace
 	double Speed(const FMindArena& Arena) { return Arena.Hero->GetVelocity().Size2D(); }
 	EMindPlayerState State(const FMindArena& Arena) { return Arena.Hero->Movement().GetState(); }
 
+	/** Corre para onde o direcional aponta. */
+	void Hold(FMindArena& Arena, double Forward, double Right)
+	{
+		Arena.Hold(Forward, Right);
+		Arena.Hero->Movement().bWishRun = true;
+	}
+
 	/** O mesmo valor em todas as taxas de quadros. */
 	void CheckSame(FAutomationTestBase& Test, const TArray<double>& Values, double Tolerance, const TCHAR* What)
 	{
@@ -86,6 +93,55 @@ bool FMindWalkTest::RunTest(const FString&)
 	}
 	CheckSame(*this, Started, 1.0, TEXT("distância da arrancada, em cm"));
 	CheckSame(*this, Braked, 1.0, TEXT("distância da freada, em cm"));
+	return true;
+}
+
+/** O corpo se inclina com a aceleração. No original, a 240 quadros por segundo ele quase não inclinava e tremia. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindLeanTest, "ProjetoMind.Movimento.Inclinacao", MindGameTestFlags)
+bool FMindLeanTest::RunTest(const FString&)
+{
+	TArray<double> Ahead, Aside;
+	for (const double Rate : MindTestRates)
+	{
+		FMindArena Arena(*this, Rate);
+		// quanto a cabeça sai da vertical, em graus, nos eixos do corpo: X para a frente, Y para a direita
+		const auto Lean = [&]
+		{
+			const FVector Up = Arena.Hero->GetMesh()->GetRelativeRotation().Quaternion().GetUpVector();
+			return FVector2D(FMath::RadiansToDegrees(FMath::Asin(Up.X)), FMath::RadiansToDegrees(FMath::Asin(Up.Y)));
+		};
+		Arena.Reset(FVector(0.0, 1800.0, 0.0));
+		Arena.Near(Lean().Size(), 0.0, 0.1, TEXT("parado, o corpo fica em pé"));
+		Hold(Arena, 1.0, 0.0);
+		double Front = 0.0;
+		for (int32 Frame = 0; Frame < FMath::RoundToInt32(0.5 * Rate); ++Frame)
+		{
+			Arena.Step();
+			Front = FMath::Max(Front, Lean().X);
+		}
+		Hold(Arena, 0.0, 1.0);
+		double Side = 0.0, Last = Lean().Y, Way = 0.0;
+		int32 Turns = 0;
+		for (int32 Frame = 0; Frame < FMath::RoundToInt32(0.6 * Rate); ++Frame)
+		{
+			Arena.Step();
+			const double Now = Lean().Y;
+			Side = FMath::Max(Side, FMath::Abs(Now));
+			if (FMath::Abs(Now - Last) > 0.001)
+			{
+				Turns += (Now - Last) * Way < 0.0;
+				Way = Now - Last;
+			}
+			Last = Now;
+		}
+		Arena.Check(Front > 3.0, TEXT("arranca inclinado para a frente"), FString::SanitizeFloat(Front));
+		Arena.Check(Side > 3.0, TEXT("inclina para o lado na troca de direção"), FString::SanitizeFloat(Side));
+		Arena.Check(Turns <= 3, TEXT("inclina e volta sem tremer"), FString::FromInt(Turns));
+		Ahead.Add(Front);
+		Aside.Add(Side);
+	}
+	CheckSame(*this, Ahead, 0.5, TEXT("inclinação na arrancada, em graus"));
+	CheckSame(*this, Aside, 0.5, TEXT("inclinação na troca de lado, em graus"));
 	return true;
 }
 
