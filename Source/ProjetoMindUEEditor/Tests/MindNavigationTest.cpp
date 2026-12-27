@@ -52,6 +52,18 @@ namespace
 			}
 		}
 
+		/** Deixa esta parte da praça fora da comparação. */
+		void Forget(const FBox2D& Part)
+		{
+			for (int32 Index = 0; Index < Heights.Num(); ++Index)
+			{
+				if (Part.IsInside(FVector2D(Origin.X + Index % Size.X * Step, Origin.Y + Index / Size.X * Step)))
+				{
+					Heights[Index].Reset();
+				}
+			}
+		}
+
 		/** Dos pontos daqui, a parte que também é chão em `Other`, com esta folga em células para os lados. */
 		double Agreement(const FWalkable& Other, int32 Slack) const
 		{
@@ -215,6 +227,25 @@ bool FMindPlazaNavigationTest::RunTest(const FString&)
 		Shifted.Add(Corners);
 	}
 	Ours.Add(*Mesh, Expected);
+	// os lados da escadaria têm outra forma aqui, a que se vê: quem está na calçada sobe por eles
+	const auto ForgetSides = [](FWalkable& Floor)
+	{
+		for (const double Side : { -1.0, 1.0 })
+		{
+			const FVector2D Corner(Side * 1350.0, -1870.0);
+			Floor.Forget(FBox2D(Corner - FVector2D(300.0, 190.0), Corner + FVector2D(300.0, 190.0)));
+		}
+	};
+	ForgetSides(Original);
+	ForgetSides(Shifted);
+	ForgetSides(Ours);
+	for (const double Side : { -1.0, 1.0 })
+	{
+		FNavLocation Foot, Top;
+		const bool bBoth = Mesh->ProjectPoint(FVector(Side * 1590.0, -1930.0, 16.0), Foot, FVector(30.0, 30.0, 60.0)) && Mesh->ProjectPoint(FVector(Side * 1290.0, -1930.0, 40.0), Top, FVector(30.0, 30.0, 60.0));
+		const FPathFindingResult Up = bBoth ? Navigation->FindPathSync(FPathFindingQuery(nullptr, *Mesh, Foot.Location, Top.Location)) : FPathFindingResult();
+		TestTrue(TEXT("da calçada se sobe direto pelo lado da escadaria"), Up.IsSuccessful() && !Up.IsPartial() && Up.Path->GetLength() < 450.0);
+	}
 	const double Lost = 1.0 - Original.Agreement(Ours, 1), Extra = 1.0 - Ours.Agreement(Original, 1);
 	TestTrue(FString::Printf(TEXT("%.2f%% do chão original não é andável aqui: %s"), 100.0 * Lost, *Original.Missing(Ours, 1)), Lost < 0.005);
 	TestTrue(FString::Printf(TEXT("%.2f%% do chão andável não é do original: %s"), 100.0 * Extra, *Ours.Missing(Original, 1)), Extra < 0.005);
@@ -265,6 +296,7 @@ bool FMindPlazaNavigationTest::RunTest(const FString&)
 	}
 	FWalkable Broad(Expected);
 	Broad.Add(*Wide, Expected);
+	ForgetSides(Broad);
 	TestTrue(TEXT("a malha dos orks fica dentro da dos goblins"), Broad.Agreement(Ours, 1) > 0.995 && Broad.Area() < Ours.Area());
 	FNavLocation Goal;
 	TestTrue(TEXT("o jogador começa onde um ork pode chegar"), Wide->ProjectPoint(Player, Goal, FVector(10.0, 10.0, 100.0)));

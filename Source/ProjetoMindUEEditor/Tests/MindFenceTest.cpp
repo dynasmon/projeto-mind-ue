@@ -142,4 +142,58 @@ bool FMindPlazaGroundTest::RunTest(const FString&)
 	return TestTrue(TEXT("há onde pisar"), NumSteps > 5000);
 }
 
+/** Na escadaria se anda numa rampa, mas os pés e os corpos caídos ficam nos degraus que se veem. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaStepsTest, "ProjetoMind.Praca.Degraus", MindFenceFlags)
+bool FMindPlazaStepsTest::RunTest(const FString&)
+{
+	const UWorld* World = MindPlaza::Open(*this);
+	TArray<FString> Errors;
+	const AMindRain* Rain = Cast<AMindRain>(MindPlaza::Actors(World, Errors).FindRef(TEXT("Ambiente/Chuva")));
+	if (!TestTrue(TEXT("há o mapa de alturas no nível"), Rain && Rain->Heights))
+	{
+		return false;
+	}
+	const MindPlaza::FHeights Heights(*Rain);
+	const auto Floor = [World](const FVector& At, ECollisionChannel Channel, double Radius = 0.0)
+	{
+		FHitResult Hit;
+		const FVector Down(0.0, 0.0, 150.0);
+		World->SweepSingleByChannel(Hit, At + Down, At - Down, FQuat::Identity, Channel, FCollisionShape::MakeSphere(static_cast<float>(Radius)));
+		return Hit.bBlockingHit ? Hit.ImpactPoint.Z : -1000.0;
+	};
+	double WorstFeet = 0.0;
+	double WorstBody = 0.0;
+	double Between = 0.0;
+	double Highest = 0.0;
+	int32 NumPlaces = 0;
+	// do pé da escadaria ao adro, com os dois lados; antes dela há a base das estátuas e a quina redonda da guia
+	for (double Y = -1785.0; Y > -2060.0; Y -= 5.0)
+	{
+		// ao lado do adro já é a base das torres
+		const double Wide = Y > -2005.0 ? 1540.0 : 1360.0;
+		for (double X = -Wide; X <= Wide; X += 20.0)
+		{
+			const FVector At(X, Y, 0.0);
+			const double Seen = Heights.At(At);
+			// na quina o mapa mistura os dois degraus
+			if (FMath::Abs(Heights.At(At + FVector(0.0, 9.0, 0.0)) - Seen) > 1.0 || FMath::Abs(Heights.At(At - FVector(0.0, 9.0, 0.0)) - Seen) > 1.0 || Seen > 85.0)
+			{
+				continue;
+			}
+			++NumPlaces;
+			Highest = FMath::Max(Highest, Seen);
+			WorstFeet = FMath::Max(WorstFeet, FMath::Abs(Floor(At, ECC_WorldStatic) - Seen));
+			WorstBody = FMath::Max(WorstBody, FMath::Abs(Floor(At, ECC_PhysicsBody) - Seen));
+			Between = FMath::Max(Between, FMath::Abs(Floor(At, ECC_Pawn) - Seen));
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d valores do mapa até %.0f cm: os pés erram no máximo %.1f cm, os corpos %.1f cm; a rampa em que se anda, %.1f cm"), NumPlaces, Highest, WorstFeet, WorstBody, Between));
+	TestTrue(TEXT("a escadaria inteira foi conferida"), NumPlaces > 4000 && Highest > 75.0);
+	TestTrue(TEXT("os pés ficam no degrau que se vê"), WorstFeet < 2.5);
+	TestTrue(TEXT("os corpos ficam no degrau que se vê"), WorstBody < 2.5);
+	// a maior diferença é nos fundos do segundo degrau, ao lado da torre; no original eram 64 cm
+	TestTrue(TEXT("quem anda continua numa rampa, rente aos degraus"), Between > 4.0 && Between < 20.0);
+	return true;
+}
+
 #endif

@@ -76,7 +76,9 @@ namespace
 				Objects.Add(Object->AsObject()->GetStringField(TEXT("nome")), Object);
 			}
 			Extra = FMindJson::Load(TEXT("praca_extra.json"));
-			Moved = FMindJson::Load(TEXT("praca_ajustes.json"))->GetObjectField(TEXT("mudou_de_lugar_cm"));
+			const TSharedPtr<FJsonObject> Ours = FMindJson::Load(TEXT("praca_ajustes.json"));
+			Moved = Ours->GetObjectField(TEXT("mudou_de_lugar_cm"));
+			Reshaped = Ours->GetObjectField(TEXT("outra_forma"));
 			Meshes = FMindJson::Load(TEXT("malhas.json"));
 			const TSharedPtr<FJsonObject> Lighting = FMindJson::Load(TEXT("iluminacao.json"));
 			Reference = Lighting->GetObjectField(TEXT("referencia_m"));
@@ -88,6 +90,12 @@ namespace
 
 		FMindLeaves DataOf(const FString& Key) const { return FMindLeaves(Objects.FindRef(Key)); }
 		FMindLeaves ExtraOf(const FString& Key) const { return FMindLeaves(Extra->TryGetField(Key)); }
+
+		/** Medida do original que praca_ajustes.json troca. */
+		bool IsReplaced(const FString& Object, const FString& Key) const
+		{
+			return Reshaped->HasField(Object) && Key.StartsWith(TEXT("colisao.")) && Key != TEXT("colisao.forma") && Key != TEXT("colisao.camadas");
+		}
 
 		void Check(FMindLeaves Data, FMindLeaves More)
 		{
@@ -165,6 +173,10 @@ namespace
 			{
 				NumSkipped += HasNoPlace(Name, Key) ? More.Drop(Key) : 0;
 			}
+			for (const FString& Key : Data.Keys())
+			{
+				NumSkipped += IsReplaced(Name, Key) ? Data.Drop(Key) : 0;
+			}
 			Finish(Data);
 			Finish(More);
 		}
@@ -174,6 +186,7 @@ namespace
 		TSharedPtr<FJsonObject> Extra;
 		/** De praca_ajustes.json: o que não está onde o original o põe. */
 		TSharedPtr<FJsonObject> Moved;
+		TSharedPtr<FJsonObject> Reshaped;
 		/** De iluminacao.json: distância de referência, expoente da queda e reforço na neblina de cada tipo de luz. */
 		TSharedPtr<FJsonObject> Reference;
 		TSharedPtr<FJsonObject> Soft;
@@ -217,14 +230,14 @@ namespace
 				if (Pair.Key.StartsWith(Name + TEXT("/")))
 				{
 					++Shapes;
-					Responses(Cast<ABlockingVolume>(Pair.Value), Layers);
+					Responses(Cast<ABlockingVolume>(Pair.Value), Layers, Pair.Key);
 				}
 			}
 			True(TEXT("corpo com formas"), Shapes > 0);
 		}
 
 		/** Camadas do original: 1 = mundo, 8 = câmera, 16 = parede em que dá para se agarrar. */
-		void Responses(const ABlockingVolume* Volume, int32 Layers)
+		void Responses(const ABlockingVolume* Volume, int32 Layers, const FString& Shape)
 		{
 			if (!Volume)
 			{
@@ -234,7 +247,10 @@ namespace
 			const UBrushComponent* Brush = Volume->GetBrushComponent();
 			const auto Blocks = [Brush](ECollisionChannel Channel) { return Brush->GetCollisionResponseToChannel(Channel) == ECR_Block; };
 			True(TEXT("colisão ligada"), Brush->GetCollisionEnabled() == ECollisionEnabled::QueryAndPhysics);
-			True(TEXT("segura os corpos (camada 1)"), Blocks(ECC_Pawn) == bool(Layers & 1) && Blocks(ECC_Visibility) == bool(Layers & 1) && Blocks(ECC_PhysicsBody) == bool(Layers & 1));
+			// na guia e na escadaria se anda numa rampa invisível; os corpos caídos e os pés ficam no que se vê
+			const bool bRamp = Shape.StartsWith(TEXT("Colisao/RampaMeioFio")) || Shape == TEXT("Colisao/Escadaria");
+			True(TEXT("segura os corpos (camada 1)"), Blocks(ECC_Pawn) == bool(Layers & 1) && Blocks(ECC_Visibility) == bool(Layers & 1));
+			True(TEXT("segura os caídos e os pés"), Blocks(ECC_PhysicsBody) == (bool(Layers & 1) && !bRamp) && Blocks(ECC_WorldStatic) == (bool(Layers & 1) && !bRamp));
 			True(TEXT("segura a câmera (camada 8)"), Blocks(ECC_Camera) == bool(Layers & 8));
 			True(TEXT("parede agarrável (camada 16)"), Blocks(ECC_GameTraceChannel1) == bool(Layers & 16));
 			True(TEXT("camadas conhecidas"), (Layers & ~(1 | 8 | 16)) == 0);
@@ -242,7 +258,7 @@ namespace
 
 		void Collision(const ABlockingVolume* Volume, FMindLeaves& Data, const FTransform& Transform)
 		{
-			Responses(Volume, Data.Integer(TEXT("colisao.camadas")));
+			Responses(Volume, Data.Integer(TEXT("colisao.camadas")), Name);
 			const UBodySetup* Setup = Volume ? Volume->GetBrushComponent()->BrushBodySetup : nullptr;
 			if (!Setup || Setup->AggGeom.ConvexElems.Num() != 1 || Setup->AggGeom.GetElementCount() != 1)
 			{
@@ -257,6 +273,8 @@ namespace
 			}
 			TArray<FVector> Expected;
 			const FString Shape = Data.Text(TEXT("colisao.forma"));
+			const bool bOurs = Reshaped->HasField(Name);
+			FMindLeaves Ours(bOurs ? Reshaped->TryGetField(Name) : nullptr);
 			if (Shape == TEXT("BoxShape3D"))
 			{
 				const FVector Size = Data.Vector(TEXT("colisao.unreal_tamanho_cm"));
@@ -268,9 +286,11 @@ namespace
 			}
 			else if (Shape == TEXT("ConvexPolygonShape3D"))
 			{
-				for (int32 Index = 0; Data.Has(FString::Printf(TEXT("colisao.pontos.%d.0"), Index)); ++Index)
+				FMindLeaves& From = bOurs ? Ours : Data;
+				const TCHAR* const List = bOurs ? TEXT("pontos") : TEXT("colisao.pontos");
+				for (int32 Index = 0; From.Has(FString::Printf(TEXT("%s.%d.0"), List, Index)); ++Index)
 				{
-					Expected.Add(MindUnits::Position(Data.Vector(FString::Printf(TEXT("colisao.pontos.%d"), Index))));
+					Expected.Add(MindUnits::Position(From.Vector(FString::Printf(TEXT("%s.%d"), List, Index))));
 				}
 			}
 			else if (Shape == TEXT("CylinderShape3D"))
@@ -549,7 +569,7 @@ bool FMindPlazaSensitivityTest::RunTest(const FString&)
 	{
 		const FString& Object = Pair.Key;
 		const FMindLeaves Data = Check.DataOf(Object), More = Check.ExtraOf(Object);
-		Changed += Check.TryEachValue(*this, Object, Data, [&](const FMindLeaves& Wrong) { Check.Check(Wrong, More); }, [](const FString&) { return false; });
+		Changed += Check.TryEachValue(*this, Object, Data, [&](const FMindLeaves& Wrong) { Check.Check(Wrong, More); }, [&](const FString& Key) { return Check.IsReplaced(Object, Key); });
 		Changed += Check.TryEachValue(*this, Object, More, [&](const FMindLeaves& Wrong) { Check.Check(Data, Wrong); }, [&](const FString& Key) { return HasNoPlace(Object, Key); });
 	}
 	// e as nossas escolhas para as luzes, em iluminacao.json

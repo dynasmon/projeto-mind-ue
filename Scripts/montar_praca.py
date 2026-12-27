@@ -26,6 +26,8 @@ VISTA = dados("vistas.json")["largo"]
 # até onde se anda, em cm: o fundo dos becos dos dois lados, os portões ao lado da catedral e o portão do sul
 FUNDO_DOS_BECOS, FUNDO_NORTE, FUNDO_SUL = 2120, -2520, 2500
 PERFIS = {1: "Praca", 9: "PracaCamera", 25: "PracaParede"}
+# rampas invisíveis em que se anda; o que se vê ali é a guia e a escadaria
+RAMPAS = ("Colisao/RampaMeioFio", "Colisao/Escadaria")
 # formas que a Godot gera por código: plano do chão, quadro da chama e tronco de cone dos feixes
 PRIMITIVAS = {"PlaneMesh": f"{MALHAS}/SM_ground_plane", "QuadMesh": "/Engine/BasicShapes/Plane", "CylinderMesh": f"{MALHAS}/SM_light_cone"}
 # grupos sem conteúdo próprio viram pastas; a chuva e os respingos são um ator só, feito em chuva()
@@ -133,7 +135,7 @@ def luz(objeto):
 
 
 def colisao(objeto):
-    forma = objeto["colisao"]
+    forma = {**objeto["colisao"], **AJUSTES["outra_forma"].get(objeto["nome"], {})}
     ator = nascer(objeto, unreal.BlockingVolume)
     if forma["forma"] == "BoxShape3D":
         praca.set_box(ator, unreal.Vector(*forma["unreal_tamanho_cm"]))
@@ -141,7 +143,7 @@ def colisao(objeto):
         praca.set_cylinder(ator, forma["raio_m"], forma["altura_m"])
     else:
         praca.set_convex(ator, [unreal.Vector(*ponto) for ponto in forma["pontos"]])
-    ator.brush_component.set_collision_profile_name(PERFIS[forma["camadas"]])
+    ator.brush_component.set_collision_profile_name("PracaRampa" if objeto["nome"].startswith(RAMPAS) else PERFIS[forma["camadas"]])
     return ator
 
 
@@ -242,6 +244,15 @@ def calcada():
     return ator
 
 
+def degraus():
+    """Os degraus que se veem na escadaria, só para os corpos caídos e os pés."""
+    for numero, (alto, metade, frente, fundo) in enumerate(AJUSTES["degraus"]["degraus_m"], 1):
+        degrau = avulso(unreal.BlockingVolume, f"Degrau{numero}", (0, (fundo + frente) / 2 * CM, alto / 2 * CM))
+        praca.set_box(degrau, unreal.Vector(2 * metade * CM, (frente - fundo) * CM, alto * CM))
+        degrau.brush_component.set_collision_profile_name("PracaDegrau")
+        ajustar(degrau.brush_component, can_ever_affect_navigation=False)
+
+
 def cerca():
     """No original dá para sair da praça: os portões ao lado da catedral não têm colisão e, de salto em salto pelas paredes, passa-se por cima
     dos muros. Aqui o que sobra entre os prédios é maciço até onde ninguém chega, e uma cerca segura quem subir nos telhados."""
@@ -287,6 +298,7 @@ for objeto in OBJETOS:
         ator.attach_to_actor(pai, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
     feitos[objeto["nome"]] = ator
 ambiente()
+degraus()
 cerca()
 chuva(feitos, calcada())
 mundo = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
