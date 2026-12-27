@@ -290,11 +290,16 @@ void UMindRehearsal::Tick(float DeltaTime)
 #endif
 	if (Wait > 0)
 	{
-		// o primeiro lugar já vale enquanto a luz assenta; o teclado de verdade não atrapalha o roteiro
-		if (Wait-- == SettleFrames && Steps[0]->HasField(TEXT("lugar")))
+		if (Wait-- == SettleFrames)
 		{
-			Play(*Steps[0]);
+			// o teclado de verdade não atrapalha o roteiro
 			GetWorld()->GetFirstPlayerController()->SetActorTickEnabled(bKeyboard);
+			LookTo = Hero->View;
+			// o primeiro lugar já vale enquanto a luz assenta
+			if (Steps[0]->HasField(TEXT("lugar")))
+			{
+				Play(*Steps[0]);
+			}
 		}
 		return;
 	}

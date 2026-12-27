@@ -5,7 +5,9 @@
 #include "Core/MindPresentation.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Fx/MindFx.h"
 #include "Horde/MindSkirmish.h"
+#include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
 #include "Player/MindPlayerController.h"
 #include "TimerManager.h"
@@ -46,10 +48,21 @@ void AMindGameMode::StartPlay()
 		Presentation.Follow(*Hero);
 		Hero->OnDied.AddUObject(this, &AMindGameMode::HandleHeroDied);
 		Start = Hero->GetFeet();
+		StartYaw = Hero->GetActorRotation().Yaw;
+		PlaceAtStart(*Hero);
 	}
 	UMindLoading& Loading = *GetWorld()->GetSubsystem<UMindLoading>();
 	Loading.OnOver.AddUObject(&Presentation, &UMindPresentation::StartAmbience);
 	Loading.Begin();
+}
+
+void AMindGameMode::PlaceAtStart(AMindHero& Hero) const
+{
+	Hero.PlaceAt(Start, StartYaw);
+	if (const APlayerController* Player = Cast<APlayerController>(Hero.GetController()))
+	{
+		CastChecked<AMindCameraManager>(Player->PlayerCameraManager)->Snap();
+	}
 }
 
 /** Sem a tela de resultado, que é da Fase 7: a luta termina e o herói volta ao começo. */
@@ -63,7 +76,8 @@ void AMindGameMode::HandleHeroDied()
 		if (AMindHero* Hero = Skirmish.GetHero())
 		{
 			Hero->Revive();
-			Hero->PlaceAt(Start, Hero->View.Yaw);
+			PlaceAtStart(*Hero);
+			GetWorld()->GetSubsystem<UMindFx>()->Clear();
 		}
 	}), ReturnDelay, false);
 }
