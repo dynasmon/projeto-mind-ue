@@ -76,6 +76,7 @@ namespace
 				Objects.Add(Object->AsObject()->GetStringField(TEXT("nome")), Object);
 			}
 			Extra = FMindJson::Load(TEXT("praca_extra.json"));
+			Moved = FMindJson::Load(TEXT("praca_ajustes.json"))->GetObjectField(TEXT("mudou_de_lugar_cm"));
 			Meshes = FMindJson::Load(TEXT("malhas.json"));
 			const TSharedPtr<FJsonObject> Lighting = FMindJson::Load(TEXT("iluminacao.json"));
 			Reference = Lighting->GetObjectField(TEXT("referencia_m"));
@@ -100,6 +101,7 @@ namespace
 			Near(TEXT("rotação nos dois sistemas"), MindUnits::Rotation(Source), Rotation, 1e-5);
 			Near(TEXT("escala nos dois sistemas"), MindUnits::Scale(Data.Vector(TEXT("godot.escala"))), Scale, 1e-5);
 
+			const FVector Place = Moved->HasField(Name) ? FMindLeaves(MakeShared<FJsonValueObject>(Moved)).Vector(Name) : Position;
 			AActor* Actor = Actors.FindRef(Name);
 			if (const FString* Expected = WithoutActor.Find(Name))
 			{
@@ -119,7 +121,7 @@ namespace
 				// no JSON, a posição do início do jogador é a dos pés; na Unreal, é o centro da cápsula
 				const APlayerStart* Start = Cast<APlayerStart>(Actor);
 				const FVector ToFeet(0.0, 0.0, Start ? Start->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0);
-				Near(TEXT("posição"), Actor->GetActorLocation() - ToFeet, Position, 0.01);
+				Near(TEXT("posição"), Actor->GetActorLocation() - ToFeet, Place, 0.01);
 				Hierarchy(*Actor);
 				for (int32 Index = 0; Data.Has(FString::Printf(TEXT("grupos.%d"), Index)); ++Index)
 				{
@@ -135,7 +137,7 @@ namespace
 				else if (Type == TEXT("CollisionShape3D"))
 				{
 					Near(TEXT("rotação"), Actor->GetActorQuat(), Rotation, 1e-4);
-					Collision(Cast<ABlockingVolume>(Actor), Data, FTransform(Rotation, Position, Scale));
+					Collision(Cast<ABlockingVolume>(Actor), Data, FTransform(Rotation, Place, Scale));
 				}
 				else if (Type == TEXT("ReflectionProbe"))
 				{
@@ -170,6 +172,8 @@ namespace
 		TMap<FString, AActor*> Actors;
 		TMap<FString, TSharedPtr<FJsonValue>> Objects;
 		TSharedPtr<FJsonObject> Extra;
+		/** De praca_ajustes.json: o que não está onde o original o põe. */
+		TSharedPtr<FJsonObject> Moved;
 		/** De iluminacao.json: distância de referência, expoente da queda e reforço na neblina de cada tipo de luz. */
 		TSharedPtr<FJsonObject> Reference;
 		TSharedPtr<FJsonObject> Soft;

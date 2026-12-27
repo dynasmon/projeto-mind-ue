@@ -1,0 +1,19 @@
+{
+  "sobre": "O que a praça tem de propósito diferente do original. Posições em cm, nos eixos da Unreal; retângulos em m, nos eixos da Godot: x0, z0, x1, z1.",
+  "calcada_a_mais": {
+    "sobre": "A calçada do original acaba antes do fundo dos becos e dos portões ao lado da catedral: ali se via o vazio e o pé descia um degrau. Atrás dos portões ela vai até os prédios do horizonte.",
+    "altura_m": 0.16,
+    "retangulos_m": {
+      "BecoNorteOeste": [-21.4, -9.4, -19.2, -5.6],
+      "BecoSulOeste": [-21.4, 5.6, -19.2, 9.4],
+      "BecoNorteLeste": [19.2, -9.4, 21.4, -5.6],
+      "BecoSulLeste": [19.2, 5.6, 21.4, 9.4],
+      "AtrasDosPortoes": [-46.0, -72.0, 46.0, -24.6]
+    }
+  },
+  "mudou_de_lugar_cm": {
+    "sobre": "Duas lixeiras fechavam a boca do beco: o herói passava entre elas, os inimigos não, e lá dentro ele ficava a salvo.",
+    "Aderecos/Lixeira2": [-1768.0, 652.0, 16.0],
+    "Colisao/Lixeira2": [-1768.0, 652.0, 60.0]
+  }
+}

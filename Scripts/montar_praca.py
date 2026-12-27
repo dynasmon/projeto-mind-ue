@@ -18,10 +18,13 @@ NIVEL = "/Game/Mind/Maps/L_Praca"
 CM = 100.0
 OBJETOS = dados("praca.json")["objetos"]
 EXTRA = dados("praca_extra.json")
+AJUSTES = dados("praca_ajustes.json")
 NAVEGACAO = dados("navegacao.json")
 AMBIENTE = dados("ambiente.json")
 LUZ = dados("iluminacao.json")
 VISTA = dados("vistas.json")["largo"]
+# até onde se anda, em cm: o fundo dos becos dos dois lados, os portões ao lado da catedral e o portão do sul
+FUNDO_DOS_BECOS, FUNDO_NORTE, FUNDO_SUL = 2120, -2520, 2500
 PERFIS = {1: "Praca", 9: "PracaCamera", 25: "PracaParede"}
 # formas que a Godot gera por código: plano do chão, quadro da chama e tronco de cone dos feixes
 PRIMITIVAS = {"PlaneMesh": f"{MALHAS}/SM_ground_plane", "QuadMesh": "/Engine/BasicShapes/Plane", "CylinderMesh": f"{MALHAS}/SM_light_cone"}
@@ -54,11 +57,10 @@ def rotulo(nome):
 
 
 def nascer(objeto, classe, rotacao=None):
-    u = objeto["unreal"]
-    ator = atores.spawn_actor_from_class(classe, unreal.Vector(*u["pos_cm"]), rotacao or unreal.Quat(*u["quat_xyzw"]).rotator())
+    u, nome = objeto["unreal"], objeto["nome"]
+    ator = atores.spawn_actor_from_class(classe, unreal.Vector(*AJUSTES["mudou_de_lugar_cm"].get(nome, u["pos_cm"])), rotacao or unreal.Quat(*u["quat_xyzw"]).rotator())
     if not ator:
-        raise RuntimeError(f"não criou {objeto['nome']}")
-    nome = objeto["nome"]
+        raise RuntimeError(f"não criou {nome}")
     ator.set_actor_label(rotulo(nome))
     ajustar(ator, tags=["Praca", nome, *objeto.get("grupos", [])])
     ator.set_actor_scale3d(unreal.Vector(*u["escala"]))  # a luz direcional nasce com 2,5
@@ -219,11 +221,25 @@ def ambiente():
         ajustar(ajustes, **{"override_" + chave: True, chave: valor})
     ajustar(imagem, settings=ajustes)
 
-    # os limites da malha de navegação original. A Godot não deixa o inimigo encostar neles: recua o raio dele para dentro
-    menor, maior, raio = NAVEGACAO["limites_m"]["menor"], NAVEGACAO["limites_m"]["maior"], NAVEGACAO["agente"]["raio_m"]
-    x, y, z = ([(a + b) / 2 * CM, (b - a) * CM] for a, b in (zip(menor, maior)))
-    limites = avulso(unreal.NavMeshBoundsVolume, "Navegacao", (x[0], z[0], y[0]))
-    praca.set_box(limites, unreal.Vector(x[1] - 2 * raio * CM, z[1] - 2 * raio * CM, y[1]))
+    # a malha de navegação original para no meio dos becos e dos corredores ao lado das torres: quem se escondia lá no fundo ficava a salvo.
+    # A nossa vai até os muros
+    alto = [NAVEGACAO["limites_m"][ponta][1] * CM for ponta in ("menor", "maior")]
+    limites = avulso(unreal.NavMeshBoundsVolume, "Navegacao", (0, (FUNDO_NORTE + FUNDO_SUL) / 2, sum(alto) / 2))
+    praca.set_box(limites, unreal.Vector(2 * FUNDO_DOS_BECOS, FUNDO_SUL - FUNDO_NORTE, alto[1] - alto[0]))
+
+
+def calcada():
+    """A calçada que falta no original: a pedra que se vê e o chão em que se pisa."""
+    ator = avulso(unreal.StaticMeshActor, "CalcadaAMais")
+    ajustar(ator.static_mesh_component, static_mesh=carregar(f"{MALHAS}/SM_sidewalk_more"), lighting_channels=canais(0), can_ever_affect_navigation=False)
+    ator.static_mesh_component.set_collision_profile_name("NoCollision")
+    dado = AJUSTES["calcada_a_mais"]
+    alto = dado["altura_m"] * CM
+    for nome, (x0, z0, x1, z1) in dado["retangulos_m"].items():
+        piso = avulso(unreal.BlockingVolume, "Calcada" + nome, ((x0 + x1) / 2 * CM, (z0 + z1) / 2 * CM, alto / 2))
+        praca.set_box(piso, unreal.Vector((x1 - x0) * CM, (z1 - z0) * CM, alto))
+        piso.brush_component.set_collision_profile_name("Praca")
+    return ator
 
 
 def cerca():
@@ -233,8 +249,8 @@ def cerca():
     blocos = {"AtrasDaNave": ((-705, norte), (705, -2690)), "PortaoSul": ((-240, 2535), (240, sul))}
     for lado, nome in ((-1, "Oeste"), (1, "Leste")):
         blocos |= {
-            "PortaoLateral" + nome: ((lado * 1480, norte), (lado * 1960, -2520)), "MuroNorte" + nome: ((lado * 1940, norte), (lado * leste, -2070)),
-            "BecoNorte" + nome: ((lado * 2120, -920), (lado * leste, -580)), "BecoSul" + nome: ((lado * 2120, 580), (lado * leste, 920)),
+            "PortaoLateral" + nome: ((lado * 1480, norte), (lado * 1960, FUNDO_NORTE)), "MuroNorte" + nome: ((lado * 1940, norte), (lado * leste, -2070)),
+            "BecoNorte" + nome: ((lado * FUNDO_DOS_BECOS, -920), (lado * leste, -580)), "BecoSul" + nome: ((lado * FUNDO_DOS_BECOS, 580), (lado * leste, 920)),
             "MuroSul" + nome: ((lado * 1620, 2150), (lado * leste, sul))}
     blocos |= {"CercaOeste": ((oeste - 100, norte), (oeste, sul)), "CercaLeste": ((leste, norte), (leste + 100, sul)),
                "CercaNorte": ((oeste - 100, norte - 100), (leste + 100, norte)), "CercaSul": ((oeste - 100, sul), (leste + 100, sul + 100))}
@@ -244,9 +260,9 @@ def cerca():
         ator.brush_component.set_collision_profile_name("PracaCamera")
 
 
-def chuva(feitos):
+def chuva(feitos, *avulsos):
     """A chuva para no que estiver mais alto em cada ponto: o mapa sai das malhas que acabaram de ser postas."""
-    seguram = [feitos[o["nome"]] for o in OBJETOS if o["tipo"] == "MeshInstance3D" and o["malha"] not in ATRAVESSA]
+    seguram = [*(feitos[o["nome"]] for o in OBJETOS if o["tipo"] == "MeshInstance3D" and o["malha"] not in ATRAVESSA), *avulsos]
     alturas = praca.bake_heights(seguram, f"{TEXTURAS}/T_plaza_heights", LADO_DO_MAPA_M, PONTOS_DO_MAPA)
     if not editor.save_loaded_asset(alturas, only_if_is_dirty=True):
         raise RuntimeError("não gravou o mapa de alturas")
@@ -272,7 +288,7 @@ for objeto in OBJETOS:
     feitos[objeto["nome"]] = ator
 ambiente()
 cerca()
-chuva(feitos)
+chuva(feitos, calcada())
 mundo = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 poligonos = praca.build_navigation(mundo)
 praca.set_first_view(mundo, *(unreal.Vector(x * CM, z * CM, y * CM) for x, y, z in (VISTA["pos"], VISTA["olhar"])))

@@ -187,8 +187,17 @@ bool FMindPlazaNavigationTest::RunTest(const FString&)
 	const FBox Expected = FBox(ToPoint(Limits->TryGetField(TEXT("menor"))), ToPoint(Limits->TryGetField(TEXT("maior")))).ExpandBy(FVector(-Radius, -Radius, 0.0));
 	TArray<FString> Errors;
 	const AActor* Volume = MindPlaza::Actors(World, Errors).FindRef(TEXT("Ambiente/Navegacao"));
-	const FBox Actual = Volume ? Volume->GetComponentsBoundingBox(true) : FBox(ForceInit);
-	TestTrue(FString::Printf(TEXT("limites: %s, esperado %s"), *Actual.ToString(), *Expected.ToString()), Actual.Min.Equals(Expected.Min, 0.1) && Actual.Max.Equals(Expected.Max, 0.1));
+	const FBox Actual = Volume ? Volume->GetComponentsBoundingBox(true).ExpandBy(0.1) : FBox(ForceInit);
+	// a nossa vai mais longe, até o fundo dos becos: quem se esconde lá não pode ficar a salvo
+	TestTrue(FString::Printf(TEXT("limites: %s, com os do original dentro: %s"), *Actual.ToString(), *Expected.ToString()), Actual.IsInsideOrOn(Expected.Min) && Actual.IsInsideOrOn(Expected.Max));
+	for (const double Side : { -1.0, 1.0 })
+	{
+		for (const FVector& Deep : { FVector(Side * 2040.0, -750.0, 0.0), FVector(Side * 2040.0, 750.0, 0.0), FVector(Side * 1720.0, -2420.0, 16.0) })
+		{
+			FNavLocation There;
+			TestTrue(Deep.ToCompactString() + TEXT(" em chão andável"), Mesh->ProjectPoint(Deep, There, FVector(40.0, 40.0, 100.0)));
+		}
+	}
 
 	FWalkable Original(Expected), Shifted(Expected), Ours(Expected);
 	for (const TSharedPtr<FJsonValue>& Polygon : Json->GetArrayField(TEXT("poligonos")))

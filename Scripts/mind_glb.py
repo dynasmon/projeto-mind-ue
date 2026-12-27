@@ -47,10 +47,12 @@ class Glb:
             destino.write(struct.pack("<4sII", b"glTF", 2, 28 + len(texto) + len(self.dados)) + struct.pack("<I4s", len(texto), b"JSON") + texto + struct.pack("<I4s", len(self.dados), b"BIN\0") + self.dados)
 
     @classmethod
-    def malha(cls, nome, posicoes, normais, uvs, triangulos):
-        """Uma malha só, feita por conta, nos eixos do glTF (metros, Y para cima). `uvs`: uma lista por canal."""
+    def malha(cls, nome, posicoes, normais, uvs, triangulos, cor=None):
+        """Uma malha só, feita por conta, nos eixos do glTF (metros, Y para cima). `uvs`: uma lista por canal. `cor`: a mesma em todos os vértices."""
         glb = cls()
         atributos = {"POSITION": glb.novo(posicoes, "VEC3"), "NORMAL": glb.novo(normais, "VEC3"), **{f"TEXCOORD_{i}": glb.novo(uv, "VEC2") for i, uv in enumerate(uvs)}}
+        if cor:
+            atributos["COLOR_0"] = glb.novo([cor] * len(posicoes), "VEC4")
         indices = glb.novo([(i,) for triangulo in triangulos for i in triangulo], "SCALAR", 5125)
         glb.json.update(scene=0, scenes=[{"nodes": [0]}], nodes=[{"mesh": 0, "name": nome}], materials=[{"name": nome}],
                         meshes=[{"name": nome, "primitives": [{"attributes": atributos, "indices": indices, "material": 0}]}])

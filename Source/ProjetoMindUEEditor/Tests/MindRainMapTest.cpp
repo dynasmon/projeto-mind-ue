@@ -18,17 +18,12 @@ bool FMindRainMapTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	UTexture2D& Map = *Rain->Heights;
-	const int32 Size = Map.Source.GetSizeX();
-	TArray64<uint8> Bytes;
-	TestTrue(TEXT("um número por ponto, sem perda"), Map.Source.GetFormat() == TSF_R16F && Map.CompressionSettings == TC_HalfFloat && !Map.SRGB && Map.Source.GetMipData(Bytes, 0));
-	const FFloat16* Heights = reinterpret_cast<const FFloat16*>(Bytes.GetData());
-	const double Cell = Rain->SideM * 100.0 / Size;
-	const auto At = [&](const FVector& Place)
+	const UTexture2D& Map = *Rain->Heights;
+	if (!TestTrue(TEXT("um número por ponto, sem perda"), Map.Source.GetFormat() == TSF_R16F && Map.CompressionSettings == TC_HalfFloat && !Map.SRGB))
 	{
-		const int32 X = FMath::FloorToInt32(Place.X / Cell + Size / 2.0), Y = FMath::FloorToInt32(Place.Y / Cell + Size / 2.0);
-		return X >= 0 && Y >= 0 && X < Size && Y < Size ? double(Heights[Y * Size + X].GetFloat()) : -1.0e9;
-	};
+		return false;
+	}
+	const MindPlaza::FHeights Heights(*Rain);
 
 	// estes têm tampa plana e cheia: no meio dela, o mapa marca a altura da peça ou de algo que esteja por cima
 	const TSet<FString> Flat = { TEXT("SM_wooden_crate_01"), TEXT("SM_wooden_crate_02"), TEXT("SM_wine_barrel_01"), TEXT("SM_barrel_01"), TEXT("SM_utility_box_01"), TEXT("SM_pedestal"), TEXT("SM_water_manhole_cover") };
@@ -54,7 +49,7 @@ bool FMindRainMapTest::RunTest(const FString&)
 		}
 		if (Flat.Contains(Mesh))
 		{
-			const double Height = At(Bounds.GetCenter());
+			const double Height = Heights.At(Bounds.GetCenter());
 			TestTrue(FString::Printf(TEXT("%s: o mapa marca %.1f cm e a peça vai até %.1f"), *Pair.Key, Height, Bounds.Max.Z), Height > Bounds.Max.Z - 6.0);
 			++NumFlat;
 		}
@@ -66,21 +61,14 @@ bool FMindRainMapTest::RunTest(const FString&)
 	for (int32 Index = 0; Index < 4000; ++Index)
 	{
 		const FVector Place(Random.FRandRange(-1000.0, 1000.0), Random.FRandRange(-1200.0, 1500.0), 0.0);
-		if (!Solid.ContainsByPredicate([&](const FBox& Box) { return Box.ExpandBy(Cell).IsInsideXY(Place); }))
+		if (!Solid.ContainsByPredicate([&](const FBox& Box) { return Box.ExpandBy(Heights.Cell).IsInsideXY(Place); }))
 		{
 			++NumGround;
-			TestNearlyEqual(FString::Printf(TEXT("chão livre em %s"), *Place.ToString()), At(Place), 0.0, 0.5);
+			TestNearlyEqual(FString::Printf(TEXT("chão livre em %s"), *Place.ToString()), Heights.At(Place), 0.0, 0.5);
 		}
 	}
 	TestTrue(TEXT("há chão livre para conferir"), NumGround > 1000);
-	for (int32 Index = 0; Index < Size * Size; ++Index)
-	{
-		if (Heights[Index].GetFloat() > Tallest + 20.0)
-		{
-			AddError(TEXT("o mapa passa da peça mais alta"));
-			break;
-		}
-	}
+	TestFalse(TEXT("o mapa passa da peça mais alta"), Heights.Values.ContainsByPredicate([&](FFloat16 Height) { return Height.GetFloat() > Tallest + 20.0; }));
 	AddInfo(FString::Printf(TEXT("%d tampas e %d pontos de chão livre, com valores do mapa"), NumFlat, NumGround));
 	return true;
 }

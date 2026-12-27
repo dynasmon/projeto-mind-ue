@@ -616,7 +616,7 @@ bool FMindPlazaMeshesTest::RunTest(const FString&)
 {
 	FArtCheck Check;
 	// o feixe falso dos postes e o plano do chão nascem no script de importação; o teste dos objetos confere o tamanho deles
-	TSet<FString> Expected = { TEXT("SM_light_cone"), TEXT("SM_ground_plane") };
+	TSet<FString> Expected = { TEXT("SM_light_cone"), TEXT("SM_ground_plane"), TEXT("SM_sidewalk_more") };
 	for (const FString& Key : KeysOf(*Check.Meshes))
 	{
 		Check.Mesh(Key, Check.MeshData(Key));
@@ -624,7 +624,7 @@ bool FMindPlazaMeshesTest::RunTest(const FString&)
 	}
 	Check.Leftovers(MeshFolder, TEXT("SM_"), Expected);
 	Check.Report(*this);
-	TestEqual(TEXT("malhas"), Expected.Num(), 38);
+	TestEqual(TEXT("malhas"), Expected.Num(), 39);
 	AddInfo(FString::Printf(TEXT("%d valores conferidos"), Check.NumValues));
 	return true;
 }

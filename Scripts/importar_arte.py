@@ -18,6 +18,7 @@ import mind_materiais
 
 ORIGEM = " ".join(sys.argv[1:])  # o editor separa em cada espaço, e o nome da pasta pode ter algum
 PRACA = dados("praca.json")["objetos"]
+CALCADA_A_MAIS = dados("praca_ajustes.json")["calcada_a_mais"]
 MATERIAIS_JSON = dados("materiais.json")
 RESUMOS = dados("malhas.json")
 
@@ -77,6 +78,20 @@ def criar_chao():
     return arquivo
 
 
+def criar_calcada():
+    """A calçada que falta no original, com a pedra na mesma escala e no mesmo prumo da outra: lá a textura cobre 2 m e o canto dela cai em z = -2."""
+    posicoes, triangulos = [], []
+    for x0, z0, x1, z1 in CALCADA_A_MAIS["retangulos_m"].values():
+        colunas, linhas = (max(1, round((b - a) / 0.5)) for a, b in ((x0, x1), (z0, z1)))
+        inicio = len(posicoes)
+        posicoes += [(x0 + (x1 - x0) * c / colunas, CALCADA_A_MAIS["altura_m"], z0 + (z1 - z0) * l / linhas) for l in range(linhas + 1) for c in range(colunas + 1)]
+        n = colunas + 1
+        triangulos += [t for l in range(linhas) for c in range(colunas) for a in [inicio + l * n + c] for t in ((a, a + n, a + 1), (a + 1, a + n, a + n + 1))]
+    arquivo = os.path.join(PROJETO, "Intermediate", "sidewalk_more.glb")
+    Glb.malha("sidewalk_more", posicoes, [(0.0, 1.0, 0.0)] * len(posicoes), [[(x * 0.5, z * 0.5 + 1.0) for x, _, z in posicoes]], triangulos, (0.0, 1.0, 0.0, 1.0)).gravar(arquivo)
+    return arquivo
+
+
 def muros():
     """Nos muros dos becos e dos cantos, as duas faces de tijolo saíram do modelo olhando para fora: vistos da praça, eles sumiam e aparecia o
     vazio. Vira a face de dentro, que é a que tem outra igual 36 cm atrás dela."""
@@ -133,7 +148,8 @@ def malhas():
         assinatura = marca(ler(arquivo), certos, nome in FINAS, 1)
         if not atual(f"{MALHAS}/SM_{nome}", assinatura):
             pedidos[nome] = (arquivo, dict(zip(RESUMOS[nome]["materiais"], certos)), assinatura)
-    for nome, arquivo, material in (("light_cone", criar_feixe(), "light_cone"), ("ground_plane", criar_chao(), "ground")):
+    feitas = (("light_cone", criar_feixe(), "light_cone"), ("ground_plane", criar_chao(), "ground"), ("sidewalk_more", criar_calcada(), "st_granite"))
+    for nome, arquivo, material in feitas:
         assinatura = marca(ler(arquivo), 1)
         if not atual(f"{MALHAS}/SM_{nome}", assinatura):
             pedidos[nome] = (arquivo, {nome: material}, assinatura)
@@ -149,7 +165,7 @@ def malhas():
             nanite.shape_preservation = unreal.NaniteShapePreservation.PRESERVE_AREA
         malha.set_editor_property("nanite_settings", nanite)
         gravar(malha, assinatura)
-    aviso(f"{len(pedidas) + 2} malhas, {len(pedidos)} importadas")
+    aviso(f"{len(pedidas) + len(feitas)} malhas, {len(pedidos)} importadas")
 
 
 usados = materiais_da_praca()

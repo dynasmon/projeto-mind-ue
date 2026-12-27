@@ -5,6 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 testar [-Filtro ProjetoMind.Dados]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 equilibrar [-Robo "sword_1m,sword_2m:0,1:2:0.6"]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 acaso [-Robo "7:120"]
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 cercar [-Robo "goblin_ladino:0/6"]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 fotografar [-Vista menu]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar [-Config Shipping]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
@@ -12,10 +13,11 @@
 # montar refaz a praça em /Game/Mind/Maps/L_Praca.
 # equilibrar põe um robô para lutar as hordas em tempo acelerado e escreve uma linha por partida; -Robo é armas:dificuldades (0 a 3):partidas:reflexo.
 # acaso solta um robô que aperta qualquer coisa e confere a cada quadro se o jogo continua são; -Robo é semente:segundos.
+# cercar põe o herói parado em cada lugar apertado da praça e cobra que um inimigo o acerte; -Robo é classe:parte/partes, para dividir os lugares.
 # fotografar grava em Saved\Fotos a praça vista de cada ponto de Dados\vistas.json.
 # empacotar deixa em Builds\<Config>\Windows o jogo pronto, que abre sem o editor. Development aceita as ferramentas de medir; Shipping é a versão final.
 param(
-	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'equilibrar', 'acaso', 'fotografar', 'empacotar', 'abrir')][string]$Acao,
+	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'equilibrar', 'acaso', 'cercar', 'fotografar', 'empacotar', 'abrir')][string]$Acao,
 	[string]$Filtro = 'ProjetoMind',
 	[string]$Referencia,
 	[string]$Robo,
@@ -110,15 +112,16 @@ switch ($Acao) {
 		# nenhum teste encontrado também é falha: um filtro errado não pode parecer sucesso
 		if ($r.failed -gt 0 -or $r.notRun -gt 0 -or $passaram -eq 0 -or $acusados.Count -gt 0) { exit 1 }
 	}
-	{ $_ -in 'equilibrar', 'acaso' } {
+	{ $_ -in 'equilibrar', 'acaso', 'cercar' } {
 		Update-Modulo
 		$jogo = '/Game/Mind/Maps/L_Praca', '-game', '-nullrhi', '-RenderOffscreen', '-DisablePython', '-UseFixedTimeStep', '-FPS=60', '-ExecCmds=t.MaxFPS 0'
 		if ($Acao -eq 'equilibrar') {
 			Invoke-Editor ($jogo + "-MindEquilibrio=$(if ($Robo) { $Robo } else { 'sword_1m,sword_2m,sword_heavy:1:2:0.6' })")
 		} else {
-			$linhas = @(Invoke-Editor ($jogo + "-MindAcaso=$(if ($Robo) { $Robo } else { '1:120' })"))
+			$opcao, $certo = if ($Acao -eq 'acaso') { "-MindAcaso=$(if ($Robo) { $Robo } else { '1:120' })", 'Acaso: semente .*, 0 falhas' } else { "-MindCerco=$(if ($Robo) { $Robo } else { 'ork_bruto:0/6' })", 'Cerco: .*, 0 a salvo' }
+			$linhas = @(Invoke-Editor ($jogo + $opcao))
 			$linhas
-			if (-not ($linhas -match 'Acaso: semente .*, 0 falhas')) { exit 1 }
+			if (-not ($linhas -match $certo)) { exit 1 }
 		}
 	}
 	'fotografar' {

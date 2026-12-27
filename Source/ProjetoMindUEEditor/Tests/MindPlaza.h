@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Editor.h"
+#include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "Misc/AutomationTest.h"
 #include "Tests/AutomationEditorCommon.h"
+#include "World/MindRain.h"
 
 /** O nível da praça, para os testes. */
 namespace MindPlaza
@@ -42,4 +44,26 @@ namespace MindPlaza
 		}
 		return Result;
 	}
+
+	/** O mapa da chuva: até que altura, em cm, vai a malha mais alta de cada ponto. Onde não há malha nenhuma, um número muito baixo. */
+	class FHeights
+	{
+	public:
+		explicit FHeights(const AMindRain& Rain) : Size(Rain.Heights->Source.GetSizeX()), Cell(Rain.SideM * 100.0 / Size)
+		{
+			TArray64<uint8> Bytes;
+			Rain.Heights->Source.GetMipData(Bytes, 0);
+			Values.Append(reinterpret_cast<const FFloat16*>(Bytes.GetData()), Size * Size);
+		}
+
+		double At(const FVector& Place) const
+		{
+			const int32 X = FMath::FloorToInt32(Place.X / Cell + Size / 2.0), Y = FMath::FloorToInt32(Place.Y / Cell + Size / 2.0);
+			return X >= 0 && Y >= 0 && X < Size && Y < Size ? double(Values[Y * Size + X].GetFloat()) : -1.0e9;
+		}
+
+		int32 Size;
+		double Cell;
+		TArray<FFloat16> Values;
+	};
 }

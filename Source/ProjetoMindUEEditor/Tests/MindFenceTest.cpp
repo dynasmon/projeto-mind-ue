@@ -52,6 +52,17 @@ namespace
 			}
 		}
 
+		/** Os lugares a que se chega nesta altura. */
+		TArray<FVector> Places() const
+		{
+			TArray<FVector> Result;
+			for (TConstSetBitIterator<> Cell(Reached); Cell; ++Cell)
+			{
+				Result.Add(Place(FIntPoint(Cell.GetIndex() % Side, Cell.GetIndex() / Side)));
+			}
+			return Result;
+		}
+
 		/** Por onde se sai da praça, se houver por onde. */
 		TOptional<FVector> Exit;
 		TArray<FVector> Holes;
@@ -79,6 +90,56 @@ bool FMindPlazaFenceTest::RunTest(const FString&)
 		TestEqual(FString::Printf(TEXT("a %.0f m do chão, pontos em buracos sem saída (o primeiro em %s)"), Height / 100.0, Layer.Holes.IsEmpty() ? TEXT("lugar nenhum") : *Layer.Holes[0].ToCompactString()), Height < 250.0 ? 0 : Layer.Holes.Num(), 0);
 	}
 	return true;
+}
+
+/** Onde se pisa há chão desenhado. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaGroundTest, "ProjetoMind.Praca.Chao", MindFenceFlags)
+bool FMindPlazaGroundTest::RunTest(const FString&)
+{
+	const UWorld* World = MindPlaza::Open(*this);
+	TArray<FString> Errors;
+	const AMindRain* Rain = Cast<AMindRain>(MindPlaza::Actors(World, Errors).FindRef(TEXT("Ambiente/Chuva")));
+	if (!TestTrue(TEXT("há o mapa de alturas no nível"), Rain && Rain->Heights))
+	{
+		return false;
+	}
+	const MindPlaza::FHeights Heights(*Rain);
+	// junto da guia e na beira da escadaria a rampa em que se pisa passa um pouco do que se vê
+	constexpr double Slack = 25.0;
+	// a quina da guia é redonda e a da colisão, viva: vale o chão mais alto a um palmo dali
+	const auto Drawn = [&](const FVector& At)
+	{
+		double Best = Heights.At(At);
+		for (const FVector& Near : { FVector(12.0, 0.0, 0.0), FVector(-12.0, 0.0, 0.0), FVector(0.0, 12.0, 0.0), FVector(0.0, -12.0, 0.0) })
+		{
+			Best = FMath::Max(Best, Heights.At(At + Near));
+		}
+		return Best;
+	};
+	int32 NumSteps = 0;
+	TMap<FString, int32> Empty;
+	for (const FVector& Place : FLayer(*World, 130.0).Places())
+	{
+		for (const FVector& Aside : { FVector(0.0, 0.0, 0.0), FVector(20.0, 0.0, 0.0), FVector(0.0, 20.0, 0.0), FVector(20.0, 20.0, 0.0) })
+		{
+			FHitResult Floor;
+			const FVector From = Place + Aside;
+			if (World->LineTraceSingleByChannel(Floor, From, From - FVector(0.0, 0.0, 200.0), ECC_Pawn) && !Floor.bStartPenetrating && Floor.ImpactPoint.Z < 40.0)
+			{
+				++NumSteps;
+				if (Drawn(From) < Floor.ImpactPoint.Z - Slack)
+				{
+					++Empty.FindOrAdd(FString::Printf(TEXT("(%.0f, %.0f)"), From.X / 100.0, From.Y / 100.0));
+				}
+			}
+		}
+	}
+	Empty.ValueSort(TGreater<int32>());
+	TArray<FString> Names;
+	Empty.GetKeys(Names);
+	TestEqual(FString::Printf(TEXT("metros em que se pisa no vazio: %s"), *FString::Join(Names, TEXT(" "))), Names.Num(), 0);
+	AddInfo(FString::Printf(TEXT("%d pontos pisados, com valores do mapa"), NumSteps));
+	return TestTrue(TEXT("há onde pisar"), NumSteps > 5000);
 }
 
 #endif
