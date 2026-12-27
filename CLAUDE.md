@@ -3,7 +3,7 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 e 1 fechadas em 26/12/2026 e Fase 2 em 27/12/2026: os dados dos JSON estão nos Data Assets, a praça está montada com colisões e navegação, e os testes comparam tudo com os JSON. Próxima: Fase 3 (fatia vertical), só quando o usuário pedir. Atualizar esta linha ao fechar cada fase.
+Fases 0 e 1 fechadas em 26/12/2026 e Fase 2 em 27/12/2026: os dados dos JSON estão nos Data Assets, a praça está montada com colisões e navegação, e os testes comparam tudo com os JSON. Fase 3 (fatia vertical) **em andamento**: herói, espada, Goblin Ladino, efeitos, sons e interface mínima rodam na praça; faltam o clima, o canto com visual final, o jogo empacotado e a medição. O que falta, na ordem, e as notas para retomar estão em `C:\Users\natha\Project-Mind\migracao-ue\FASE3.md`. Atualizar esta linha ao fechar cada fase.
 
 ## Onde está cada coisa
 - **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
@@ -23,6 +23,7 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 | `montar` | Refaz a praça em `/Game/Mind/Maps/L_Praca` |
 | `testar` | Roda os testes. `-Filtro ProjetoMind.Praca` roda uma parte |
 | `fotografar` | Grava em `Saved\Fotos` a praça vista de cada ponto de `Dados\vistas.json`. `-Vista menu` tira uma só |
+| `empacotar` | Deixa em `Builds\<Config>\Windows` o jogo que abre sem o editor. `-Config Shipping` faz a versão final |
 | `abrir` | Abre o editor com o servidor MCP em `http://127.0.0.1:8000/mcp` |
 
 - Todas, menos `abrir`, compilam antes, para nunca usar um módulo antigo. Por isso, fechar o editor antes de rodá-las: com ele aberto a DLL fica presa.
@@ -58,8 +59,12 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - **Cor de vértice de `.glb`:** já chega em linear ao material. Converter de novo escurece os cantos e apaga o desgaste.
 - **Malha `.glb`:** entra com os eixos e o tamanho certos, sem ajuste. Os `.glb` do pacote não trazem textura.
 - **Neblina volumétrica:** recebe uma única luz direcional, a de maior `ForwardShadingPriority`.
+- **Canais de luz:** 0 é a praça, 1 só o casario do fundo e 2 os personagens (`Core/MindLighting.h`). Luz num ator escondido não acende, e o gerente de câmera nasce escondido.
 - **Câmera ortográfica:** precisa de `SetUseCameraHeightAsViewTarget(false)`; sem isso o motor corta o que está acima do chão.
 - **14 erros `Condition failed` na partida do editor:** são testes do próprio motor que esperam textos em inglês, e o editor está em português. Ignorar.
+
+## Ver o jogo sem jogar
+`-MindEnsaio=<roteiro.json>` joga um roteiro sozinho, fotografa e grava o tempo de cada quadro em `quadros.csv` (`Tools/MindRehearsal.h` explica o formato). Rodar com `-game -RenderOffscreen -DisablePython` e, para sair sempre igual, `-UseFixedTimeStep -FPS=60`.
 
 ## Regras de trabalho
 - Commits sem linha de coautor. Só enviar ao GitHub quando o usuário pedir.
