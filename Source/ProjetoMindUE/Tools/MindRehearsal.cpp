@@ -248,13 +248,22 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 			Enemy->ForceAttack(*Step.GetStringField(TEXT("ataca")));
 		}
 	}
+	if (Step.HasField(TEXT("abate")))
+	{
+		const TArray<double> Way = Numbers(Step, TEXT("abate"));
+		const EMindHitKind Kind = Step.HasField(TEXT("forte")) ? EMindHitKind::Heavy : EMindHitKind::Normal;
+		for (AMindEnemy* Enemy : TArray<AMindEnemy*>(UMindHorde::Get(*GetWorld()).Living))
+		{
+			Enemy->GetTarget().Strike({ 99999, Kind, Way[2], Enemy->GetTarget().GetCenter(), FVector(Way[0], Way[1], 0.0).GetSafeNormal() });
+		}
+	}
 	if (Step.HasField(TEXT("goblins")))
 	{
 		const FName Class = Step.HasField(TEXT("classe")) ? FName(*Step.GetStringField(TEXT("classe"))) : Raider;
 		for (const TSharedPtr<FJsonValue>& Value : Step.GetArrayField(TEXT("goblins")))
 		{
 			const TArray<TSharedPtr<FJsonValue>>& At = Value->AsArray();
-			const FVector Feet(At[0]->AsNumber(), At[1]->AsNumber(), 5.0);
+			const FVector Feet(At[0]->AsNumber(), At[1]->AsNumber(), At.Num() > 2 ? At[2]->AsNumber() : 5.0);
 			AMindEnemy& Enemy = UMindHorde::Get(*GetWorld()).Spawn(Class, Feet, MindMath::Flat(Hero.GetFeet() - Feet).GetSafeNormal());
 			if (Step.HasField(TEXT("calmos")))
 			{

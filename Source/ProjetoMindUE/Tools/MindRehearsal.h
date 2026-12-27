@@ -18,8 +18,9 @@ class FJsonObject;
  *   {"t": 1, "andar": [frente, direita], "correr": true}
  *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, rajada, onda, requiem (já com os pontos), atirar e parar
  *                                                  (o gatilho fica preso), trocar (de espada), agachar, curar, imortal, cair (morto), matar (todos os inimigos), portoes (a escolha), pausar (ou voltar), treino, relampago
- *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}   com "classe": "ork_bruto", outro inimigo; "calmos" não atacam
+ *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}   com "classe": "ork_bruto", outro inimigo; "calmos" não atacam; [x, y, z] fora do chão da praça
  *   {"t": 2, "ataca": "esmagar"}                   todos os que têm esse ataque o começam agora
+ *   {"t": 2, "abate": [x, y, lançamento], "forte": true}   mata todos com um golpe nesta direção, que ainda os lança a tantos cm/s para cima
  *   {"t": 0, "luta": 2, "sorteio": 7}              começa as hordas na dificuldade pedida, de 0 a 3
  *   {"t": 0, "robo": 0.6}                          daqui em diante joga o robô, com este reflexo; menor que zero, ele para
  *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro

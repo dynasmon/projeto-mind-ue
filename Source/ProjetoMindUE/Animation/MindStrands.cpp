@@ -12,6 +12,8 @@ namespace
 	/** As costas onde uma capa pousa: meia largura e quanto recuam até a borda, em cm da malha. */
 	constexpr double HalfWidth = 36.0;
 	constexpr double Roundness = 15.0;
+	/** Quanto elas ainda seguram o pano além da nuca, em cm da malha. */
+	constexpr double Nape = 20.0;
 }
 
 void FMindStrands::Clear()
@@ -43,6 +45,7 @@ void FMindStrands::Add(const FBoneContainer& Bones, TConstArrayView<FCompactPose
 	Strand.Speeds.SetNumZeroed(Chain.Num());
 	Strand.OldPoints.SetNumZeroed(Chain.Num());
 	Strand.RestPoints.SetNumZeroed(Chain.Num());
+	Strand.Floors.Init(-UE_BIG_NUMBER, Chain.Num());
 }
 
 void FMindStrands::Drape(const FBoneContainer& Bones, TConstArrayView<FCompactPoseBoneIndex> Spine)
@@ -97,26 +100,43 @@ void FMindStrands::FBody::Hold(FVector& Point) const
 		const FVector Across = ((Out[Index - 1] + Out[Index]) ^ Along).GetSafeNormal();
 		const double Aside = (Point - Line[Index - 1]) | Across;
 		const FVector Flat = Point - Across * Aside;
-		const double Share = FMath::Clamp(((Flat - Line[Index - 1]) | Along) / Along.SizeSquared(), 0.0, 1.0);
+		const double Reach = ((Flat - Line[Index - 1]) | Along) / Along.SizeSquared();
+		const double Share = FMath::Clamp(Reach, 0.0, 1.0);
 		const FVector Away = Flat - (Line[Index - 1] + Along * Share);
 		if (Away.SizeSquared() < Nearest)
 		{
 			Nearest = Away.SizeSquared();
 			FVector Normal = FMath::Lerp(Out[Index - 1], Out[Index], Share);
+			double Firm = 1.0;
 			if (Index == 1 && Share == 0.0)
 			{
-				// abaixo do quadril as costas acabaram: por mais que o corpo se curve, dali o pano cai a prumo
+				// abaixo do quadril as costas acabaram: por mais que o corpo se curve, dali o pano cai a prumo; de quem está deitado, nada mais o segura
 				Normal.Z = 0.0;
+				Firm = FMath::Clamp(2.0 * Along.Z / Along.Size(), 0.0, 1.0);
+			}
+			else if (Index == Line.Num() - 1 && Reach > 1.0)
+			{
+				// passada a nuca também: a capa que voou por cima da cabeça cai para a frente
+				Firm = FMath::Max(0.0, 1.0 - (Reach - 1.0) * Along.Size() / (Nape * Scale));
 			}
 			Normal.Normalize();
 			// para os lados as costas arredondam e acabam
 			const double Side = FMath::Square(Aside / (HalfWidth * Scale));
 			const double Inside = Side < 1.0 ? -(Away | Normal) - Roundness * Scale * (1.0 - FMath::Sqrt(1.0 - Side)) : 0.0;
-			Fix = Normal * FMath::Max(0.0, Inside);
+			Fix = Normal * FMath::Max(0.0, Inside) * Firm;
 		}
 	}
 	Point += Fix;
-	Point.Z = FMath::Max(Point.Z, Line.IsEmpty() ? Point.Z : Floor);
+}
+
+void FMindStrands::Land(FVector& Point, const FVector& Joint, double Length, double Floor)
+{
+	if (Point.Z < Floor)
+	{
+		const double Drop = FMath::Clamp(Joint.Z - Floor, -Length, Length);
+		const FVector Way = MindMath::Flat(Point - Joint).GetSafeNormal(UE_SMALL_NUMBER, FVector::XAxisVector);
+		Point = Joint + Way * FMath::Sqrt(Length * Length - Drop * Drop) - FVector(0.0, 0.0, Drop);
+	}
 }
 
 FMindStrands::FBody FMindStrands::FBody::Toward(const FBody& To, double Share) const
@@ -169,7 +189,13 @@ void FMindStrands::Step(FStrand& Strand, TConstArrayView<FQuat> Local, const FBo
 		const double Stiffness = FMath::Lerp(Settings.RootStiffness, Settings.TipStiffness, Count > 1 ? static_cast<double>(Index) / (Count - 1) : 0.0);
 		// a mecha segue o osso; o pano segue o passo, porque o balanço do peito o jogaria para cima
 		const FVector Carry = Backs.IsEmpty() ? RestSpeed : Body.Speed;
-		const FVector Force = (Rest - Point) * Stiffness + Carry * Settings.Damping + Wind * Settings.AirDrag - FVector(0.0, 0.0, Settings.Gravity);
+		FVector Force = (Rest - Point) * Stiffness + Carry * Settings.Damping + Wind * Settings.AirDrag - FVector(0.0, 0.0, Settings.Gravity);
+		const FVector Way = (Point - Joint).GetSafeNormal();
+		if (Body.bFallen && Way.Z > 0.0)
+		{
+			// uma haste se equilibra em pé; o pano não: dobra para o lado em que já pende
+			Force += MindMath::Flat(Way).GetSafeNormal(0.01, MindMath::Flat(RestDirection).GetSafeNormal()) * (Settings.Gravity * Way.Z);
+		}
 		Speed = (Speed + Strand.Frame + Force * Delta) / (1.0 + (Settings.Damping + Settings.AirDrag) * Delta);
 		Point += Speed * Delta;
 
@@ -178,7 +204,9 @@ void FMindStrands::Step(FStrand& Strand, TConstArrayView<FQuat> Local, const FBo
 		Body.Push(Point, RestDirection);
 		KeepLength();
 		Body.Hold(Point);
+		Point.Z = FMath::Max(Point.Z, Strand.Floors[Index]);
 		KeepLength();
+		Land(Point, Joint, Length, Strand.Floors[Index]);
 		Rotation = MindMath::Swing(RestDirection, Point - Joint) * Rotation;
 		Joint = Point;
 	}
@@ -212,7 +240,9 @@ void FMindStrands::Sew(double Scale)
 		for (FStrand& Strand : Strands)
 		{
 			const FVector Joint = Index > 0 ? Strand.Points[Index - 1] : Strand.Root.GetTranslation();
-			Strand.Points[Index] = Joint + (Strand.Points[Index] - Joint).GetSafeNormal(UE_SMALL_NUMBER, -FVector::ZAxisVector) * Strand.Lengths[Index] * Scale;
+			const double Length = Strand.Lengths[Index] * Scale;
+			Strand.Points[Index] = Joint + (Strand.Points[Index] - Joint).GetSafeNormal(UE_SMALL_NUMBER, -FVector::ZAxisVector) * Length;
+			Land(Strand.Points[Index], Joint, Length, Strand.Floors[Index]);
 		}
 	}
 }
@@ -227,30 +257,54 @@ void FMindStrands::Settle(FStrand& Strand, const FVector& From, double Delta) co
 	}
 }
 
-void FMindStrands::Simulate(FMindPose& Pose, const FTransform& ToWorld, const FVector& Wind, double Delta)
+TArray<FVector> FMindStrands::GetPoints() const
+{
+	TArray<FVector> Result;
+	for (const FStrand& Strand : Strands)
+	{
+		Result.Append(Strand.Points);
+	}
+	return Result;
+}
+
+void FMindStrands::Simulate(FMindPose& Pose, const FTransform& ToWorld, const FVector& Wind, double Delta, TConstArrayView<double> Grounds)
 {
 	const double Scale = ToWorld.GetScale3D().X;
 	FBody Body;
 	Body.Scale = Scale;
-	Body.Floor = ToWorld.GetTranslation().Z + Settings.Radius;
+	Body.bFallen = !Grounds.IsEmpty();
+	if (!Backs.IsEmpty())
+	{
+		// só o pano pesado chega ao chão
+		int32 Which = 0;
+		for (FStrand& Strand : Strands)
+		{
+			for (double& Floor : Strand.Floors)
+			{
+				Floor = (Body.bFallen ? Grounds[Which++] : ToWorld.GetTranslation().Z) + Settings.Radius;
+			}
+		}
+	}
 	const FVector Stride = ToWorld.GetTranslation() - LastPlace;
 	const bool bJumped = Stride.SizeSquared() > FMath::Square(Teleport);
 	LastPlace = ToWorld.GetTranslation();
 	Body.Speed = Delta > UE_SMALL_NUMBER && !bJumped ? Stride / Delta : FVector::ZeroVector;
+	for (const FBack& Back : Backs)
+	{
+		const FTransform Bone = Pose.Get(Back.Bone) * ToWorld;
+		Body.Out.Add(Bone.GetRotation().RotateVector(Back.Out));
+		Body.Line.Add(Bone.GetTranslation() + Body.Out.Last() * Back.Depth * Scale);
+	}
+	// de pé, as pernas seguram o pano para trás; caído, para o lado das costas
+	const FVector Rear = Body.bFallen ? Body.Out[0] : -ToWorld.GetUnitAxis(EAxis::Y);
 	for (const FMindBoneCapsule& Capsule : Capsules)
 	{
 		const FTransform Bone = Pose.Get(Capsule.Bone) * ToWorld;
 		const FVector Half(0.0, 0.0, Capsule.HalfLength);
 		const FVector A = Bone.TransformPosition(Capsule.Center - Half);
 		const FVector B = Bone.TransformPosition(Capsule.Center + Half);
-		const FVector Behind = Backs.IsEmpty() ? FVector::ZeroVector : FVector::VectorPlaneProject(-ToWorld.GetUnitAxis(EAxis::Y), (B - A).GetSafeNormal()).GetSafeNormal();
+		const FVector Behind = Backs.IsEmpty() ? FVector::ZeroVector : FVector::VectorPlaneProject(Rear, (B - A).GetSafeNormal()).GetSafeNormal();
 		Body.Capsules.Add({ A, B, (Capsule.Radius + Settings.Radius) * Scale, Behind });
-	}
-	for (const FBack& Back : Backs)
-	{
-		const FTransform Bone = Pose.Get(Back.Bone) * ToWorld;
-		Body.Out.Add(Bone.GetRotation().RotateVector(Back.Out));
-		Body.Line.Add(Bone.GetTranslation() + Body.Out.Last() * Back.Depth * Scale);
 	}
 
 	TArray<FPlay, TInlineAllocator<4>> Plays;

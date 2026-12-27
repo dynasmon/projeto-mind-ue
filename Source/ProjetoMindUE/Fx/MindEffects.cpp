@@ -128,21 +128,23 @@ namespace MindEffects
 		Fx.Sprite({ TEXT("ring"), Above(At, 4.0), Color(0.5, 0.6, 0.8, 0.5), 30.0, bBig ? 240.0 : 150.0, 0.35, 2.0, true });
 	}
 
-	void FadeToShade(UMindFx& Fx, const FVector& At, double Tall)
+	void FadeToShade(UMindFx& Fx, const FVector& Chest, const FVector& Legs, double Tall)
 	{
+		// sai do corpo, onde ele caiu
+		const FVector At = (Chest + Legs) / 2.0;
 		const FLinearColor Shade = MindData::Rules().SpellFx.Shade;
 		if (Tall > 160.0)
 		{
-			Fx.Burst(TEXT("shade"), Above(At, 0.25 * Tall), Up, Shade, 1.0, 0.30 * Tall);
-			Fx.Burst(TEXT("shade"), Above(At, 0.55 * Tall), Up, Shade, 0.9, 0.28 * Tall);
+			Fx.Burst(TEXT("shade"), Above(Chest, 0.10 * Tall), Up, Shade, 1.0, 0.26 * Tall);
+			Fx.Burst(TEXT("shade"), Above(Legs, 0.06 * Tall), Up, Shade, 0.9, 0.22 * Tall);
 		}
 		else
 		{
 			// pouca: vários goblins caem juntos
-			Fx.Burst(TEXT("miasma"), Above(At, 0.25 * Tall), Up, Shade, 0.6, 0.28 * Tall);
+			Fx.Burst(TEXT("miasma"), Above(At, 0.12 * Tall), Up, Shade, 0.6, 0.28 * Tall);
 		}
-		Fx.Burst(TEXT("mote"), Above(At, 0.3 * Tall), Up, Shade, 0.9, 0.35 * Tall);
-		Fx.Flash(Above(At, 0.5 * Tall), Shade, 1.6, 2.6 * Tall, 1.0);
+		Fx.Burst(TEXT("mote"), Above(At, 0.15 * Tall), Up, Shade, 0.9, 0.35 * Tall);
+		Fx.Flash(Above(At, 0.4 * Tall), Shade, 1.6, 2.6 * Tall, 1.0);
 	}
 
 	void Shockwave(UMindFx& Fx, const FVector& At, double Radius, double Time, const FLinearColor& Tint)

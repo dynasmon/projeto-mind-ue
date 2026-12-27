@@ -13,6 +13,6 @@ public class ProjetoMindUEEditor : ModuleRules
 		PublicIncludePaths.Add("ProjetoMindUEEditor");
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UnrealEd", "ProjetoMindUE" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "BSPUtils", "EnhancedInput", "InputCore", "Json", "MeshDescription", "NavigationSystem", "SkeletalMeshDescription", "StaticMeshDescription" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "BSPUtils", "EnhancedInput", "InputCore", "Json", "MeshDescription", "NavigationSystem", "PhysicsUtilities", "SkeletalMeshDescription", "StaticMeshDescription" });
 	}
 }

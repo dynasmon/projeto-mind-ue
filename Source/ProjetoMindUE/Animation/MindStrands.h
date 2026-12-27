@@ -47,7 +47,10 @@ public:
 	 * `Spine`: a coluna, de baixo para cima; o pano pousa à distância em que foi modelado dela, mais a espessura. Chamar com os fios prontos.
 	 */
 	void Drape(const FBoneContainer& Bones, TConstArrayView<FCompactPoseBoneIndex> Spine);
-	void Simulate(FMindPose& Pose, const FTransform& ToWorld, const FVector& Wind, double Delta);
+	/** `Grounds`: o corpo está caído, e esta é a altura do chão embaixo de cada ponta, na ordem de `GetPoints`. Vazio: está de pé, no chão dos pés. */
+	void Simulate(FMindPose& Pose, const FTransform& ToWorld, const FVector& Wind, double Delta, TConstArrayView<double> Grounds = {});
+	/** A ponta de cada elo no mundo, fio por fio, como ficou no último quadro. */
+	TArray<FVector> GetPoints() const;
 
 private:
 	struct FStrand
@@ -64,6 +67,8 @@ private:
 		TArray<FVector, TInlineAllocator<4>> Speeds;
 		TArray<FVector, TInlineAllocator<4>> OldPoints;
 		TArray<FVector, TInlineAllocator<4>> RestPoints;
+		/** O mais baixo a que cada ponta chega. */
+		TArray<double, TInlineAllocator<4>> Floors;
 		FTransform Root;
 		/** A parte do movimento da raiz que o fio acompanha neste passo; `Speeds` é medida em relação a ela. */
 		FVector Frame = FVector::ZeroVector;
@@ -97,7 +102,7 @@ private:
 		TArray<FVector, TInlineAllocator<8>> Line;
 		TArray<FVector, TInlineAllocator<8>> Out;
 		double Scale = 1.0;
-		double Floor = 0.0;
+		bool bFallen = false;
 		/** O passo do corpo inteiro, sem o balanço dos ossos. */
 		FVector Speed = FVector::ZeroVector;
 
@@ -118,6 +123,8 @@ private:
 	/** `Scale`: a escala do corpo no mundo; os comprimentos guardados são os da malha. */
 	void Reset(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local, double Scale) const;
 	void Step(FStrand& Strand, TConstArrayView<FQuat> Local, const FBody& Body, const FVector& Wind, double Delta) const;
+	/** Assenta no chão a ponta de um elo que passou dele, sem mudar o comprimento. */
+	static void Land(FVector& Point, const FVector& Joint, double Length, double Floor);
 	/** Puxa as pontas vizinhas de volta à distância modelada, na trama e nas diagonais: sem elas o pano escorrega inteiro para o lado. */
 	void Sew(double Scale);
 	/** A velocidade de cada ponta sai de onde ela foi parar, depois de tudo o que a segurou. */

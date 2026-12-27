@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Combat/MindTarget.h"
+#include "Enemies/MindRagdoll.h"
 #include "GameFramework/Character.h"
 #include "MindEnemy.generated.h"
 
@@ -67,6 +68,8 @@ public:
 	/** Quanto do aviso já passou, de 0 a 1; 1 depois que a arma cai. */
 	double GetWindupShare() const { return Attack ? FMath::Clamp(Clock / Windup, 0.0, 1.0) : 1.0; }
 	FVector GetFeet() const;
+	/** Onde o corpo está caído, no chão: longe dos pés de quem foi arremessado ao morrer. */
+	FVector GetRemains() const;
 	FVector GetBone(FName Bone) const;
 	/** O instante do clipe `Clock` segundos depois do aviso: a arma sobe, para no alto, cai de uma vez e recolhe. */
 	double GetClipTime(double Clock) const;
@@ -86,12 +89,16 @@ public:
 	FOnEnemy OnEnraged;
 	FOnEnemy OnCheered;
 	FOnEnemy OnDied;
+	/** O corpo caído começa a virar sombra. */
+	FOnEnemy OnFaded;
 	FOnEnemy OnVanished;
 
 private:
 	void Go(EMindEnemyState Next);
 	void HandleStrike(const FMindBlow& Blow);
 	void Die(const FMindBlow& Blow);
+	/** Entrega o corpo à física, na direção do golpe que o matou. */
+	void Collapse();
 
 	// --- decisões; cada uma devolve a velocidade que quer, em cm/s ---
 	FVector Hunt(double Delta);
@@ -164,6 +171,12 @@ private:
 		FVector Tip;
 	};
 	TArray<FWeapon, TInlineAllocator<2>> Weapons;
+	FMindRagdoll Ragdoll;
+	/** Morreu caído: o corpo não tem mais o que derrubar. */
+	bool bDiedDown = false;
+	/** Quanto depois da morte o corpo vira sombra, e se já virou. */
+	double FadeAt = 0.0;
+	bool bFaded = false;
 
 	double DamageMult = 1.0;
 	double SpeedMult = 1.0;

@@ -25,6 +25,12 @@ private:
 	FMindFlex Flex;
 	FMindStrands Cape;
 	bool bCape = false;
+	TArray<FCompactPoseBoneIndex> CapeBones;
+	/** Os ossos que seguram a capa e, com o corpo entregue à física, onde eles vão estar no fim do quadro. */
+	TArray<FCompactPoseBoneIndex> Holders;
+	TArray<FTransform> Fallen;
+	/** O chão embaixo de cada ponta da capa. */
+	TArray<double> Grounds;
 	FTransform ToWorld;
 	FVector Wind = FVector::ZeroVector;
 };
@@ -46,6 +52,8 @@ public:
 	bool IsPlaying() const { return Clips.IsPlaying(); }
 
 	FMindFlexInput Flex;
+	/** A física é que move o corpo: a capa pende dele, não do clipe. */
+	bool bLoose = false;
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FMindEnemyAnimProxy(this); }

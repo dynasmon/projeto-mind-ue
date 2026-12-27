@@ -28,7 +28,7 @@ namespace MindEffects
 	void DummyBack(UMindFx& Fx, const FVector& At);
 	void BodyFell(UMindFx& Fx, const FVector& At, double Force, bool bBig);
 	/** O corpo do inimigo se desfaz em sombra. */
-	void FadeToShade(UMindFx& Fx, const FVector& At, double Tall);
+	void FadeToShade(UMindFx& Fx, const FVector& Chest, const FVector& Legs, double Tall);
 	/** Pancada que racha o chão e solta um anel. */
 	void Shockwave(UMindFx& Fx, const FVector& At, double Radius, double Time, const FLinearColor& Tint);
 	/** O orbe do xamã se desfaz. */

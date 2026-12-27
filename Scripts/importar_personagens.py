@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 from mind_comum import C, G, PERSONAGENS, PROJETO, TIPOS, atual, aviso, carregar, catalogo, dados, editor, gravar, importar, importar_texturas, ler, marca
 from mind_glb import Glb, em_torno, girar, inverso, vezes
 from mind_grafo import SHADERS, instancia, shader_de
+import mind_corpos as corpos_fisicos
 import mind_materiais_personagens as personagens
 
 ORIGEM = " ".join(sys.argv[1:])
@@ -128,7 +129,7 @@ def corrigir_clipes(glb):
 
 
 # --- importação ---
-def opcoes(esqueleto=None, so_clipes=False, fisica=False):
+def opcoes(esqueleto=None, so_clipes=False):
     p = unreal.InterchangeGenericAssetsPipeline()
     p.material_pipeline.set_editor_property("import_materials", False)
     p.material_pipeline.texture_pipeline.set_editor_property("import_textures", False)
@@ -138,7 +139,8 @@ def opcoes(esqueleto=None, so_clipes=False, fisica=False):
     p.mesh_pipeline.set_editor_property("build_nanite", False)
     p.mesh_pipeline.set_editor_property("generate_lightmap_u_vs", False)
     p.mesh_pipeline.set_editor_property("combine_skeletal_meshes_behavior", unreal.InterchangeCombineSkeletalMeshesBehavior.DO_NOT_COMBINE)
-    p.mesh_pipeline.set_editor_property("create_physics_asset", fisica)
+    # o corpo de quem cai é montado aqui, em mind_corpos.py: o automático não sabe para onde um joelho dobra
+    p.mesh_pipeline.set_editor_property("create_physics_asset", False)
     p.animation_pipeline.set_editor_property("import_animations", so_clipes)
     p.animation_pipeline.set_editor_property("custom_bone_animation_sample_rate", QUADROS)
     p.animation_pipeline.set_editor_property("frame_alignment", unreal.InterchangeFrameAlignment.SNAP_TO_CLOSEST)
@@ -162,8 +164,7 @@ def com_esqueleto(modelo, prefixo, pasta, corrigir=None, clipes=False):
         return 0
     arquivo = preparar(modelo, prefixo, corrigir)
     existe = editor.does_asset_exist(esqueleto)
-    # só quem morre precisa cair como um corpo solto
-    importar([(arquivo, f"{destino}/")], opcoes(carregar(esqueleto) if existe else None, clipes, nome in CLASSES))
+    importar([(arquivo, f"{destino}/")], opcoes(carregar(esqueleto) if existe else None, clipes))
     if not existe:
         criado = carregar(f"{destino}/{esperados[0]}").get_editor_property("skeleton")
         if not editor.rename_loaded_asset(criado, esqueleto):
@@ -179,9 +180,6 @@ def com_esqueleto(modelo, prefixo, pasta, corrigir=None, clipes=False):
             for parte in partes:
                 parte.set_editor_property("material_interface", carregar(material_de(asset.removeprefix(prefixo), str(parte.get_editor_property("material_slot_name")))))
             objeto.set_editor_property("materials", partes)
-            corpo = objeto.get_editor_property("physics_asset")
-            if corpo:
-                gravar(corpo, assinatura)
         gravar(objeto, assinatura)
     return len(esperados)
 
@@ -211,6 +209,8 @@ if __name__ == "__main__":
     refeitos += sum(sem_esqueleto(modelo, "SM_", f"{PERSONAGENS}/{pasta}") for pasta, modelo in soltos.items())
     clipes = com_esqueleto("hero/hero_anims", "A_", "Hero", corrigir_clipes, clipes=True) + com_esqueleto("monsters/goblin_anims", "A_", "Goblin", clipes=True) + com_esqueleto("monsters/orc_anims", "A_", "Ork", clipes=True)
     aviso(f"personagens: {refeitos} malhas e {clipes} clipes importados")
+    refeitos = sum(corpos_fisicos.montar(f"{PERSONAGENS}/{pasta}/Meshes", modelo, ler(os.path.join(ARQUIVOS, "monsters", f"{modelo}.glb"))) for pasta, modelos in BANDOS.items() for modelo in modelos)
+    aviso(f"personagens: {refeitos} corpos físicos montados")
     for nome, malhas, animados in (("Hero", ("hero",), "hero_anims"), ("Goblin", BANDOS["Goblin"], "goblin_anims"), ("Ork", BANDOS["Ork"], "orc_anims")):
         partes = {parte: f"{PERSONAGENS}/{nome}/Meshes/SK_{parte}" for modelo in malhas for parte in MODELOS[modelo]["partes"]}
         extras = ["idle_two_hand"] if nome == "Hero" else []

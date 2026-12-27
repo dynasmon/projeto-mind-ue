@@ -555,18 +555,11 @@ void UMindPresentation::Follow(AMindEnemy& Enemy)
 			Audio().PlayAt(Voice(From, TEXT("spot")), From.GetTarget().GetTop());
 		}
 	});
-	Enemy.OnDied.AddWeakLambda(this, [this](AMindEnemy& From)
+	Enemy.OnDied.AddWeakLambda(this, [this](AMindEnemy& From) { Audio().PlayAt(Voice(From, TEXT("die")), From.GetTarget().GetCenter()); });
+	Enemy.OnFaded.AddWeakLambda(this, [this](AMindEnemy& From)
 	{
-		Audio().PlayAt(Voice(From, TEXT("die")), From.GetTarget().GetCenter());
-		// a sombra se solta quando o corpo já caiu
-		Later(0.85, [this, Body = TWeakObjectPtr<AMindEnemy>(&From)]
-		{
-			if (Body.IsValid() && Body->GetState() == EMindEnemyState::Dead)
-			{
-				MindEffects::FadeToShade(Fx(), Body->GetFeet(), Body->GetData().Tall);
-				Audio().PlayAt(TEXT("shade"), Body->GetFeet());
-			}
-		});
+		MindEffects::FadeToShade(Fx(), From.GetBone(TEXT("spine_03")), (From.GetBone(TEXT("calf_l")) + From.GetBone(TEXT("calf_r"))) / 2.0, From.GetData().Tall);
+		Audio().PlayAt(TEXT("shade"), From.GetRemains());
 	});
 }
 

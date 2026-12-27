@@ -159,7 +159,7 @@ namespace
 						if (Enemies->HasField(Model.Key))
 						{
 							// o corpo de quem cai: Enemies/MindRagdoll
-							Known.Add(Asset + TEXT("_PhysicsAsset"));
+							Known.Add(TEXT("PHYS_") + FString(*Item.Key));
 						}
 					}
 				}

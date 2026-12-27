@@ -24,8 +24,13 @@
 
 namespace
 {
-	/** O corpo começa a virar sombra este tempo depois de cair. */
+	/** O corpo vira sombra este tempo depois do golpe, e nunca antes de ficar um instante deitado... */
 	constexpr double FadeDelay = 0.85;
+	constexpr double LieTime = 0.35;
+	/** ...mas quem foi parar longe do chão não espera mais que isto. */
+	constexpr double FadeLatest = 1.7;
+	/** A pele já se desfaz um pouco antes de a sombra se soltar. */
+	constexpr double FadeLead = 0.10;
 	constexpr double DownTime = 0.55;
 	constexpr double RiseTime = 0.78;
 	/** Saída do portão: o goblin vem correndo; o ork, andando. */
@@ -39,6 +44,11 @@ namespace
 	constexpr double LiftToFly = 260.0;
 	constexpr double FlashTime = 1.0 / 8.5;
 	constexpr double LeapResponse = 60.0;
+	/** Quem morre leva esta parte do empurrão nos pés, e mais esta na cabeça: é o que o derruba para o lado do golpe. */
+	constexpr double TopplePush = 0.35;
+	constexpr double ToppleSpin = 0.9;
+	/** Nem o mais pesado tomba mais devagar que isto, em rad/s. */
+	constexpr double ToppleLeast = 1.0;
 
 	// --- fúria ---
 	constexpr double FurySpeed = 1.25;
@@ -96,7 +106,6 @@ AMindEnemy::AMindEnemy(const FObjectInitializer& Initializer)
 
 	USkeletalMeshComponent* Body = GetMesh();
 	Body->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
-	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetAnimInstanceClass(UMindEnemyAnim::StaticClass());
 	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Body->bReceivesDecals = false;
@@ -114,8 +123,9 @@ void AMindEnemy::Setup(const UMindEnemyData& InData)
 	Blocker->SetCapsuleSize(Radius, HalfHeight);
 
 	USkeletalMeshComponent* Body = GetMesh();
-	Body->SetSkeletalMesh(MindData::Catalog(Data->GetCatalogId()).Find<USkeletalMesh>(Data->Model));
 	Body->SetRelativeScale3D(FVector(Data->Scale));
+	Body->SetSkeletalMesh(MindData::Catalog(Data->GetCatalogId()).Find<USkeletalMesh>(Data->Model));
+	Ragdoll.Setup(*Body);
 	MindLighting::MarkCharacter(*Body);
 	MindPrimitiveData::Reset(*Body);
 
@@ -157,6 +167,17 @@ UMindEnemyAnim& AMindEnemy::Anim() const
 FVector AMindEnemy::GetFeet() const
 {
 	return EnemyMovement->GetFeet();
+}
+
+FVector AMindEnemy::GetRemains() const
+{
+	const FVector Feet = GetFeet();
+	if (!Ragdoll.IsLoose())
+	{
+		return Feet;
+	}
+	const FVector Hip = Ragdoll.GetLocation();
+	return FVector(Hip.X, Hip.Y, FMindRagdoll::FindFloor(*GetWorld(), Hip + FVector(0.0, 0.0, Data->Girth), Feet.Z));
 }
 
 FVector AMindEnemy::GetBone(FName Bone) const
@@ -219,6 +240,8 @@ void AMindEnemy::PlaceAt(const FVector& Feet, double InYaw)
 void AMindEnemy::Dismiss()
 {
 	DropAttack();
+	Ragdoll.Restore();
+	Anim().bLoose = false;
 	State = EMindEnemyState::Off;
 	Target->bAlive = false;
 	SetActorHiddenInGame(true);
@@ -289,6 +312,9 @@ void AMindEnemy::HandleStrike(const FMindBlow& Blow)
 
 void AMindEnemy::Die(const FMindBlow& Blow)
 {
+	bDiedDown = State == EMindEnemyState::Down;
+	FadeAt = FadeDelay;
+	bFaded = false;
 	DropAttack();
 	Blocker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Knock = MindMath::Flat(Blow.Direction) * (Blow.IsStrong() ? 700.0 : 350.0) * FMath::Clamp(Data->Weight + 0.25, 0.3, 1.0);
@@ -298,6 +324,22 @@ void AMindEnemy::Die(const FMindBlow& Blow)
 	}
 	Go(EMindEnemyState::Dead);
 	OnDied.Broadcast(*this);
+}
+
+void AMindEnemy::Collapse()
+{
+	// o alto do corpo vai com o golpe e os pés quase ficam: é assim que ele tomba para esse lado
+	const FVector Along = Knock * TopplePush;
+	const FVector Topple = FVector::CrossProduct(FVector::UpVector, Knock.GetSafeNormal()) * FMath::Max(ToppleLeast, Knock.Size() * ToppleSpin / Data->Tall) + FVector::UpVector * Chance(-1.2, 1.2);
+	if (Ragdoll.Release(Along + FVector::UpVector * Target->LiftSpeed, Topple, GetFeet() + FVector::UpVector * Target->Height, bDiedDown))
+	{
+		FadeAt = bDiedDown ? FadeDelay : FadeLatest;
+		// daqui em diante quem anda é o corpo; a cápsula espera por ele, parada
+		Knock = FVector::ZeroVector;
+		Target->LiftSpeed = 0.0;
+		EnemyMovement->SetMovementMode(MOVE_None);
+		Anim().bLoose = true;
+	}
 }
 
 // --- estados ------------------------------------------------------------------------------------
@@ -349,6 +391,7 @@ void AMindEnemy::Go(EMindEnemyState Next)
 
 void AMindEnemy::Think(double Delta)
 {
+	Ragdoll.Hold(CustomTimeDilation < 0.5f);
 	if (State == EMindEnemyState::Off || Delta <= 0.0 || !Hero)
 	{
 		EnemyMovement->Planned = FVector::ZeroVector;
@@ -405,8 +448,29 @@ void AMindEnemy::Think(double Delta)
 		}
 		break;
 	case EMindEnemyState::Dead:
-		Fly(Delta);
-		if (Clock > FadeDelay + MindData::Rules().Enemy.Dissolve)
+		if (!Ragdoll.IsLoose())
+		{
+			Collapse();
+		}
+		if (Ragdoll.IsLoose())
+		{
+			Ragdoll.Tick(Delta);
+			if (const TOptional<double> Speed = Ragdoll.TakeLanding())
+			{
+				FadeAt = FMath::Clamp(Clock + LieTime, FadeDelay, FadeLatest);
+				OnFell.Broadcast(*this, GetRemains(), FMath::Clamp(*Speed / 900.0, 0.2, 1.0));
+			}
+		}
+		else
+		{
+			Fly(Delta);
+		}
+		if (!bFaded && Clock >= FadeAt)
+		{
+			bFaded = true;
+			OnFaded.Broadcast(*this);
+		}
+		if (Clock > FadeAt + MindData::Rules().Enemy.Dissolve)
 		{
 			Dismiss();
 			return;
@@ -460,9 +524,12 @@ void AMindEnemy::AfterMovement(double Delta)
 			OnStep.Broadcast(*this);
 		}
 	}
-	SetActorRotation(FRotator(0.0, Yaw, 0.0));
-	Place();
-	UpdateGaze();
+	if (!Ragdoll.IsLoose())
+	{
+		SetActorRotation(FRotator(0.0, Yaw, 0.0));
+		Place();
+		UpdateGaze();
+	}
 	UpdateLook(Delta);
 }
 
@@ -1045,7 +1112,7 @@ void AMindEnemy::UpdateLook(double Delta)
 	Flash = FMath::Max(0.0, Flash - Now / FlashTime);
 	Aura = MindMath::Approach(Aura, bAngry && Target->bAlive ? FuryGlow : 0.0, 6.0, Now);
 	Eyes = MindMath::Approach(Eyes, !Target->bAlive ? 0.0 : State == EMindEnemyState::Attack || bAngry ? 1.0 : 0.55, 4.0, Delta);
-	Dissolve = Target->bAlive ? FMath::Max(0.0, Dissolve - Delta / 0.8) : FMath::Clamp((Clock - 0.75) / MindData::Rules().Enemy.Dissolve, 0.0, 1.0);
+	Dissolve = Target->bAlive ? FMath::Max(0.0, Dissolve - Delta / 0.8) : FMath::Clamp((Clock - FadeAt + FadeLead) / MindData::Rules().Enemy.Dissolve, 0.0, 1.0);
 	USkeletalMeshComponent& Body = *GetMesh();
 	MindPrimitiveData::Set(Body, MindPrimitiveData::Flash, Flash * Flash * 0.85);
 	MindPrimitiveData::Set(Body, MindPrimitiveData::Dissolve, Dissolve);
