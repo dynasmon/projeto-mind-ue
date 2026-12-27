@@ -27,6 +27,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Mind|Praça")
 	static int32 BuildNavigation(UWorld* World);
 
+	/** De onde o editor mostra o nível ao abri-lo. Se alguém já gravou a sua vista, ela fica. */
+	UFUNCTION(BlueprintCallable, Category = "Mind|Praça")
+	static void SetFirstView(UWorld* World, const FVector& Location, const FVector& Target);
+
 	UFUNCTION(BlueprintPure, Category = "Mind|Unidades")
 	static FRotator LookRotation(const FQuat& Godot);
 

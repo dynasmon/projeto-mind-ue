@@ -1,5 +1,6 @@
 #include "Components/BoxReflectionCaptureComponent.h"
 #include "Components/BrushComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -113,7 +114,10 @@ namespace
 			}
 			else
 			{
-				Near(TEXT("posição"), Actor->GetActorLocation(), Position, 0.01);
+				// no JSON, a posição do início do jogador é a dos pés; na Unreal, é o centro da cápsula
+				const APlayerStart* Start = Cast<APlayerStart>(Actor);
+				const FVector ToFeet(0.0, 0.0, Start ? Start->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0);
+				Near(TEXT("posição"), Actor->GetActorLocation() - ToFeet, Position, 0.01);
 				Hierarchy(*Actor);
 				for (int32 Index = 0; Data.Has(FString::Printf(TEXT("grupos.%d"), Index)); ++Index)
 				{

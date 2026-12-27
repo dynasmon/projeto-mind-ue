@@ -87,6 +87,7 @@ switch ($Acao) {
 		$r = Get-Content -Raw -Encoding UTF8 "$saida\index.json" | ConvertFrom-Json
 		foreach ($t in $r.tests) {
 			'{0,-8} {1}' -f $t.state, $t.fullTestPath
+			$t.entries | Where-Object { $_.event.type -eq 'Info' -and $_.event.message -match 'valores' } | ForEach-Object { "         $($_.event.message)" }
 			$avisos = @($t.entries | Where-Object { $_.event.type -ne 'Info' })
 			$avisos | Select-Object -First 5 | ForEach-Object { "         $($_.event.type): $($_.event.message)" }
 			if ($avisos.Count -gt 5) { "         ... e mais $($avisos.Count - 5), em Saved\Testes\index.json" }

@@ -155,6 +155,16 @@ int32 UMindPlazaLibrary::BuildNavigation(UWorld* World)
 	return NumPolys;
 }
 
+void UMindPlazaLibrary::SetFirstView(UWorld* World, const FVector& Location, const FVector& Target)
+{
+	World->EditorViews.SetNum(LVT_MAX);
+	FLevelViewportInfo& View = World->EditorViews[LVT_Perspective];
+	if (View.CamPosition.IsZero())
+	{
+		View = FLevelViewportInfo(Location, (Target - Location).Rotation(), DEFAULT_ORTHOZOOM);
+	}
+}
+
 FRotator UMindPlazaLibrary::LookRotation(const FQuat& Godot)
 {
 	return MindUnits::LookRotation(Godot);

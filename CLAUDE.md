@@ -3,36 +3,63 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 e 1 fechadas em 26/12/2026: compila, abre, o MCP cria atores e os testes rodam pela linha de comando. Próxima: Fase 2 (dados e praça). Atualizar esta linha ao fechar cada fase.
+Fases 0 e 1 fechadas em 26/12/2026 e Fase 2 em 27/12/2026: os dados dos JSON estão nos Data Assets, a praça está montada com colisões e navegação, e os testes comparam tudo com os JSON. Próxima: Fase 3 (fatia vertical), só quando o usuário pedir. Atualizar esta linha ao fechar cada fase.
 
 ## Onde está cada coisa
 - **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
 - **Bugs medidos e melhorias:** `C:\Users\natha\Project-Mind\migracao-ue\CORRECOES.md`. Ao portar uma função, portar a versão corrigida, que está em `correcoes-godot.patch`.
+- **Como a Fase 2 foi conferida, com as fotos lado a lado:** `C:\Users\natha\Project-Mind\migracao-ue\FASE2.md`.
 - `ProjetoMind-Migracao\` é referência, somente leitura.
 
 Em caso de conflito, vale nesta ordem: o código em `godot/scripts/` já com o patch, os números em `dados/*.json`, o `MIGRACAO.md`.
 
 ## Comandos
-```powershell
-powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 compilar
-powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 testar
-powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
-```
-`abrir` inicia o editor com o servidor MCP em `http://127.0.0.1:8000/mcp`. `testar` compila antes, para nunca testar um módulo antigo. Com o editor aberto, feche-o antes de compilar mudanças em C++.
+Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
+
+| Ação | O que faz |
+|---|---|
+| `compilar` | Compila o C++ |
+| `importar` | Leva os números de `Dados\` para os Data Assets e os controles. Com `-Referencia <pasta ProjetoMind-Migracao>`, traz também texturas, malhas e materiais |
+| `montar` | Refaz a praça em `/Game/Mind/Maps/L_Praca` |
+| `testar` | Roda os testes. `-Filtro ProjetoMind.Praca` roda uma parte |
+| `fotografar` | Grava em `Saved\Fotos` a praça vista de cada ponto de `Dados\vistas.json`. `-Vista menu` tira uma só |
+| `abrir` | Abre o editor com o servidor MCP em `http://127.0.0.1:8000/mcp` |
+
+- Todas, menos `abrir`, compilam antes, para nunca usar um módulo antigo. Por isso, fechar o editor antes de rodá-las: com ele aberto a DLL fica presa.
+- `importar` e `montar` regravam assets. Não rodar junto com `fotografar` ou `testar`, que mantêm o nível aberto.
 
 ## Organização
-- `Source/ProjetoMindUE/`: mesmos nomes de pasta da Godot (`Player`, `Combat`, `Enemies`, `Horde`...), mais `Data` e `Tests`. Identificadores em inglês, comentários em português.
+- `Source/ProjetoMindUE/`: o jogo. Mesmos nomes de pasta da Godot (`Player`, `Combat`, `Enemies`, `Horde`...), mais `Data`, `World`, `Tools` e `Tests`. Identificadores em inglês, comentários em português.
+- `Source/ProjetoMindUEEditor/`: só no editor. Importação (`Import`), montagem da praça (`World`) e os testes que comparam o projeto com os JSON (`Tests`).
+- `Dados/`: os JSON que geram os Data Assets, a praça e os materiais.
+- `Scripts/`: importação da arte e montagem da praça, em Python do editor.
+- `Shaders/`: os shaders do original em HLSL. Os materiais os chamam por nós Custom.
 - `Content/Mind/`: tudo que é próprio ou livre (CC0). Pacotes de loja ficam nas pastas deles, fora de `Mind/`.
 - Testes: `ProjetoMind.<Grupo>.<Assunto>.<Caso>`. O filtro `ProjetoMind` roda todos.
 - `Config/DefaultEngine.ini` tem os mesmos padrões gráficos que a 5.8 grava em um projeto novo. Substrate e a faixa de luminância não mudam no meio do projeto.
+- `Config/DefaultGame.ini` lista os tipos de Data Asset que o jogo carrega por nome. O que não estiver lá não entra no jogo empacotado.
+
+## Dados e praça
+- Os Data Assets, os materiais e os atores com a etiqueta `Praca` são **gerados**: mudar o JSON ou o script e rodar `importar` ou `montar`. Mudança feita à mão neles se perde. O que for acrescentado ao nível sem essa etiqueta fica.
+- `armas`, `constantes`, `controles`, `inimigos`, `materiais` e `praca.json` são cópias do pacote. `ambiente`, `globais`, `malhas`, `praca_extra` e `shaders.json` saem dele com `Scripts/extrair_referencia.py`, e `navegacao.json`, com `Scripts/extrair_navegacao.gd`.
+- `iluminacao.json` são escolhas **nossas**: o que a Unreal calcula de outro jeito (queda da luz, neblina, curva de tons), ajustado para dar a mesma imagem.
+- Cada teste de comparação tem um par `PercebeCadaValor`, que troca um valor por vez no JSON e exige que a comparação reclame. Valor novo no JSON sem conferência também reprova.
+- O visual de referência é o original em Alta e Ultra. As fotos de `godot/docs/` são de Média ou Baixa, sem a neblina que recebe luz. Os feixes falsos dos postes (etiqueta `feixe_falso`) só aparecem nesses dois níveis: ligar quando houver níveis de qualidade.
 
 ## Trabalhar no editor pelo MCP
 - Enviar **todos** os parâmetros, inclusive os opcionais (`null`, `""` ou `[]`). Sem eles a chamada é recusada.
 - Salvar o nível: `AssetTools.save_assets` com o caminho dele. `save_actor` só serve para níveis com um arquivo por ator.
-- Ver o resultado: `EditorAppToolset.CaptureViewport` (câmera à escolha) ou `CaptureEditorImage` (janela inteira).
+- Ver o resultado: `EditorAppToolset.CaptureViewport` (câmera à escolha) ou `CaptureEditorImage` (janela inteira). Em segundo plano o editor não redesenha a vista: a janela inteira pode sair com as malhas ainda incompletas.
 - Testar sem fechar o editor: `AutomationTestToolset.DiscoverTests` e depois `RunTests`.
 - Plano B, sem MCP: `UnrealEditor-Cmd.exe <projeto> -ExecutePythonScript=<arquivo.py> -unattended -nosplash -nosound -nopause`.
-- Malha `.glb` entra com os eixos e o tamanho certos, sem ajuste (conferido com `large_castle_door.glb`). Os `.glb` do pacote não trazem textura.
+
+## Armadilhas já descobertas
+- **Posição de personagem:** na Godot é a dos pés; na Unreal, o centro da cápsula.
+- **Cor de vértice de `.glb`:** já chega em linear ao material. Converter de novo escurece os cantos e apaga o desgaste.
+- **Malha `.glb`:** entra com os eixos e o tamanho certos, sem ajuste. Os `.glb` do pacote não trazem textura.
+- **Neblina volumétrica:** recebe uma única luz direcional, a de maior `ForwardShadingPriority`.
+- **Câmera ortográfica:** precisa de `SetUseCameraHeightAsViewTarget(false)`; sem isso o motor corta o que está acima do chão.
+- **14 erros `Condition failed` na partida do editor:** são testes do próprio motor que esperam textos em inglês, e o editor está em português. Ignorar.
 
 ## Regras de trabalho
 - Commits sem linha de coautor. Só enviar ao GitHub quando o usuário pedir.

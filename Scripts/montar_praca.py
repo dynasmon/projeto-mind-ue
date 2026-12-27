@@ -21,6 +21,7 @@ EXTRA = dados("praca_extra.json")
 NAVEGACAO = dados("navegacao.json")
 AMBIENTE = dados("ambiente.json")
 LUZ = dados("iluminacao.json")
+VISTA = dados("vistas.json")["largo"]
 PERFIS = {1: "Praca", 9: "PracaCamera", 25: "PracaParede"}
 # formas que a Godot gera por código: plano do chão, quadro da chama e tronco de cone dos feixes
 PRIMITIVAS = {"PlaneMesh": "/Engine/BasicShapes/Plane", "QuadMesh": "/Engine/BasicShapes/Plane", "CylinderMesh": f"{MALHAS}/SM_light_cone"}
@@ -138,7 +139,10 @@ def colisao(objeto):
 def marcador(objeto):
     rotacao = praca.look_rotation(unreal.Quat(*objeto["godot"]["quat_xyzw"]))
     if "boneco_spawn" not in objeto.get("grupos", []):
-        return nascer(objeto, unreal.PlayerStart, rotacao)
+        # no JSON a posição é a dos pés; na Unreal, quem nasce fica com o centro da cápsula neste ponto
+        inicio = nascer(objeto, unreal.PlayerStart, rotacao)
+        inicio.add_actor_world_offset(unreal.Vector(0, 0, inicio.root_component.get_scaled_capsule_half_height()), False, False)
+        return inicio
     ator = nascer(objeto, unreal.MindDummySpawn, rotacao)
     ajustar(ator, hp=objeto["meta"]["hp"], model=objeto["meta"]["modelo"])
     return ator
@@ -233,7 +237,9 @@ for objeto in OBJETOS:
         ator.attach_to_actor(pai, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
     feitos[objeto["nome"]] = ator
 ambiente()
-poligonos = praca.build_navigation(unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world())
+mundo = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+poligonos = praca.build_navigation(mundo)
+praca.set_first_view(mundo, *(unreal.Vector(x * CM, z * CM, y * CM) for x, y, z in (VISTA["pos"], VISTA["olhar"])))
 if not niveis.save_current_level():
     raise RuntimeError(f"não gravou {NIVEL}")
 aviso(f"praça montada: {len(feitos)} dos {len(OBJETOS)} objetos viraram atores, navegação com {poligonos} polígonos")
