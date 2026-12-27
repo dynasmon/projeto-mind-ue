@@ -204,6 +204,14 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 		Axes.Add(EKeys::MouseX, Way[0]);
 		Axes.Add(EKeys::MouseY, Way[1]);
 	}
+	if (Step.HasField(TEXT("ponteiro")))
+	{
+		const TArray<double> At = Numbers(Step, TEXT("ponteiro"));
+		APlayerController& Player = *GetWorld()->GetFirstPlayerController();
+		int32 Wide, Tall;
+		Player.GetViewportSize(Wide, Tall);
+		Player.SetMouseLocation(FMath::RoundToInt32(At[0] * Wide), FMath::RoundToInt32(At[1] * Tall));
+	}
 	if (Step.HasField(TEXT("eixos")))
 	{
 		for (const auto& Pair : Step.GetObjectField(TEXT("eixos"))->Values)
