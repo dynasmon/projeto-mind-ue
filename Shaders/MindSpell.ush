@@ -312,6 +312,7 @@ float3 MindVortex(
 	const float Ragged = Noise.SampleLevel(NoiseSampler, float2(Metres.y * 0.22, Time * 0.15), 0.0).r - 0.5;
 	const float D = lerp(-0.05, 1.75, Open * Open) + Ragged * 0.30 * (1.0 - Open) - abs(Metres.x);
 	Mask = D < 0.0 ? 0.0 : 1.0;
-	Color += lerp(Tint.rgb, 1.0, 0.8) * exp(-D * 14.0) * (1.0 - smoothstep(0.92, 1.0, Open)) * 2.6;
+	// a luz indireta também lê a parte recortada: sem o limite, ali o brilho explodia e clareava a praça inteira
+	Color += lerp(Tint.rgb, 1.0, 0.8) * exp(-max(D, 0.0) * 14.0) * (1.0 - smoothstep(0.92, 1.0, Open)) * 2.6 * Mask;
 	return Color * Energy * lerp(0.35, 1.0, Open);
 }

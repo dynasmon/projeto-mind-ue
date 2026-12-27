@@ -19,7 +19,7 @@
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Fx/MindEffects.h"
-#include "Horde/MindSkirmish.h"
+#include "Horde/MindHorde.h"
 #include "Misc/App.h"
 #include "Misc/Paths.h"
 #include "Player/MindHero.h"
@@ -283,7 +283,7 @@ void AMindHud::DrawAim(const AMindHero& Hero, double Real)
 
 void AMindHud::DrawTargets(const AMindHero& Hero)
 {
-	for (const AMindEnemy* Enemy : GetWorld()->GetSubsystem<UMindSkirmish>()->Living)
+	for (const AMindEnemy* Enemy : UMindHorde::Get(*GetWorld()).Living)
 	{
 		const UMindTarget& Target = Enemy->GetTarget();
 		const FVector Place = Canvas->Project(Target.GetTop() + FVector(0.0, 0.0, 22.0), false);

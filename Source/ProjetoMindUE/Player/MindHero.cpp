@@ -299,7 +299,7 @@ bool AMindHero::TakeHit(double Amount, EMindHitKind Kind, const FVector& From, d
 		}
 		return false;
 	}
-	if (Invulnerable > 0.0)
+	if (Invulnerable > 0.0 || bShielded)
 	{
 		return false;
 	}
@@ -368,6 +368,7 @@ void AMindHero::Revive()
 	bAlive = true;
 	Hp = MaxHp;
 	Invulnerable = 0.0;
+	bShielded = false;
 	Stun = 0.0;
 	Grace = 0.0;
 	Lean = FVector2D::ZeroVector;
@@ -438,6 +439,7 @@ void AMindHero::PressDash()
 
 void AMindHero::BeforeMovement(double Delta)
 {
+	bShielded = Invulnerable > 0.0;
 	Invulnerable = FMath::Max(0.0, Invulnerable - Delta);
 	Grace = FMath::Max(0.0, Grace - Delta);
 	if (Stun > 0.0)

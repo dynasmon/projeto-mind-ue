@@ -62,8 +62,9 @@ private:
 		double Radius;
 	};
 
-	void Reset(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local) const;
-	void Step(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local, TConstArrayView<FWorldCapsule> Body, const FVector& Wind, double Delta) const;
+	/** `Scale`: a escala do corpo no mundo; os comprimentos guardados são os da malha. */
+	void Reset(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local, double Scale) const;
+	void Step(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local, TConstArrayView<FWorldCapsule> Body, const FVector& Wind, double Scale, double Delta) const;
 
 	TArray<FStrand> Strands;
 };

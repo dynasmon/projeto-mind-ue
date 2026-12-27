@@ -1,3 +1,5 @@
+#include "Data/MindData.h"
+#include "Data/MindEnemyData.h"
 #include "Data/MindUnits.h"
 #include "Import/MindJson.h"
 #include "NavMesh/RecastNavMesh.h"
@@ -244,6 +246,29 @@ bool FMindPlazaNavigationTest::RunTest(const FString&)
 			TestTrue(Start.Key + TEXT(" chega até o jogador"), Path.IsSuccessful() && !Path.IsPartial());
 		}
 	}
+
+	// os orks têm a própria malha, que passa mais longe das paredes
+	const UMindEnemyData& Chief = MindData::Enemy(TEXT("ork_chefe"));
+	const ARecastNavMesh* Wide = Cast<ARecastNavMesh>(Navigation->GetNavDataForProps(FNavAgentProperties(Chief.Radius * 0.85f, 200.0f)));
+	if (!TestTrue(TEXT("malha própria dos orks"), Wide && Wide != Mesh) || !TestTrue(TEXT("o chefe cabe na malha dos orks"), Wide->AgentRadius >= Chief.Radius * 0.85f))
+	{
+		return false;
+	}
+	FWalkable Broad(Expected);
+	Broad.Add(*Wide, Expected);
+	TestTrue(TEXT("a malha dos orks fica dentro da dos goblins"), Broad.Agreement(Ours, 1) > 0.995 && Broad.Area() < Ours.Area());
+	FNavLocation Goal;
+	TestTrue(TEXT("o jogador começa onde um ork pode chegar"), Wide->ProjectPoint(Player, Goal, FVector(10.0, 10.0, 100.0)));
+	for (const TPair<FString, FVector>& Start : Starts)
+	{
+		FNavLocation From;
+		if (Start.Key.StartsWith(TEXT("portão")) && TestTrue(Start.Key + TEXT(": um ork cabe na saída"), Wide->ProjectPoint(Start.Value, From, FVector(100.0, 100.0, 100.0))))
+		{
+			const FPathFindingResult Path = Navigation->FindPathSync(FPathFindingQuery(nullptr, *Wide, From.Location, Goal.Location));
+			TestTrue(Start.Key + TEXT(": um ork chega até o jogador"), Path.IsSuccessful() && !Path.IsPartial());
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%.0f m² andáveis para os orks"), Broad.Area()));
 	return true;
 }
 

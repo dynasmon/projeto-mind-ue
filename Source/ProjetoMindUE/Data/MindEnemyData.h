@@ -127,6 +127,11 @@ class PROJETOMINDUE_API UMindEnemyData : public UPrimaryDataAsset
 public:
 	virtual FPrimaryAssetId GetPrimaryAssetId() const override { return FPrimaryAssetId(TEXT("MindEnemy"), Id); }
 
+	/** Os orks: passo pesado, voz grossa e corpo que não passa em qualquer vão. */
+	bool IsBig() const { return Tall > 180.0f; }
+	/** Catálogo onde estão a malha e os clipes. */
+	FName GetCatalogId() const { return Anims == TEXT("orc_anims") ? TEXT("Ork") : TEXT("Goblin"); }
+
 	UPROPERTY(EditAnywhere, Category = "Inimigo")
 	FName Id;
 

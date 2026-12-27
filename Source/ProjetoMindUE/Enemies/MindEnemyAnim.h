@@ -1,10 +1,11 @@
 #pragma once
 
 #include "Animation/MindAnimInstance.h"
+#include "Animation/MindStrands.h"
 #include "Enemies/MindFlex.h"
 #include "MindEnemyAnim.generated.h"
 
-/** Pose do inimigo: o clipe e, por cima, o tronco que cede e a cabeça que procura o jogador. */
+/** Pose do inimigo: o clipe e, por cima, o tronco que cede, a cabeça que procura o jogador e a capa do senhor da guerra. */
 USTRUCT()
 struct FMindEnemyAnimProxy : public FMindAnimProxy
 {
@@ -16,12 +17,16 @@ struct FMindEnemyAnimProxy : public FMindAnimProxy
 	virtual void PreEvaluateAnimation(UAnimInstance* Instance) override;
 
 protected:
-	virtual void FindBones(const FBoneContainer& Bones) override { Flex.FindBones(Bones); }
-	virtual void Adjust(FPoseContext& Output, double Elapsed) override { Flex.Apply(Output.Pose, Input, Elapsed); }
+	virtual void FindBones(const FBoneContainer& Bones) override;
+	virtual void Adjust(FPoseContext& Output, double Elapsed) override;
 
 private:
 	FMindFlexInput Input;
 	FMindFlex Flex;
+	FMindStrands Cape;
+	bool bCape = false;
+	FTransform ToWorld;
+	FVector Wind = FVector::ZeroVector;
 };
 
 /** Toca o que as regras do inimigo pedem. Durante um ataque, o clipe segue o relógio dele: a arma toca o alvo quando o dano acontece. */
@@ -44,5 +49,5 @@ public:
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FMindEnemyAnimProxy(this); }
-	virtual FName GetCatalogId() const override { return TEXT("Goblin"); }
+	virtual FName GetCatalogId() const override;
 };

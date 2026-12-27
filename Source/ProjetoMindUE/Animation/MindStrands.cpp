@@ -34,14 +34,14 @@ void FMindStrands::Add(const FBoneContainer& Bones, TConstArrayView<FCompactPose
 	Strand.RestPoints.SetNumZeroed(Chain.Num());
 }
 
-void FMindStrands::Reset(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local) const
+void FMindStrands::Reset(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local, double Scale) const
 {
 	FVector Joint = Root.GetTranslation();
 	FQuat Rotation = Root.GetRotation();
 	for (int32 Index = 0; Index < Strand.Bones.Num(); ++Index)
 	{
 		Rotation = Index > 0 ? Rotation * Local[Index] : Rotation;
-		Joint += Rotation.RotateVector(Strand.Axes[Index]) * Strand.Lengths[Index];
+		Joint += Rotation.RotateVector(Strand.Axes[Index]) * Strand.Lengths[Index] * Scale;
 		Strand.Points[Index] = Strand.RestPoints[Index] = Joint;
 		Strand.Speeds[Index] = FVector::ZeroVector;
 	}
@@ -49,7 +49,7 @@ void FMindStrands::Reset(FStrand& Strand, const FTransform& Root, TConstArrayVie
 	Strand.bAwake = true;
 }
 
-void FMindStrands::Step(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local, TConstArrayView<FWorldCapsule> Body, const FVector& Wind, double Delta) const
+void FMindStrands::Step(FStrand& Strand, const FTransform& Root, TConstArrayView<FQuat> Local, TConstArrayView<FWorldCapsule> Body, const FVector& Wind, double Scale, double Delta) const
 {
 	const int32 Count = Strand.Bones.Num();
 	FVector Joint = Root.GetTranslation();
@@ -58,7 +58,7 @@ void FMindStrands::Step(FStrand& Strand, const FTransform& Root, TConstArrayView
 	{
 		Rotation = Index > 0 ? Rotation * Local[Index] : Rotation;
 		const FVector RestDirection = Rotation.RotateVector(Strand.Axes[Index]);
-		const double Length = Strand.Lengths[Index];
+		const double Length = Strand.Lengths[Index] * Scale;
 		const FVector Rest = Joint + RestDirection * Length;
 		const FVector RestSpeed = (Rest - Strand.RestPoints[Index]) / Delta;
 		Strand.RestPoints[Index] = Rest;
@@ -77,7 +77,7 @@ void FMindStrands::Step(FStrand& Strand, const FTransform& Root, TConstArrayView
 		{
 			const FVector Axis = FMath::ClosestPointOnSegment(Point, Capsule.A, Capsule.B);
 			const FVector Out = Point - Axis;
-			const double Gap = Capsule.Radius + Settings.Radius;
+			const double Gap = Capsule.Radius + Settings.Radius * Scale;
 			if (Out.SizeSquared() < FMath::Square(Gap))
 			{
 				Point = Axis + Out.GetSafeNormal(UE_SMALL_NUMBER, RestDirection) * Gap;
@@ -92,12 +92,13 @@ void FMindStrands::Step(FStrand& Strand, const FTransform& Root, TConstArrayView
 
 void FMindStrands::Simulate(FMindPose& Pose, const FTransform& ToWorld, const FVector& Wind, double Delta)
 {
+	const double Scale = ToWorld.GetScale3D().X;
 	TArray<FWorldCapsule, TInlineAllocator<8>> Body;
 	for (const FMindBoneCapsule& Capsule : Capsules)
 	{
 		const FTransform Bone = Pose.Get(Capsule.Bone) * ToWorld;
 		const FVector Half(0.0, 0.0, Capsule.HalfLength);
-		Body.Add({ Bone.TransformPosition(Capsule.Center - Half), Bone.TransformPosition(Capsule.Center + Half), Capsule.Radius });
+		Body.Add({ Bone.TransformPosition(Capsule.Center - Half), Bone.TransformPosition(Capsule.Center + Half), Capsule.Radius * Scale });
 	}
 
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Delta / MaxStep), 1, 8);
@@ -117,7 +118,7 @@ void FMindStrands::Simulate(FMindPose& Pose, const FTransform& ToWorld, const FV
 
 		if (!Strand.bAwake || FVector::DistSquared(Strand.Root.GetTranslation(), Root.GetTranslation()) > FMath::Square(Teleport))
 		{
-			Reset(Strand, Root, Local);
+			Reset(Strand, Root, Local, Scale);
 		}
 		else if (Delta > UE_SMALL_NUMBER)
 		{
@@ -126,7 +127,7 @@ void FMindStrands::Simulate(FMindPose& Pose, const FTransform& ToWorld, const FV
 			{
 				FTransform Between;
 				Between.Blend(Start, Root, static_cast<float>(Index) / Steps);
-				Step(Strand, Between, Local, Body, Wind, Delta / Steps);
+				Step(Strand, Between, Local, Body, Wind, Scale, Delta / Steps);
 			}
 			Strand.Root = Root;
 		}

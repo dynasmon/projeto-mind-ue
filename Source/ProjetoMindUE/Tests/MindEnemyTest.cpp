@@ -10,18 +10,23 @@
 #include "Enemies/MindEnemy.h"
 #include "Enemies/MindEnemyAnim.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Horde/MindSkirmish.h"
+#include "Horde/MindHorde.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
 
 namespace
 {
-	UMindSkirmish& SkirmishOf(FMindArena& Arena) { return *Arena.World().GetSubsystem<UMindSkirmish>(); }
+	UMindHorde& HordeOf(FMindArena& Arena) { return UMindHorde::Get(Arena.World()); }
 
-	/** Um goblin que acabou de aparecer, andando para o herói. */
+	/** Um inimigo que acabou de aparecer, andando para o herói. */
+	AMindEnemy& AddEnemy(FMindArena& Arena, FName Class, const FVector& Feet)
+	{
+		return HordeOf(Arena).Spawn(Class, Feet, MindMath::Flat(Arena.Hero->GetFeet() - Feet).GetSafeNormal());
+	}
+
 	AMindEnemy& AddGoblin(FMindArena& Arena, const FVector& Feet)
 	{
-		return *SkirmishOf(Arena).Spawn(TEXT("goblin_ladino"), Feet, MindMath::Flat(Arena.Hero->GetFeet() - Feet).GetSafeNormal());
+		return AddEnemy(Arena, TEXT("goblin_ladino"), Feet);
 	}
 
 	/** Um goblin de pé, que caça mas não ataca e não morre. */
@@ -100,7 +105,7 @@ bool FMindEnemyHuntTest::RunTest(const FString&)
 		int32 Struck = 0;
 		double Closest = 1000.0;
 		Goblin.OnWarned.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&) { ++Warned; });
-		Goblin.OnStruck.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&, bool bLanded) { Struck += bLanded; });
+		Goblin.OnStruck.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&, const FVector&, bool bLanded) { Struck += bLanded; });
 		const double Before = Hero.GetHp();
 		Arena.RunUntil([&] { Closest = FMath::Min(Closest, Distance()); return Struck > 0; }, 14.0);
 		Arena.Check(Warned > 0 && Struck > 0 && Hero.GetHp() < Before, TEXT("avisa e acerta o herói parado"), FString::Printf(TEXT("%d avisos, %d acertos, vida %.0f"), Warned, Struck, Hero.GetHp()));
@@ -111,23 +116,43 @@ bool FMindEnemyHuntTest::RunTest(const FString&)
 	return true;
 }
 
-/** Cada ataque: quando acerta, quanto avança e quanto tira. Os números são os medidos no original. */
+/** Cada ataque de cada classe: quando acerta, quanto avança e quanto tira. Os números são os medidos no original. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindEnemyAttackTest, "ProjetoMind.Inimigos.Ataques", MindGameTestFlags)
 bool FMindEnemyAttackTest::RunTest(const FString&)
 {
 	struct FCase
 	{
+		const TCHAR* Class;
 		const TCHAR* Id;
 		double From;
 		TArray<double> Strikes;
 		double Total;
 		double Damage;
 		double Rise;
+		/** Centímetros andados até o golpe; menor que zero, não conferidos: os saltos daqui caem no ponto avisado, os de lá passavam. */
+		double Walked;
+		/** Quantos golpes entram: depois do primeiro o herói fica protegido por um instante. */
+		int32 Landed;
 	};
 	const FCase Cases[] = {
-		{ TEXT("estocada"), 160.0, { 0.46 }, 0.96, 7.0, 0.0 },
-		{ TEXT("talhos"), 160.0, { 0.48, 1.09 }, 1.43, 10.0, 0.0 },
-		{ TEXT("bote"), 480.0, { 0.86 }, 1.46, 10.0, 55.0 },
+		{ TEXT("goblin_ladino"), TEXT("estocada"), 160.0, { 0.46 }, 0.96, 7.0, 0.0, -1.0, 1 },
+		{ TEXT("goblin_ladino"), TEXT("talhos"), 160.0, { 0.48, 1.09 }, 1.43, 10.0, 0.0, -1.0, 2 },
+		{ TEXT("goblin_ladino"), TEXT("bote"), 480.0, { 0.86 }, 1.46, 10.0, 55.0, -1.0, 1 },
+		{ TEXT("goblin_lanceiro"), TEXT("lancada"), 260.0, { 0.62 }, 1.24, 11.0, 0.0, 124.5, 1 },
+		{ TEXT("goblin_lanceiro"), TEXT("varrida"), 210.0, { 0.66 }, 1.31, 9.0, 0.0, 69.3, 1 },
+		{ TEXT("goblin_xama"), TEXT("orbe"), 600.0, { 0.85 }, 1.40, 11.0, 0.0, 0.0, 0 },
+		{ TEXT("goblin_xama"), TEXT("praga"), 600.0, { 0.80 }, 1.50, 15.0, 0.0, 0.0, 0 },
+		{ TEXT("ork_berserker"), TEXT("cruz"), 250.0, { 0.58 }, 1.18, 15.0, 0.0, 94.0, 1 },
+		{ TEXT("ork_berserker"), TEXT("furia"), 230.0, { 0.46, 0.744, 1.251 }, 1.58, 20.0, 0.0, 82.3, 2 },
+		{ TEXT("ork_berserker"), TEXT("salto"), 750.0, { 1.02 }, 1.82, 20.0, 82.7, -1.0, 1 },
+		{ TEXT("ork_bruto"), TEXT("esmagar"), 310.0, { 1.05 }, 2.05, 26.0, 0.0, 61.8, 1 },
+		{ TEXT("ork_bruto"), TEXT("varrer"), 280.0, { 0.82 }, 1.57, 17.0, 0.0, 61.1, 1 },
+		{ TEXT("ork_bruto"), TEXT("fender"), 310.0, { 0.92 }, 1.82, 22.0, 0.0, 68.8, 1 },
+		{ TEXT("ork_chefe"), TEXT("terremoto"), 450.0, { 1.20 }, 2.25, 30.0, 0.0, 102.4, 1 },
+		{ TEXT("ork_chefe"), TEXT("varrer"), 400.0, { 0.92 }, 1.67, 22.0, 0.0, 83.9, 1 },
+		{ TEXT("ork_chefe"), TEXT("fender"), 420.0, { 1.00 }, 1.90, 26.0, 0.0, 68.6, 1 },
+		{ TEXT("ork_chefe"), TEXT("salto"), 1000.0, { 1.28 }, 2.23, 28.0, 112.8, -1.0, 1 },
+		{ TEXT("ork_chefe"), TEXT("rugido"), 600.0, { 1.10 }, 2.00, 0.0, 0.0, 0.0, 0 },
 	};
 	for (const double Rate : MindTestRates)
 	{
@@ -136,15 +161,27 @@ bool FMindEnemyAttackTest::RunTest(const FString&)
 		{
 			FMindArena Arena(*this, Rate);
 			Arena.Reset(FVector(0.0, 400.0, 0.0));
-			AMindEnemy& Goblin = AddGoblin(Arena, FVector(0.0, 400.0 - Case.From, 0.0));
-			const double DamageMult = SkirmishOf(Arena).GetRank().Damage;
+			AMindEnemy& Goblin = AddEnemy(Arena, Case.Class, FVector(0.0, 400.0 - Case.From, 0.0));
+			Goblin.Wait(99.0);
+			const FVector From = Goblin.GetFeet();
+			const double DamageMult = HordeOf(Arena).GetRank().Damage;
+			double Walked = 0.0;
+			FVector Landing = FVector::ZeroVector;
 			double Time = 0.0;
 			TArray<double> Strikes;
 			int32 Landed = 0;
 			int32 Swings = 0;
 			Goblin.OnSwung.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&) { ++Swings; });
-			Goblin.OnStruck.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&, bool bLanded) { Strikes.Add(Time); Landed += bLanded; });
+			Goblin.OnStruck.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&, const FVector& At, bool bLanded)
+			{
+				Landing = At;
+				Walked = Strikes.IsEmpty() ? FVector::Dist2D(From, Goblin.GetFeet()) : Walked;
+				Strikes.Add(Time);
+				Landed += bLanded;
+			});
 			Goblin.ForceAttack(Case.Id);
+			const FMindEnemyAttack& Attack = *Goblin.GetAttack();
+			const bool bSwings = Attack.Projectile == EMindProjectile::None && Attack.Summon == 0;
 			double Top = 0.0;
 			double Closest = 1000.0;
 			while (Goblin.GetAttack() && Time < 3.0)
@@ -154,13 +191,25 @@ bool FMindEnemyAttackTest::RunTest(const FString&)
 				Top = FMath::Max(Top, Goblin.GetTarget().Height);
 				Closest = FMath::Min(Closest, FVector::Dist2D(Goblin.GetFeet(), Arena.Hero->GetFeet()));
 			}
-			const FString Name = Case.Id;
-			Arena.Check(Strikes.Num() == Case.Strikes.Num() && Landed == Strikes.Num() && Swings == Strikes.Num(), Name + TEXT(": acertos"), FString::Printf(TEXT("%d de %d, %d cortes"), Landed, Strikes.Num(), Swings));
+			const FString Name = FString::Printf(TEXT("%s, %s"), Case.Class, Case.Id);
+			Arena.Check(Strikes.Num() == Case.Strikes.Num() && Landed == Case.Landed && Swings == (bSwings ? Strikes.Num() : 0), Name + TEXT(": acertos"), FString::Printf(TEXT("%d de %d, %d cortes"), Landed, Strikes.Num(), Swings));
 			for (int32 Index = 0; Index < FMath::Min(Strikes.Num(), Case.Strikes.Num()); ++Index)
 			{
 				Arena.Near(Strikes[Index], Case.Strikes[Index], Frame + 0.012, Name + TEXT(": instante do acerto"));
 			}
 			Arena.Near(Time, Case.Total, Frame + 0.012, Name + TEXT(": duração"));
+			if (Case.Walked >= 0.0)
+			{
+				// quanto maior o quadro, mais grosso o passo
+				Arena.Near(Walked, Case.Walked, 5.0 + 200.0 * Frame, Name + TEXT(": quanto avançou"));
+			}
+			if (Attack.Area > 0.0f && bSwings)
+			{
+				const double Reach = Attack.AreaAt + FMath::Clamp(Case.From - Attack.AreaAt, 0.0, static_cast<double>(Attack.Lunge));
+				Arena.Near(FVector::Dist2D(From, Landing), Reach, 1.5, Name + TEXT(": onde cai"));
+			}
+			// o orbe e a praga ainda têm de chegar
+			Arena.Run(0.8);
 			Arena.Near(Arena.Hero->GetMaxHp() - Arena.Hero->GetHp(), Case.Damage * DamageMult, 0.01, Name + TEXT(": dano"));
 			Arena.Near(Top, Case.Rise, 1.5, Name + TEXT(": altura do salto"));
 			Arena.Check(Closest > 60.0, Name + TEXT(": não entra no corpo do herói"), FString::Printf(TEXT("%.0f cm"), Closest));
@@ -177,6 +226,136 @@ bool FMindEnemyAttackTest::RunTest(const FString&)
 		Arena.Hero->Movement().StartDash();
 		Arena.Run(0.3);
 		Arena.Check(Arena.Hero->GetHp() == Arena.Hero->GetMaxHp(), TEXT("a esquiva na hora certa escapa da estocada"));
+	}
+	return true;
+}
+
+/**
+ * A pancada no chão cai onde o círculo de perigo mostrou: depois que a mira trava, ele não escorrega mais, nem se o herói
+ * corre, nem se o inimigo apanha no meio. No original o ponto andava até o último instante.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindEnemyWarningTest, "ProjetoMind.Inimigos.Aviso", MindGameTestFlags)
+bool FMindEnemyWarningTest::RunTest(const FString&)
+{
+	const TTuple<const TCHAR*, const TCHAR*, double> Cases[] = {
+		{ TEXT("ork_bruto"), TEXT("esmagar"), 310.0 }, { TEXT("ork_berserker"), TEXT("salto"), 700.0 }, { TEXT("ork_chefe"), TEXT("terremoto"), 450.0 }, { TEXT("ork_chefe"), TEXT("salto"), 1000.0 } };
+	for (const double Rate : MindTestRates)
+	{
+		for (const auto& [Class, Id, Distance] : Cases)
+		{
+			for (const bool bHitMidway : { false, true })
+			{
+				FMindArena Arena(*this, Rate);
+				Arena.Reset(FVector(0.0, 400.0, 0.0));
+				AMindEnemy& Enemy = AddEnemy(Arena, Class, FVector(0.0, 400.0 - Distance, 0.0));
+				Enemy.Wait(99.0);
+				Enemy.GetTarget().MaxHp = Enemy.GetTarget().Hp = 9999;
+				Enemy.ForceAttack(Id);
+				const FMindEnemyAttack& Attack = *Enemy.GetAttack();
+				Arena.Hero->Movement().bWishRun = true;
+				Arena.Hold(0.0, 1.0);
+				TOptional<FVector> Locked;
+				double Slip = 0.0;
+				double Miss = -1.0;
+				double Stood = 0.0;
+				double Filled = 0.0;
+				bool bHit = !bHitMidway;
+				Enemy.OnStruck.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&, const FVector& At, bool)
+				{
+					Miss = Locked ? FVector::Dist2D(At, *Locked) : 1000.0;
+					Stood = FVector::Dist2D(Enemy.GetFeet(), At);
+				});
+				const double Lock = Attack.LungeFrom > 0.0f ? 0.60 : 0.72;
+				while (Miss < 0.0 && Enemy.GetAttack())
+				{
+					Arena.Step();
+					if (const TOptional<FMindWarning> Warning = Enemy.GetWarning())
+					{
+						Filled = Warning->Share;
+						if (!Locked && Warning->Share > Lock + 1.01 / Rate / Attack.Windup)
+						{
+							Locked = Warning->At;
+						}
+						Slip = Locked ? FMath::Max(Slip, FVector::Dist2D(*Locked, Warning->At)) : Slip;
+						if (!bHit && Warning->Share > 0.8)
+						{
+							bHit = true;
+							Hit(Enemy, 20, EMindHitKind::Heavy);
+						}
+					}
+				}
+				const FString Name = FString::Printf(TEXT("%s, %s%s"), Class, Id, bHitMidway ? TEXT(", apanhando no meio") : TEXT(""));
+				Arena.Check(Locked && Slip < 0.5, Name + TEXT(": o círculo não escorrega"), FString::Printf(TEXT("%.1f cm"), Slip));
+				Arena.Check(Miss >= 0.0 && Miss < 0.5, Name + TEXT(": a pancada cai no círculo"), FString::Printf(TEXT("a %.1f cm"), Miss));
+				Arena.Near(Stood, Attack.AreaAt, 45.0, Name + TEXT(": a arma alcança o lugar da pancada"));
+				Arena.Check(Filled > 0.9, Name + TEXT(": o círculo enche até a hora do golpe"), FString::SanitizeFloat(Filled));
+			}
+		}
+	}
+	return true;
+}
+
+/** Ferido, o ork entra em fúria: corre mais, bate mais forte e avisa menos, mas o golpe já anunciado não encurta. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindEnemyFuryTest, "ProjetoMind.Inimigos.Furia", MindGameTestFlags)
+bool FMindEnemyFuryTest::RunTest(const FString&)
+{
+	for (const double Rate : MindTestRates)
+	{
+		const double Frame = 1.0 / Rate;
+		FMindArena Arena(*this, Rate);
+		Arena.Reset(FVector(0.0, 4000.0, 0.0));
+		AMindEnemy& Orc = AddEnemy(Arena, TEXT("ork_berserker"), FVector::ZeroVector);
+		int32 Enraged = 0;
+		int32 Steps = 0;
+		TArray<double> Strikes;
+		double Time = 0.0;
+		Orc.OnEnraged.AddLambda([&](AMindEnemy&) { ++Enraged; });
+		Orc.OnStep.AddLambda([&](AMindEnemy&) { ++Steps; });
+		Orc.OnStruck.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&, const FVector&, bool) { Strikes.Add(Time); });
+		Orc.Wait(99.0);
+		Arena.Run(2.6);
+		const double Calm = Orc.GetVelocity().Size2D();
+		Arena.Near(Calm, 560.0, 3.0, TEXT("velocidade do berserker"));
+		Arena.Check(Steps >= 5, TEXT("os passos do ork são ouvidos"), FString::FromInt(Steps));
+
+		// quase no limite, um tiro o enfurece no meio do golpe
+		const auto Swing = [&](double Shot)
+		{
+			Arena.Reset(Orc.GetFeet() + FVector(0.0, 240.0, 0.0));
+			Strikes.Reset();
+			Orc.ForceAttack(TEXT("cruz"));
+			for (Time = Frame; Orc.GetAttack() && Time < 3.0; Time += Frame)
+			{
+				if (Shot > 0.0 && Time >= Shot)
+				{
+					Shot = 0.0;
+					Hit(Orc, 10, EMindHitKind::Gun);
+				}
+				Arena.Step();
+			}
+			return Arena.Hero->GetMaxHp() - Arena.Hero->GetHp();
+		};
+		Orc.GetTarget().Hp = 112;
+		const double Hurt = Swing(0.2);
+		Arena.Check(Orc.IsAngry() && Enraged == 1, TEXT("ferido, entra em fúria uma vez"), FString::FromInt(Enraged));
+		Arena.Check(Strikes.Num() == 1, TEXT("o golpe em curso continua"), FString::FromInt(Strikes.Num()));
+		Arena.Near(Strikes.IsEmpty() ? 0.0 : Strikes[0], 0.58, Frame + 0.012, TEXT("a fúria não encurta o golpe já anunciado"));
+		Arena.Near(Hurt, 15.0 * 1.15, 0.01, TEXT("dano em fúria"));
+		Swing(0.0);
+		Arena.Near(Strikes.IsEmpty() ? 0.0 : Strikes[0], 0.58 / 1.18, Frame + 0.012, TEXT("em fúria, o próximo golpe avisa menos"));
+
+		Arena.Reset(Orc.GetFeet() + FVector(0.0, 5000.0, 0.0));
+		Orc.Wait(99.0);
+		Arena.Run(2.0);
+		Arena.Near(Orc.GetVelocity().Size2D(), Calm * 1.25, 3.0, TEXT("velocidade em fúria"));
+
+		// o chefe é pesado demais para voar
+		AMindEnemy& Chief = AddEnemy(Arena, TEXT("ork_chefe"), Orc.GetFeet() + FVector(500.0, 0.0, 0.0));
+		Chief.Wait(99.0);
+		Arena.Run(1.6);
+		Hit(Chief, 5, EMindHitKind::Heavy, 600.0);
+		Hit(Orc, 5, EMindHitKind::Heavy, 600.0);
+		Arena.Check(Chief.GetState() != EMindEnemyState::Air && Orc.GetState() == EMindEnemyState::Air, TEXT("o golpe ascendente lança o berserker, mas não o chefe"));
 	}
 	return true;
 }
@@ -256,14 +435,14 @@ bool FMindEnemyDeathTest::RunTest(const FString&)
 	for (const double Rate : { 30.0, 144.0 })
 	{
 		FMindArena Arena(*this, Rate);
-		UMindSkirmish& Skirmish = SkirmishOf(Arena);
+		UMindHorde& Horde = HordeOf(Arena);
 		Arena.Reset(FVector(0.0, 1000.0, 0.0));
 		AMindEnemy& Goblin = AddGoblin(Arena, FVector(0.0, 500.0, 0.0));
 		Goblin.Wait(99.0);
 		Arena.Run(1.3);
-		Arena.Check(Goblin.GetTarget().bAlive && Skirmish.Living.Num() == 1, TEXT("entra na conta dos vivos"));
+		Arena.Check(Goblin.GetTarget().bAlive && Horde.Living.Num() == 1, TEXT("entra na conta dos vivos"));
 		Hit(Goblin, 9999, EMindHitKind::Heavy);
-		Arena.Check(!Goblin.GetTarget().bAlive && Skirmish.Living.IsEmpty(), TEXT("morre e sai da conta"));
+		Arena.Check(!Goblin.GetTarget().bAlive && Horde.Living.IsEmpty(), TEXT("morre e sai da conta"));
 		Arena.Run(1.9);
 		Arena.Check(!Goblin.IsHidden(), TEXT("o corpo ainda está virando sombra"));
 		Arena.Run(0.4);
@@ -277,7 +456,7 @@ bool FMindEnemyDeathTest::RunTest(const FString&)
 		Arena.Check(FMath::Abs(Again.GetFeet().Z) < 1.0, TEXT("reaproveitado, não atravessa o chão"), FString::SanitizeFloat(Again.GetFeet().Z));
 
 		// dispensado e chamado no mesmo quadro
-		Skirmish.Dismiss();
+		Horde.Stop();
 		AMindEnemy& Quick = AddGoblin(Arena, FVector(0.0, 300.0, 0.0));
 		Quick.Wait(99.0);
 		Arena.Run(0.8);
@@ -286,7 +465,7 @@ bool FMindEnemyDeathTest::RunTest(const FString&)
 		// quem caiu do mapa sem lugar para voltar sai da luta em vez de cair para sempre
 		Quick.SetActorLocation(FVector(0.0, 0.0, -900.0));
 		Arena.Run(0.2);
-		Arena.Check(Skirmish.Living.IsEmpty(), TEXT("quem saiu do mapa não fica preso na conta"));
+		Arena.Check(Horde.Living.IsEmpty(), TEXT("quem saiu do mapa não fica preso na conta"));
 	}
 	return true;
 }
@@ -298,7 +477,7 @@ bool FMindEnemyTurnTest::RunTest(const FString&)
 	for (const double Rate : { 30.0, 144.0 })
 	{
 		FMindArena Arena(*this, Rate);
-		UMindSkirmish& Skirmish = SkirmishOf(Arena);
+		UMindHorde& Horde = HordeOf(Arena);
 		Arena.Reset(FVector(0.0, 400.0, 0.0));
 		for (int32 Index = 0; Index < 5; ++Index)
 		{
@@ -310,9 +489,9 @@ bool FMindEnemyTurnTest::RunTest(const FString&)
 		// um salto pode cair sobre outro goblin, mas os dois se separam logo
 		double Piled = 0.0;
 		double LongestPile = 0.0;
-		for (AMindEnemy* Goblin : Skirmish.Living)
+		for (AMindEnemy* Goblin : Horde.Living)
 		{
-			Goblin->OnStruck.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&, bool) { ++Struck; });
+			Goblin->OnStruck.AddLambda([&](AMindEnemy&, const FMindEnemyAttack&, const FVector&, bool) { ++Struck; });
 			Goblin->OnCheered.AddLambda([&](AMindEnemy&) { ++Cheers; });
 		}
 		Arena.Run(1.2);
@@ -322,10 +501,10 @@ bool FMindEnemyTurnTest::RunTest(const FString&)
 			Arena.Hero->Revive();
 			int32 Attacking = 0;
 			bool bPiled = false;
-			for (const AMindEnemy* Goblin : Skirmish.Living)
+			for (const AMindEnemy* Goblin : Horde.Living)
 			{
 				Attacking += Goblin->GetState() == EMindEnemyState::Attack;
-				for (const AMindEnemy* Other : Skirmish.Living)
+				for (const AMindEnemy* Other : Horde.Living)
 				{
 					bPiled |= Goblin != Other && FVector::Dist2D(Goblin->GetFeet(), Other->GetFeet()) < 40.0;
 				}
@@ -334,7 +513,7 @@ bool FMindEnemyTurnTest::RunTest(const FString&)
 			Piled = bPiled ? Piled + 1.0 / Rate : 0.0;
 			LongestPile = FMath::Max(LongestPile, Piled);
 		}
-		Arena.Check(Most == Skirmish.GetRank().Queue.Melee, TEXT("só atacam juntos quantos a dificuldade deixa"), FString::FromInt(Most));
+		Arena.Check(Most == Horde.GetRank().Queue.Melee, TEXT("só atacam juntos quantos a dificuldade deixa"), FString::FromInt(Most));
 		Arena.Check(Struck >= 3, TEXT("a fila anda: vários ataques em 8 s"), FString::FromInt(Struck));
 		Arena.Check(LongestPile < 0.6, TEXT("os corpos não se amontoam"), FString::Printf(TEXT("%.2f s"), LongestPile));
 

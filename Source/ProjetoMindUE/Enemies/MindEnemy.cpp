@@ -13,11 +13,12 @@
 #include "Data/MindRules.h"
 #include "Enemies/MindEnemyAnim.h"
 #include "Enemies/MindEnemyMovement.h"
+#include "Enemies/MindHexes.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Fx/MindBladeTrail.h"
-#include "Horde/MindSkirmish.h"
-#include "NavigationPath.h"
+#include "Horde/MindHorde.h"
+#include "NavigationData.h"
 #include "NavigationSystem.h"
 #include "Player/MindHero.h"
 
@@ -27,15 +28,43 @@ namespace
 	constexpr double FadeDelay = 0.85;
 	constexpr double DownTime = 0.55;
 	constexpr double RiseTime = 0.78;
+	/** Saída do portão: o goblin vem correndo; o ork, andando. */
 	constexpr double EmergeTime = 1.05;
-	/** Mais alto que isto é pesado: anda em vez de correr ao chegar. */
-	constexpr double BigTall = 180.0;
+	constexpr double EmergeSpeed = 260.0;
+	constexpr double BigEmergeTime = 1.35;
+	constexpr double BigEmergeSpeed = 170.0;
 	/** Dano acumulado esquecido depois deste tempo sem apanhar. */
 	constexpr double PoiseMemory = 1.8;
 	/** Um golpe que lança acima disto, em cm/s, tira os pés do chão. */
 	constexpr double LiftToFly = 260.0;
 	constexpr double FlashTime = 1.0 / 8.5;
 	constexpr double LeapResponse = 60.0;
+
+	// --- fúria ---
+	constexpr double FurySpeed = 1.25;
+	constexpr double FuryDamage = 1.15;
+	constexpr double FuryHaste = 1.18;
+	constexpr double FuryRest = 0.6;
+	/** Contorno vermelho, em cor linear. */
+	const FLinearColor FuryColor(1.0f, 0.010f, 0.004f);
+	constexpr double FuryGlow = 0.9;
+
+	/** O anel de choque machuca menos que a pancada que o soltou. */
+	constexpr double RingShare = 0.6;
+	/** Pés acima disto escapam da pancada no chão. */
+	constexpr double AreaHeight = 110.0;
+	constexpr double HitSlack = 30.0;
+	/** Um golpe em arco mira o herói a esta fração do alcance. */
+	constexpr double ArcShare = 0.62;
+
+	// --- caminho ---
+	/** Altura do corpo para escolher a malha de navegação: as duas foram geradas para 2 m. */
+	constexpr float AgentHeight = 200.0f;
+	/** Quem quer andar e em um segundo não sai do lugar está preso. */
+	constexpr double WatchTime = 1.0;
+	constexpr double WatchDistance = 30.0;
+	constexpr double WatchSpeed = 150.0;
+	constexpr double DetourTime = 2.0;
 
 	const FCollisionObjectQueryParams Scenery(ECC_WorldStatic);
 
@@ -85,7 +114,7 @@ void AMindEnemy::Setup(const UMindEnemyData& InData)
 	Blocker->SetCapsuleSize(Radius, HalfHeight);
 
 	USkeletalMeshComponent* Body = GetMesh();
-	Body->SetSkeletalMesh(MindData::Catalog(TEXT("Goblin")).Find<USkeletalMesh>(Data->Model));
+	Body->SetSkeletalMesh(MindData::Catalog(Data->GetCatalogId()).Find<USkeletalMesh>(Data->Model));
 	Body->SetRelativeScale3D(FVector(Data->Scale));
 	MindLighting::MarkCharacter(*Body);
 	MindPrimitiveData::Reset(*Body);
@@ -115,9 +144,9 @@ void AMindEnemy::BeginPlay()
 	EnemyMovement->SetComponentTickEnabled(false);
 }
 
-UMindSkirmish& AMindEnemy::Skirmish() const
+UMindHorde& AMindEnemy::Horde() const
 {
-	return *GetWorld()->GetSubsystem<UMindSkirmish>();
+	return UMindHorde::Get(*GetWorld());
 }
 
 UMindEnemyAnim& AMindEnemy::Anim() const
@@ -144,22 +173,22 @@ FVector AMindEnemy::ToHero() const
 
 void AMindEnemy::Appear(const FVector& Feet, const FVector& Direction, const FMindDifficulty& Rank)
 {
-	Hero = Skirmish().GetHero();
+	Hero = Horde().GetHero();
+	bAngry = false;
+	Aura = 0.0;
 	Target->MaxHp = FMath::Max(1, FMath::RoundToInt32(Data->MaxHp * Rank.Hp));
 	DamageMult = Rank.Damage;
 	SpeedMult = Rank.Speed;
 	Target->Restore();
-	Walk = Knock = FVector::ZeroVector;
 	Poise = PoiseTime = 0.0;
+	Detour = Stride = 0.0;
 	Cooldowns.Reset();
 	Pause = Chance(0.2, 0.9);
 	Orbit = FMath::RandBool() ? 1.0 : -1.0;
 	EvadeWait = Chance(1.0, 3.0);
 	Party = Chance(0.5, 2.2);
-	Path.Reset();
 	Exit = Direction;
-	Yaw = MindMath::YawOf(Direction);
-	SetActorLocationAndRotation(Feet + GetActorLocation() - GetFeet(), FRotator(0.0, Yaw, 0.0), false, nullptr, ETeleportType::ResetPhysics);
+	PlaceAt(Feet, MindMath::YawOf(Direction));
 	Flash = 0.0;
 	Dissolve = 0.72;
 	Eyes = 1.0;
@@ -173,8 +202,18 @@ void AMindEnemy::Appear(const FVector& Feet, const FVector& Direction, const FMi
 	EnemyMovement->SetComponentTickEnabled(true);
 	EnemyMovement->SetMovementMode(MOVE_Walking);
 	Go(EMindEnemyState::Emerge);
-	Place();
 	UpdateLook(0.0);
+}
+
+void AMindEnemy::PlaceAt(const FVector& Feet, double InYaw)
+{
+	Yaw = InYaw;
+	Walk = Knock = FVector::ZeroVector;
+	Target->Height = Target->LiftSpeed = 0.0;
+	Path.Reset();
+	Trying = 0.0;
+	SetActorLocationAndRotation(Feet + GetActorLocation() - GetFeet(), FRotator(0.0, Yaw, 0.0), false, nullptr, ETeleportType::ResetPhysics);
+	Place();
 }
 
 void AMindEnemy::Dismiss()
@@ -241,6 +280,11 @@ void AMindEnemy::HandleStrike(const FMindBlow& Blow)
 		DropAttack();
 		Go(EMindEnemyState::Stagger);
 	}
+	if (!bAngry && Data->EnrageAt > 0.0f && Target->Hp <= Target->MaxHp * Data->EnrageAt)
+	{
+		bAngry = true;
+		OnEnraged.Broadcast(*this);
+	}
 }
 
 void AMindEnemy::Die(const FMindBlow& Blow)
@@ -267,7 +311,14 @@ void AMindEnemy::Go(EMindEnemyState Next)
 	switch (Next)
 	{
 	case EMindEnemyState::Emerge:
-		Body.Loop(Data->RunClip, 0.0, FMath::Max(260.0 / Data->RunSpeed, 0.6));
+		if (Data->IsBig())
+		{
+			Body.Loop(Data->WalkClip, 0.0, BigEmergeSpeed / Data->WalkSpeed);
+		}
+		else
+		{
+			Body.Loop(Data->RunClip, 0.0, FMath::Max(EmergeSpeed / Data->RunSpeed, 0.6));
+		}
 		break;
 	case EMindEnemyState::Hunt:
 		Thinking = 0.0;
@@ -317,8 +368,8 @@ void AMindEnemy::Think(double Delta)
 	switch (State)
 	{
 	case EMindEnemyState::Emerge:
-		Want = Exit * 260.0;
-		if (Clock > EmergeTime)
+		Want = Exit * (Data->IsBig() ? BigEmergeSpeed : EmergeSpeed);
+		if (Clock > (Data->IsBig() ? BigEmergeTime : EmergeTime))
 		{
 			OnEmerged.Broadcast(*this);
 			Go(EMindEnemyState::Hunt);
@@ -326,6 +377,7 @@ void AMindEnemy::Think(double Delta)
 		break;
 	case EMindEnemyState::Hunt:
 		Want = Hunt(Delta);
+		WatchProgress(Want, Delta);
 		break;
 	case EMindEnemyState::Attack:
 		Want = TickAttack(Delta);
@@ -396,7 +448,17 @@ void AMindEnemy::AfterMovement(double Delta)
 	}
 	if (GetFeet().Z < MindData::Rules().Enemy.Abyss && Target->bAlive)
 	{
-		Skirmish().Rescue(*this);
+		Horde().Rescue(*this);
+		return;
+	}
+	if (!Data->Step.IsNone() && (State == EMindEnemyState::Hunt || State == EMindEnemyState::Emerge) && EnemyMovement->Velocity.Size2D() > 80.0)
+	{
+		Stride += EnemyMovement->Velocity.Size2D() * Delta;
+		if (Stride > Data->Tall * 0.62)
+		{
+			Stride = 0.0;
+			OnStep.Broadcast(*this);
+		}
 	}
 	SetActorRotation(FRotator(0.0, Yaw, 0.0));
 	Place();
@@ -471,7 +533,7 @@ FVector AMindEnemy::Hunt(double Delta)
 		}
 	}
 
-	const double Fast = Data->Speed * SpeedMult;
+	const double Fast = Data->Speed * SpeedMult * (bAngry ? FurySpeed : 1.0);
 	const FVector Side = FVector(-Forward.Y, Forward.X, 0.0) * Orbit;
 	const bool bNear = bSees && Distance < Data->WaitRadius + 120.0;
 	FVector Want;
@@ -527,15 +589,10 @@ void AMindEnemy::Celebrate(double Delta, const FVector& Forward)
 void AMindEnemy::Decide(double Distance)
 {
 	bSees = Sees();
-	bDirect = bSees && Fits();
+	bDirect = bSees && Detour <= 0.0 && Fits();
 	if (!bDirect)
 	{
-		Path.Reset();
-		PathIndex = 0;
-		if (const UNavigationPath* Found = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), GetFeet(), Hero->GetFeet()))
-		{
-			Path = Found->PathPoints;
-		}
+		FindPath();
 	}
 	if (FMath::FRand() < 0.05)
 	{
@@ -579,7 +636,7 @@ void AMindEnemy::Decide(double Distance)
 	}
 	if (!bHasTurn)
 	{
-		if (!Skirmish().TakeTurn(Pick->bRanged))
+		if (!Horde().TakeTurn(Pick->bRanged))
 		{
 			return;
 		}
@@ -591,6 +648,45 @@ void AMindEnemy::Decide(double Distance)
 	{
 		StartAttack(*Pick);
 	}
+}
+
+void AMindEnemy::FindPath()
+{
+	Path.Reset();
+	PathIndex = 0;
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const ANavigationData* Floor = Navigation ? Navigation->GetNavDataForProps(FNavAgentProperties(GetCapsuleComponent()->GetScaledCapsuleRadius(), AgentHeight)) : nullptr;
+	if (!Floor)
+	{
+		return;
+	}
+	const FPathFindingResult Found = Navigation->FindPathSync(FPathFindingQuery(this, *Floor, GetFeet(), Hero->GetFeet()));
+	if (Found.IsSuccessful())
+	{
+		for (const FNavPathPoint& Point : Found.Path->GetPathPoints())
+		{
+			Path.Add(Point.Location);
+		}
+	}
+}
+
+void AMindEnemy::WatchProgress(const FVector& Want, double Delta)
+{
+	Detour = FMath::Max(0.0, Detour - Delta);
+	Trying = Want.Size() > WatchSpeed ? Trying + Delta : 0.0;
+	if (Trying > 0.0 && Trying < WatchTime)
+	{
+		return;
+	}
+	if (Trying >= WatchTime && FVector::Dist2D(GetFeet(), TriedFrom) < WatchDistance)
+	{
+		Detour = DetourTime;
+		Orbit = -Orbit;
+		bDirect = false;
+		FindPath();
+	}
+	Trying = 0.0;
+	TriedFrom = GetFeet();
 }
 
 /** Caminho livre: vai reto. Com obstáculo no meio: segue a malha de navegação. */
@@ -624,7 +720,7 @@ FVector AMindEnemy::Apart() const
 			Push += (Offset.Size() > 1.0 ? Offset.GetSafeNormal() : GetActorRightVector()) * Overlap * 14.0 * Share;
 		}
 	};
-	for (const AMindEnemy* Other : Skirmish().Living)
+	for (const AMindEnemy* Other : Horde().Living)
 	{
 		if (Other != this && Other->Target->Height <= 0.0 && Other->State != EMindEnemyState::Emerge)
 		{
@@ -642,7 +738,7 @@ FVector AMindEnemy::Apart() const
 FVector AMindEnemy::Spread() const
 {
 	FVector Push = FVector::ZeroVector;
-	for (const AMindEnemy* Other : Skirmish().Living)
+	for (const AMindEnemy* Other : Horde().Living)
 	{
 		const FVector Offset = MindMath::Flat(GetFeet() - Other->GetFeet());
 		const double Need = Data->Radius + Other->Data->Radius + 35.0;
@@ -710,6 +806,8 @@ void AMindEnemy::ForceAttack(FName Id)
 void AMindEnemy::StartAttack(const FMindEnemyAttack& Chosen)
 {
 	Attack = &Chosen;
+	Windup = Chosen.Windup / (bAngry ? FuryHaste : 1.0);
+	bLocked = false;
 	Strikes = Swings = 0;
 	Gone = 0.0;
 	CutUntil = 0.0;
@@ -721,11 +819,6 @@ void AMindEnemy::StartAttack(const FMindEnemyAttack& Chosen)
 	OnWarned.Broadcast(*this, Chosen);
 }
 
-double AMindEnemy::GetWindup() const
-{
-	return Attack->Windup;
-}
-
 double AMindEnemy::GetPeak() const
 {
 	return Attack->ClipPeak > Attack->ClipFrom ? Attack->ClipPeak : FMath::Lerp(Attack->ClipFrom, Attack->ClipHit, 0.55f);
@@ -734,12 +827,36 @@ double AMindEnemy::GetPeak() const
 /** Quanto dura a queda da arma: a velocidade natural do clipe, um pouco mais rápida. O resto do aviso é preparação. */
 double AMindEnemy::GetFallTime() const
 {
-	return FMath::Min((Attack->ClipHit - GetPeak()) / 1.15, GetWindup() * (Attack->LungeFrom > 0.0f ? 0.72 : 0.5));
+	return FMath::Min((Attack->ClipHit - GetPeak()) / 1.15, Windup * (Attack->LungeFrom > 0.0f ? 0.72 : 0.5));
+}
+
+double AMindEnemy::GetStrikeDistance() const
+{
+	return Attack->Area > 0.0f ? Attack->AreaAt : Attack->Reach * ArcShare;
+}
+
+FVector AMindEnemy::GetLanding() const
+{
+	if (bLocked)
+	{
+		return Landing;
+	}
+	const FVector Forward = FRotator(0.0, Yaw, 0.0).Vector();
+	const double Gap = FVector::DotProduct(Aim - GetFeet(), Forward) - GetStrikeDistance();
+	return GetFeet() + Forward * (GetStrikeDistance() + FMath::Clamp(Gap, 0.0, FMath::Max(0.0, Attack->Lunge - Gone)));
+}
+
+TOptional<FMindWarning> AMindEnemy::GetWarning() const
+{
+	if (State != EMindEnemyState::Attack || !Attack || Attack->Area <= 0.0f || Attack->Projectile != EMindProjectile::None || Clock >= Windup)
+	{
+		return {};
+	}
+	return FMindWarning{ GetLanding(), Attack->Area, Clock / Windup };
 }
 
 double AMindEnemy::GetClipTime(double At) const
 {
-	const double Windup = GetWindup();
 	const double Falling = GetFallTime();
 	const double Peak = GetPeak();
 	if (At < Windup - Falling)
@@ -757,7 +874,6 @@ double AMindEnemy::GetClipTime(double At) const
 FVector AMindEnemy::TickAttack(double Delta)
 {
 	const FMindEnemyAttack& Current = *Attack;
-	const double Windup = GetWindup();
 	const double Falling = GetFallTime();
 	const bool bLeap = Current.LungeFrom > 0.0f;
 	FVector Move = FVector::ZeroVector;
@@ -773,17 +889,22 @@ FVector AMindEnemy::TickAttack(double Delta)
 			TurnTo(MindMath::YawOf(ToHero()), Delta, 0.9);
 			Aim = Hero->GetFeet();
 		}
+		else if (!bLocked)
+		{
+			Landing = GetLanding();
+			bLocked = true;
+		}
 		if (Current.Lunge > 0.0f)
 		{
 			// o passo acompanha a queda da arma; o salto só anda enquanto os pés estão no ar
 			const auto At = [&](double Clip) { return Windup - Falling + Falling * (Clip - GetPeak()) / (Current.ClipHit - GetPeak()); };
 			const double From = bLeap ? At(Current.LungeFrom) : Windup - Falling - 0.10;
 			const double To = bLeap ? At(Current.LungeTo) : Windup - 0.02;
-			const FVector Forward = FRotator(0.0, Yaw, 0.0).Vector();
-			const double Gap = FMath::Max(0.0, FVector::DotProduct(Aim - GetFeet(), Forward) - Current.Reach * 0.62);
 			if (Clock > From && Clock < To)
 			{
-				Move = Forward * FMath::Min(FMath::Max(0.0, Current.Lunge - Gone), Gap) / FMath::Max(To - Clock, 0.05);
+				// o corpo vai para onde a arma alcança o ponto avisado, mesmo que um golpe o tenha tirado do caminho
+				const FVector Stand = GetLanding() - FRotator(0.0, Yaw, 0.0).Vector() * GetStrikeDistance();
+				Move = MindMath::Flat(Stand - GetFeet()) / FMath::Max(To - Clock, 0.05);
 				Move = Move.GetClampedToMaxSize(FMath::Max(1200.0, Current.Lunge / (To - From)));
 			}
 			if (bLeap)
@@ -828,8 +949,13 @@ FVector AMindEnemy::TickAttack(double Delta)
 void AMindEnemy::Cut()
 {
 	++Swings;
+	if (Attack->Projectile != EMindProjectile::None || Attack->Summon > 0)
+	{
+		return;
+	}
 	CutUntil = UE_BIG_NUMBER;
-	const FLinearColor Color = Attack->Kind == EMindHitKind::Heavy ? FLinearColor(0.89f, 0.022f, 0.010f) : FLinearColor(0.342f, 0.319f, 0.234f);
+	const bool bHeavy = Attack->Kind == EMindHitKind::Heavy || Attack->Area > 0.0f;
+	const FLinearColor Color = bHeavy ? FLinearColor(0.89f, 0.022f, 0.010f) : Data->IsBig() ? FLinearColor(0.604f, 0.073f, 0.033f) : FLinearColor(0.342f, 0.319f, 0.234f);
 	for (UMindBladeTrail* Trail : Trails)
 	{
 		Trail->Open(Color, 1.0);
@@ -837,21 +963,47 @@ void AMindEnemy::Cut()
 	OnSwung.Broadcast(*this, *Attack);
 }
 
-void AMindEnemy::Impact(const FMindEnemyAttack& Current)
+bool AMindEnemy::IsHit(const FMindEnemyAttack& Current, const FVector& At) const
 {
-	CutUntil = Clock + 0.08;
+	if (Current.Area > 0.0f)
+	{
+		return FVector::Dist2D(Hero->GetFeet(), At) < Current.Area + HitSlack && Hero->GetFeet().Z - At.Z < AreaHeight;
+	}
 	const FVector Offset = Hero->GetFeet() - GetFeet();
 	const double Distance = Offset.Size2D();
 	const bool bFacing = Distance < 70.0 || FMath::Abs(MindMath::Turn(Yaw, MindMath::YawOf(Offset))) < Current.Arc;
-	const bool bReaches = Distance < Current.Reach + 30.0 && FMath::Abs(Offset.Z) < Data->Tall && bFacing;
-	const bool bLanded = bReaches && Hero->TakeHit(Current.Damage * DamageMult, Current.Kind, GetFeet(), Current.Push, this);
-	OnStruck.Broadcast(*this, Current, bLanded);
+	return Distance < Current.Reach + HitSlack && FMath::Abs(Offset.Z) < Data->Tall && bFacing;
+}
+
+void AMindEnemy::Impact(const FMindEnemyAttack& Current)
+{
+	CutUntil = FMath::Min(CutUntil, Clock + 0.08);
+	const FVector At = Current.Area > 0.0f ? GetLanding() : GetFeet() + FRotator(0.0, Yaw, 0.0).Vector() * Current.Reach * 0.6;
+	const double Damage = Current.Damage * DamageMult * (bAngry ? FuryDamage : 1.0);
+	bool bLanded = false;
+	if (Current.Projectile != EMindProjectile::None)
+	{
+		GetWorld()->GetSubsystem<UMindHexes>()->Throw(*this, Current, Damage);
+	}
+	else if (Current.Summon > 0)
+	{
+		Horde().Summon(Current.Summon);
+	}
+	else if (Current.Damage > 0)
+	{
+		bLanded = IsHit(Current, At) && Hero->TakeHit(Damage, Current.Kind, GetFeet(), Current.Push, this);
+		if (Current.bShockwave)
+		{
+			GetWorld()->GetSubsystem<UMindHexes>()->Shake(*this, At, Damage * RingShare);
+		}
+	}
+	OnStruck.Broadcast(*this, Current, At, bLanded);
 }
 
 void AMindEnemy::EndAttack()
 {
 	DropAttack();
-	Pause = Chance(Data->Patience.Min, Data->Patience.Max);
+	Pause = Chance(Data->Patience.Min, Data->Patience.Max) * (bAngry ? FuryRest : 1.0);
 	Go(EMindEnemyState::Hunt);
 }
 
@@ -861,7 +1013,7 @@ void AMindEnemy::DropAttack()
 	if (bHasTurn)
 	{
 		bHasTurn = false;
-		Skirmish().GiveTurn(bRangedTurn);
+		Horde().GiveTurn(bRangedTurn);
 	}
 }
 
@@ -872,7 +1024,7 @@ void AMindEnemy::UpdateGaze()
 	FMindFlexInput& Flex = Anim().Flex;
 	Flex.Stiffness = Data->Weight > 0.5 ? 150.0 : 190.0;
 	Flex.Look = FVector2D::ZeroVector;
-	Flex.Lean = State == EMindEnemyState::Attack && Clock < GetWindup() + 0.12 ? FMath::DegreesToRadians(Attack->AimUp) : 0.0;
+	Flex.Lean = State == EMindEnemyState::Attack && Clock < Windup + 0.12 ? FMath::DegreesToRadians(Attack->AimUp) : 0.0;
 	if (State != EMindEnemyState::Hunt && State != EMindEnemyState::Attack)
 	{
 		return;
@@ -888,13 +1040,17 @@ void AMindEnemy::UpdateGaze()
 
 void AMindEnemy::UpdateLook(double Delta)
 {
-	Flash = FMath::Max(0.0, Flash - Delta / FlashTime);
-	Eyes = MindMath::Approach(Eyes, !Target->bAlive ? 0.0 : State == EMindEnemyState::Attack ? 1.0 : 0.55, 4.0, Delta);
+	// o clarão e a aura correm no tempo do jogo: no meio do especial os inimigos estão parados, mas cada corte pisca
+	const double Now = GetWorld()->GetDeltaSeconds();
+	Flash = FMath::Max(0.0, Flash - Now / FlashTime);
+	Aura = MindMath::Approach(Aura, bAngry && Target->bAlive ? FuryGlow : 0.0, 6.0, Now);
+	Eyes = MindMath::Approach(Eyes, !Target->bAlive ? 0.0 : State == EMindEnemyState::Attack || bAngry ? 1.0 : 0.55, 4.0, Delta);
 	Dissolve = Target->bAlive ? FMath::Max(0.0, Dissolve - Delta / 0.8) : FMath::Clamp((Clock - 0.75) / MindData::Rules().Enemy.Dissolve, 0.0, 1.0);
 	USkeletalMeshComponent& Body = *GetMesh();
 	MindPrimitiveData::Set(Body, MindPrimitiveData::Flash, Flash * Flash * 0.85);
 	MindPrimitiveData::Set(Body, MindPrimitiveData::Dissolve, Dissolve);
 	MindPrimitiveData::Set(Body, MindPrimitiveData::Eyes, Eyes);
+	MindPrimitiveData::Set(Body, MindPrimitiveData::Aura, FLinearColor(FuryColor.R, FuryColor.G, FuryColor.B, Aura));
 }
 
 /** Depois da animação do quadro, com as armas já no lugar em que aparecem. */

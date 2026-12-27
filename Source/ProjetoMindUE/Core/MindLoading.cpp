@@ -8,7 +8,7 @@
 #include "Engine/World.h"
 #include "Fx/MindFx.h"
 #include "GameFramework/PlayerController.h"
-#include "Horde/MindSkirmish.h"
+#include "Horde/MindHorde.h"
 #include "Misc/App.h"
 #include "PipelineStateCache.h"
 #include "Player/MindCameraManager.h"
@@ -39,7 +39,7 @@ namespace
 
 void UMindLoading::Begin()
 {
-	Hero = GetWorld()->GetSubsystem<UMindSkirmish>()->GetHero();
+	Hero = UMindHorde::Get(*GetWorld()).GetHero();
 	if (!Hero)
 	{
 		return;
@@ -48,11 +48,11 @@ void UMindLoading::Begin()
 	View = Hero->View;
 	Cover = 1.0;
 	Shown = Goal = 0.0;
-	for (const TCHAR* Id : { TEXT("Hero"), TEXT("Goblin"), TEXT("Weapons"), TEXT("Dummies"), TEXT("Fx"), TEXT("Sounds"), TEXT("Ui") })
+	for (const TCHAR* Id : { TEXT("Hero"), TEXT("Goblin"), TEXT("Ork"), TEXT("Portal"), TEXT("Weapons"), TEXT("Dummies"), TEXT("Fx"), TEXT("Sounds"), TEXT("Ui") })
 	{
 		MindData::Catalog(Id);
 	}
-	GetWorld()->GetSubsystem<UMindSkirmish>()->Prepare();
+	UMindHorde::Get(*GetWorld()).Prepare();
 	Go(EStage::Shaders);
 	Look(View.Yaw);
 }
@@ -88,7 +88,7 @@ void UMindLoading::Look(double Yaw)
 	}
 	const FVector Ahead = FRotator(0.0, Yaw, 0.0).Vector();
 	GetWorld()->GetSubsystem<UMindFx>()->WarmUp(Hero->GetFeet() + Ahead * 150.0 + FVector(0.0, 0.0, 90.0), Hero->Parts);
-	GetWorld()->GetSubsystem<UMindSkirmish>()->Parade(Hero->GetFeet() + Ahead * 350.0, Yaw);
+	UMindHorde::Get(*GetWorld()).Parade(Hero->GetFeet(), Yaw);
 }
 
 void UMindLoading::Tick(float DeltaTime)
@@ -129,7 +129,7 @@ void UMindLoading::Tick(float DeltaTime)
 		else if (bShadersReady)
 		{
 			GetWorld()->GetSubsystem<UMindFx>()->Clear();
-			GetWorld()->GetSubsystem<UMindSkirmish>()->EndParade();
+			UMindHorde::Get(*GetWorld()).EndParade();
 			Hero->View = View;
 			CastChecked<AMindCameraManager>(CastChecked<APlayerController>(Hero->GetController())->PlayerCameraManager)->Snap();
 			Go(EStage::Settle);

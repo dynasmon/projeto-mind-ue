@@ -10,13 +10,21 @@ class UMindBladeTrail;
 class UMindEnemyAnim;
 class UMindEnemyData;
 class UMindEnemyMovement;
-class UMindSkirmish;
+class UMindHorde;
 struct FMindDifficulty;
 struct FMindEnemyAttack;
 
+/** Onde a pancada em curso vai cair, e quanto do aviso já passou, de 0 a 1. */
+struct FMindWarning
+{
+	FVector At = FVector::ZeroVector;
+	double Radius = 0.0;
+	double Share = 0.0;
+};
+
 /**
  * Inimigo: persegue, cerca, avisa e ataca; sente cada golpe, voa, cai, levanta e morre em sombra (scripts/enemies/enemy.gd).
- * Os números vêm de UMindEnemyData. Quem dá a vez de atacar é UMindSkirmish, para ninguém ser massacrado de uma vez.
+ * Os números vêm de UMindEnemyData. Quem dá a vez de atacar é UMindHorde, para ninguém ser massacrado de uma vez.
  */
 UCLASS()
 class PROJETOMINDUE_API AMindEnemy : public ACharacter
@@ -34,6 +42,8 @@ public:
 	void Appear(const FVector& Feet, const FVector& Direction, const FMindDifficulty& Rank);
 	/** Some na hora. */
 	void Dismiss();
+	/** Leva o corpo até ali, parado e no chão. */
+	void PlaceAt(const FVector& Feet, double InYaw);
 	/** Por este tempo não escolhe ataque nenhum. */
 	void Wait(double Seconds) { Pause = FMath::Max(Pause, Seconds); }
 	/** Começa um ataque pelo nome, sem esperar a vez. */
@@ -47,6 +57,11 @@ public:
 	UMindTarget& GetTarget() const { return *Target; }
 	EMindEnemyState GetState() const { return State; }
 	const FMindEnemyAttack* GetAttack() const { return Attack; }
+	AMindHero* GetHero() const { return Hero; }
+	/** Em fúria: mais rápido, mais forte e com menos aviso. */
+	bool IsAngry() const { return bAngry; }
+	/** Só para pancadas no chão, enquanto a arma não cai. */
+	TOptional<FMindWarning> GetWarning() const;
 	FVector GetFeet() const;
 	FVector GetBone(FName Bone) const;
 	/** O instante do clipe `Clock` segundos depois do aviso: a arma sobe, para no alto, cai de uma vez e recolhe. */
@@ -54,7 +69,7 @@ public:
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnEnemy, AMindEnemy&);
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnAttack, AMindEnemy&, const FMindEnemyAttack&);
-	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnStruck, AMindEnemy&, const FMindEnemyAttack&, bool /*acertou o herói*/);
+	DECLARE_MULTICAST_DELEGATE_FourParams(FOnStruck, AMindEnemy&, const FMindEnemyAttack&, const FVector& /*onde caiu*/, bool /*acertou o herói*/);
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnFell, AMindEnemy&, const FVector&, double /*força, de 0 a 1*/);
 	FOnAttack OnWarned;
 	/** A arma começa a cair. */
@@ -62,6 +77,9 @@ public:
 	FOnStruck OnStruck;
 	FOnFell OnFell;
 	FOnEnemy OnEmerged;
+	/** Um pé pesado no chão. */
+	FOnEnemy OnStep;
+	FOnEnemy OnEnraged;
 	FOnEnemy OnCheered;
 	FOnEnemy OnDied;
 	FOnEnemy OnVanished;
@@ -85,6 +103,10 @@ private:
 	bool Sees() const;
 	/** O corpo inteiro cabe no caminho reto? */
 	bool Fits() const;
+	/** Caminho pela malha de navegação do porte dele. */
+	void FindPath();
+	/** Quer andar e não sai do lugar: larga o caminho reto por um tempo. */
+	void WatchProgress(const FVector& Want, double Delta);
 
 	// --- ataque ---
 	void StartAttack(const FMindEnemyAttack& Chosen);
@@ -92,9 +114,13 @@ private:
 	void Impact(const FMindEnemyAttack& Current);
 	void EndAttack();
 	void DropAttack();
-	double GetWindup() const;
 	double GetPeak() const;
 	double GetFallTime() const;
+	/** Do centro do corpo ao ponto que a arma atinge. */
+	double GetStrikeDistance() const;
+	/** Onde a arma vai bater. Depois que a mira trava não muda mais: o golpe cai onde o aviso mostrou. */
+	FVector GetLanding() const;
+	bool IsHit(const FMindEnemyAttack& Current, const FVector& At) const;
 
 	// --- corpo ---
 	void Fly(double Delta);
@@ -105,7 +131,7 @@ private:
 	void UpdateGaze();
 	void SampleTrails();
 
-	UMindSkirmish& Skirmish() const;
+	UMindHorde& Horde() const;
 	UMindEnemyAnim& Anim() const;
 	FVector ToHero() const;
 
@@ -137,6 +163,7 @@ private:
 
 	double DamageMult = 1.0;
 	double SpeedMult = 1.0;
+	bool bAngry = false;
 
 	EMindEnemyState State = EMindEnemyState::Off;
 	/** Tempo no estado atual. */
@@ -147,6 +174,8 @@ private:
 	FVector Exit = FVector::ForwardVector;
 
 	const FMindEnemyAttack* Attack = nullptr;
+	/** Aviso do ataque em curso: a fúria só encurta os que vierem depois. */
+	double Windup = 0.0;
 	TMap<FName, double> Cooldowns;
 	/** Impactos já resolvidos e cortes já anunciados do ataque em curso. */
 	int32 Strikes = 0;
@@ -154,6 +183,8 @@ private:
 	/** Centímetros do avanço já percorridos. */
 	double Gone = 0.0;
 	FVector Aim = FVector::ZeroVector;
+	FVector Landing = FVector::ZeroVector;
+	bool bLocked = false;
 	double CutUntil = 0.0;
 	/** Segura a vez de atacar, e há quanto tempo. */
 	bool bHasTurn = false;
@@ -171,8 +202,16 @@ private:
 	bool bDirect = true;
 	TArray<FVector> Path;
 	int32 PathIndex = 0;
+	/** Segundos querendo andar desde a última conferida, e onde estava. */
+	double Trying = 0.0;
+	FVector TriedFrom = FVector::ZeroVector;
+	/** Segundos em que o caminho reto fica proibido. */
+	double Detour = 0.0;
+	/** Centímetros andados desde o último passo ouvido. */
+	double Stride = 0.0;
 
 	double Flash = 0.0;
 	double Dissolve = 1.0;
 	double Eyes = 0.6;
+	double Aura = 0.0;
 };

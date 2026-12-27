@@ -8,12 +8,15 @@
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
 
-FMindArena::FMindArena(FAutomationTestBase& InTest, double InRate)
+FMindArena::FMindArena(FAutomationTestBase& InTest, double InRate, bool bWall)
 	: Rate(InRate), Test(InTest)
 {
 	Wrapper.CreateTestWorld(EWorldType::Game);
 	AddBox(FVector(0.0, 0.0, -100.0), FVector(20000.0, 20000.0, 100.0), TEXT("Praca"));
-	AddBox(FVector(WallX + 50.0, 0.0, 0.0), FVector(100.0, 4000.0, 1200.0), TEXT("PracaParede"));
+	if (bWall)
+	{
+		AddBox(FVector(WallX + 50.0, 0.0, 0.0), FVector(100.0, 4000.0, 1200.0), TEXT("PracaParede"));
+	}
 	Wrapper.BeginPlayInTestWorld();
 	Hero = World().SpawnActor<AMindHero>(FVector(0.0, 0.0, 91.0), FRotator(0.0, -90.0, 0.0));
 	Hero->Combat().OnHit.AddLambda([this](const FMindHit& Hit) { Hits.Add(Hit); });

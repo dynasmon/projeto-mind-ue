@@ -187,6 +187,8 @@ private:
 	/** A esquiva ainda protege por um instante depois de parar. */
 	double Grace = 0.0;
 	bool bEvadeTold = false;
+	/** A proteção vale até o fim do quadro em que se esgota: dura o mesmo a 30 e a 240 quadros por segundo. */
+	bool bShielded = false;
 	double NextAfterimage = 0.0;
 	/** Inclinação do corpo, em radianos: para a frente e para o lado direito. */
 	FVector2D Lean = FVector2D::ZeroVector;

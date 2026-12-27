@@ -23,8 +23,8 @@ public:
 	bool PlayAt(FName Id, const FVector& At, double Volume = 0.0, double Pitch = 1.0);
 	/** Toca igual nos dois ouvidos. */
 	bool Play(FName Id, double Volume = 0.0, double Pitch = 1.0);
-	/** Som contínuo. Sem lugar, é ouvido na praça inteira. */
-	UAudioComponent* Loop(FName Id, double Volume, const FVector* At = nullptr);
+	/** Som contínuo. Sem lugar, é ouvido na praça inteira. `bWide`: alcança o dobro, como o dos portões. */
+	UAudioComponent* Loop(FName Id, double Volume, const FVector* At = nullptr, bool bWide = false);
 	void StopAll();
 
 	/** Vozes que estão tocando este som agora. */
@@ -50,10 +50,13 @@ private:
 	TArray<FVoice> Voices;
 	TMap<FName, FRecent> Recent;
 
-	/** Como o som some com a distância: os do combate e os do fogo. */
+	/** Como o som some com a distância: os do combate, os do fogo e os dos portões. */
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> Far;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> Close;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> Wide;
 };

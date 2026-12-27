@@ -16,7 +16,7 @@ inline constexpr EAutomationTestFlags MindGameTestFlags = EAutomationTestFlags_A
 inline constexpr double MindTestRates[] = { 30.0, 60.0, 144.0, 240.0 };
 
 /**
- * Um mundo só para testar o jogo: chão, uma parede em que dá para se agarrar, degraus e o herói.
+ * Um mundo só para testar o jogo: chão, uma parede em que dá para se agarrar e o herói.
  * Anda no passo de tempo pedido, sem esperar o relógio. Chão em Z = 0; a parede fica em X = `WallX`.
  */
 class FMindArena
@@ -24,7 +24,8 @@ class FMindArena
 public:
 	static constexpr double WallX = 1000.0;
 
-	FMindArena(FAutomationTestBase& InTest, double InRate);
+	/** `bWall`: as hordas usam o lugar dos portões da praça, que cai dentro da parede. */
+	FMindArena(FAutomationTestBase& InTest, double InRate, bool bWall = true);
 	~FMindArena();
 
 	/** Um quadro. */

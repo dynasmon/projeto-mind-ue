@@ -35,7 +35,8 @@ private:
 	/** Perder o foco pausa a partida: o mouse não fica preso e ninguém apanha sem ver. */
 	void HandleFocus(bool bActive);
 	void ToggleHelp() { bShowHelp = !bShowHelp; }
-	void CallGoblins();
+	/** Entra na escolha do portão, ou sai dela. */
+	void ToggleGates();
 	void ToggleLightImage();
 
 	UPROPERTY(Transient)

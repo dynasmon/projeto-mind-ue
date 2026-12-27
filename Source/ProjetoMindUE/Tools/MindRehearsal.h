@@ -16,8 +16,10 @@ class FJsonObject;
  *   {"t": 0, "vista": [x, y, z, guinada, altura, campo]}   câmera livre; [] volta para a do herói
  *   {"t": 1, "andar": [frente, direita], "correr": true}
  *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, rajada, onda, requiem (já com os pontos), atirar e parar
- *                                                  (o gatilho fica preso), trocar (de espada), agachar, chamar, curar, relampago
- *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}
+ *                                                  (o gatilho fica preso), trocar (de espada), agachar, curar, imortal, matar (todos os inimigos), portoes (a escolha), treino, relampago
+ *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}   com "classe": "ork_bruto", outro inimigo; "calmos" não atacam
+ *   {"t": 2, "ataca": "esmagar"}                   todos os que têm esse ataque o começam agora
+ *   {"t": 0, "luta": 2, "sorteio": 7}              começa as hordas na dificuldade pedida, de 0 a 3
  *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro
  *   {"t": 2, "eixos": {"Gamepad_LeftY": 1}}        direcionais e gatilhos do controle; ficam assim até mudar
  *   {"t": 0, "gravar": true}                       grava em som.wav o que sai nas caixas, até o fim
@@ -59,8 +61,9 @@ private:
 		double Render = 0.0;
 		double Gpu = 0.0;
 		FVector Hero = FVector::ZeroVector;
-		/** Do goblin mais próximo, ou -1. */
+		/** Do inimigo mais próximo, ou -1, e quantos estão vivos. */
 		double Nearest = -1.0;
+		int32 Living = 0;
 	};
 
 	TArray<TSharedPtr<FJsonObject>> Steps;

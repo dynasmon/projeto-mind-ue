@@ -9,10 +9,14 @@ class AMindCameraManager;
 class AMindDummy;
 class AMindEnemy;
 class AMindHero;
+class AMindPortal;
+class UAudioComponent;
 class UMindAudio;
 class UMindFx;
+class UMindHorde;
 struct FMindAim;
 struct FMindAttack;
+struct FMindEnemyAttack;
 struct FMindHit;
 struct FMindHurt;
 
@@ -29,7 +33,8 @@ public:
 	/** Começa a acompanhar cada um. Chamado por quem monta a partida. */
 	void Follow(AMindHero& InHero);
 	void Follow(AMindDummy& Dummy);
-	void Follow(AMindEnemy& Enemy);
+	/** As hordas, e com elas cada inimigo, cada portão e os feitiços. */
+	void Follow(UMindHorde& Horde);
 	/** Chuva, tochas e trovões. */
 	void StartAmbience();
 
@@ -41,6 +46,9 @@ private:
 	void FollowCombat();
 	void FollowSpecial();
 	void FollowLife();
+	void Follow(AMindEnemy& Enemy);
+	void Follow(AMindPortal& Portal);
+	void FollowHexes();
 
 	void HandleStep(const FVector& At);
 	void HandleLanding(double Impact);
@@ -49,6 +57,11 @@ private:
 	void HandleHit(const FMindHit& Hit);
 	void HandleShot(int32 Side, const FVector& Muzzle, const FMindAim& Aim);
 	void HandleHurt(const FMindHurt& Hurt);
+	void HandleWarned(AMindEnemy& From, const FMindEnemyAttack& Attack);
+	void HandleStruck(AMindEnemy& From, const FMindEnemyAttack& Attack, const FVector& At);
+	void HandleHeavyStep(AMindEnemy& From);
+	/** O zumbido dos portões abertos. */
+	void Hum();
 	/** Pé, corpo ou lâmina na água: respingo e ondas nas poças. */
 	void Wet(const FVector& At, double Strength);
 	/** A chuva bate na cabeça e nos ombros do herói. */
@@ -66,6 +79,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AMindHero> Hero;
+
+	/** Na ordem dos portões da horda; vazio enquanto não abriram. */
+	TArray<TWeakObjectPtr<UAudioComponent>> Hums;
 
 	FMindSpellView Spells;
 	FMindRequiemView Requiem;

@@ -29,6 +29,12 @@ namespace MindEffects
 	void BodyFell(UMindFx& Fx, const FVector& At, double Force, bool bBig);
 	/** O corpo do inimigo se desfaz em sombra. */
 	void FadeToShade(UMindFx& Fx, const FVector& At, double Tall);
+	/** Pancada que racha o chão e solta um anel. */
+	void Shockwave(UMindFx& Fx, const FVector& At, double Radius, double Time, const FLinearColor& Tint);
+	/** O orbe do xamã se desfaz. */
+	void HexBurst(UMindFx& Fx, const FVector& At);
+	/** A praga: o chão racha, a coluna sobe e uma assombração sai de dentro dela, encarando `Yaw`. */
+	void Plague(UMindFx& Fx, const FVector& At, double Radius, double Yaw);
 	/** Aço contra pedra. */
 	void Scrape(UMindFx& Fx, const FVector& At, const FVector& Normal, const FVector& Along);
 }

@@ -4,6 +4,7 @@
 #include "Combat/MindGuns.h"
 #include "Core/MindHitStop.h"
 #include "Core/MindLoading.h"
+#include "Core/MindMatch.h"
 #include "Core/MindStage.h"
 #include "Core/MindVideo.h"
 #include "Data/MindData.h"
@@ -14,7 +15,6 @@
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
 #include "Framework/Application/SlateApplication.h"
-#include "Horde/MindSkirmish.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Player/MindCameraManager.h"
@@ -101,8 +101,8 @@ void AMindPlayerController::SetupInputComponent()
 	Press(TEXT("Pause"), [this] { TogglePause(); }, true);
 	InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &AMindPlayerController::ToggleHelp);
 	InputComponent->BindKey(EKeys::F4, IE_Pressed, this, &AMindPlayerController::ToggleLightImage);
-	// provisório: as ondas e os portais entram na Fase 4
-	InputComponent->BindKey(EKeys::G, IE_Pressed, this, &AMindPlayerController::CallGoblins);
+	// provisório: os menus do original entram na Fase 7
+	InputComponent->BindKey(EKeys::G, IE_Pressed, this, &AMindPlayerController::ToggleGates);
 }
 
 bool AMindPlayerController::IsHeld(const UInputAction* Action) const
@@ -150,12 +150,20 @@ void AMindPlayerController::Move(AMindHero& Hero)
 	Hero.Guns().bTrigger = IsHeld(Actions[TEXT("Shoot")]);
 }
 
-void AMindPlayerController::CallGoblins()
+void AMindPlayerController::ToggleGates()
 {
-	const AMindHero* Hero = GetHero();
-	if (Hero && Hero->IsAlive() && Hero->bControlEnabled)
+	UMindMatch& Match = UMindMatch::Get(*GetWorld());
+	if (!GetWorld()->GetSubsystem<UMindLoading>()->IsOver())
 	{
-		GetWorld()->GetSubsystem<UMindSkirmish>()->Toggle();
+		return;
+	}
+	if (Match.GetScene() == EMindScene::Practice)
+	{
+		Match.ChooseGate();
+	}
+	else if (Match.GetScene() == EMindScene::Gates)
+	{
+		Match.Practice();
 	}
 }
 

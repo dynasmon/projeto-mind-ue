@@ -52,6 +52,7 @@ void UMindAudio::OnWorldBeginPlay(UWorld& World)
 	Super::OnWorldBeginPlay(World);
 	Far = MakeAttenuation(this, 700.0, 7000.0);
 	Close = MakeAttenuation(this, 260.0, 1800.0);
+	Wide = MakeAttenuation(this, 500.0, 3400.0);
 	if (World.GetAudioDevice())
 	{
 		UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(this, MindData::Catalog(TEXT("Sounds")).Find<USoundEffectSubmixPreset>(TEXT("limiter")));
@@ -99,13 +100,13 @@ bool UMindAudio::Start(FName Id, const FVector* At, double Volume, double Pitch)
 	return true;
 }
 
-UAudioComponent* UMindAudio::Loop(FName Id, double Volume, const FVector* At)
+UAudioComponent* UMindAudio::Loop(FName Id, double Volume, const FVector* At, bool bWide)
 {
 	USoundWave* Wave = MindData::Catalog(TEXT("Sounds")).Find<USoundWave>(Id);
 	const float Gain = FMath::Pow(10.0, (Volume + (At ? Boost : 0.0)) / 20.0);
 	// cada fogueira começa num ponto do som: juntas, não soam como uma só
 	const float From = At ? FMath::FRandRange(0.0f, Wave->Duration * 0.9f) : 0.0f;
-	return At ? UGameplayStatics::SpawnSoundAtLocation(this, Wave, *At, FRotator::ZeroRotator, Gain, 1.0f, From, Close, nullptr, false) : UGameplayStatics::SpawnSound2D(this, Wave, Gain, 1.0f, From, nullptr, false, false);
+	return At ? UGameplayStatics::SpawnSoundAtLocation(this, Wave, *At, FRotator::ZeroRotator, Gain, 1.0f, From, bWide ? Wide : Close, nullptr, false) : UGameplayStatics::SpawnSound2D(this, Wave, Gain, 1.0f, From, nullptr, false, false);
 }
 
 void UMindAudio::StopAll()

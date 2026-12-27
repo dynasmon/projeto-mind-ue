@@ -7,9 +7,11 @@
 #include "Combat/MindGuns.h"
 #include "Combat/MindTarget.h"
 #include "Core/MindLoading.h"
+#include "Core/MindMatch.h"
 #include "Core/MindMath.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
+#include "Data/MindEnemyData.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "DynamicRHI.h"
@@ -19,7 +21,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
-#include "Horde/MindSkirmish.h"
+#include "Horde/MindHorde.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -87,7 +89,7 @@ void UMindRehearsal::OnWorldBeginPlay(UWorld& World)
 	{
 		Steps.Add(Step->AsObject());
 	}
-	for (const TCHAR* Id : { TEXT("Hero"), TEXT("Goblin"), TEXT("Weapons"), TEXT("Dummies"), TEXT("Fx") })
+	for (const TCHAR* Id : { TEXT("Hero"), TEXT("Goblin"), TEXT("Ork"), TEXT("Portal"), TEXT("Weapons"), TEXT("Dummies"), TEXT("Fx") })
 	{
 		MindData::Catalog(Id);
 	}
@@ -117,7 +119,16 @@ void UMindRehearsal::Do(const FString& What)
 		{ TEXT("agachar"), [&] { Hero.Movement().ToggleCrouch(); } },
 		{ TEXT("curar"), [&] { Hero.Heal(1000.0); } },
 		{ TEXT("relampago"), [&] { GetWorld()->GetSubsystem<UMindWeather>()->Strike(); } },
-		{ TEXT("chamar"), [&] { GetWorld()->GetSubsystem<UMindSkirmish>()->Toggle(); } } };
+		{ TEXT("imortal"), [&] { Hero.Invulnerable = UE_BIG_NUMBER; } },
+		{ TEXT("matar"), [&]
+			{
+				for (AMindEnemy* Enemy : TArray<TObjectPtr<AMindEnemy>>(UMindHorde::Get(*GetWorld()).Living))
+				{
+					Enemy->GetTarget().Strike({ 99999, EMindHitKind::Heavy, 300.0, Enemy->GetTarget().GetCenter(), MindMath::Flat(Enemy->GetFeet() - Hero.GetFeet()).GetSafeNormal() });
+				}
+			} },
+		{ TEXT("portoes"), [&] { UMindMatch::Get(*GetWorld()).ChooseGate(); } },
+		{ TEXT("treino"), [&] { UMindMatch::Get(*GetWorld()).Practice(); } } };
 	if (const TFunction<void()>* Action = Actions.Find(What))
 	{
 		(*Action)();
@@ -208,16 +219,30 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 		bRecording = true;
 		UAudioMixerBlueprintLibrary::StartRecordingOutput(this, 60.0f);
 	}
+	if (Step.HasField(TEXT("luta")))
+	{
+		UMindMatch::Get(*GetWorld()).Fight(Step.GetIntegerField(TEXT("luta")), Step.HasField(TEXT("sorteio")) ? Step.GetIntegerField(TEXT("sorteio")) : 0);
+		LookTo = Hero.View;
+		LookTime = 0.0;
+	}
+	if (Step.HasField(TEXT("ataca")))
+	{
+		for (AMindEnemy* Enemy : UMindHorde::Get(*GetWorld()).Living)
+		{
+			Enemy->ForceAttack(*Step.GetStringField(TEXT("ataca")));
+		}
+	}
 	if (Step.HasField(TEXT("goblins")))
 	{
+		const FName Class = Step.HasField(TEXT("classe")) ? FName(*Step.GetStringField(TEXT("classe"))) : Raider;
 		for (const TSharedPtr<FJsonValue>& Value : Step.GetArrayField(TEXT("goblins")))
 		{
 			const TArray<TSharedPtr<FJsonValue>>& At = Value->AsArray();
 			const FVector Feet(At[0]->AsNumber(), At[1]->AsNumber(), 5.0);
-			AMindEnemy* Goblin = GetWorld()->GetSubsystem<UMindSkirmish>()->Spawn(Raider, Feet, MindMath::Flat(Hero.GetFeet() - Feet).GetSafeNormal());
+			AMindEnemy& Enemy = UMindHorde::Get(*GetWorld()).Spawn(Class, Feet, MindMath::Flat(Hero.GetFeet() - Feet).GetSafeNormal());
 			if (Step.HasField(TEXT("calmos")))
 			{
-				Goblin->Wait(99.0);
+				Enemy.Wait(99.0);
 			}
 		}
 	}
@@ -250,7 +275,8 @@ void UMindRehearsal::Record()
 	Frame.Render = FPlatformTime::ToMilliseconds(GRenderThreadTime);
 	Frame.Gpu = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
 	Frame.Hero = Hero.GetFeet();
-	for (const AMindEnemy* Enemy : GetWorld()->GetSubsystem<UMindSkirmish>()->Living)
+	Frame.Living = UMindHorde::Get(*GetWorld()).Living.Num();
+	for (const AMindEnemy* Enemy : UMindHorde::Get(*GetWorld()).Living)
 	{
 		const double Distance = FVector::Dist2D(Enemy->GetFeet(), Hero.GetFeet());
 		Frame.Nearest = Frame.Nearest < 0.0 ? Distance : FMath::Min(Frame.Nearest, Distance);
@@ -259,10 +285,10 @@ void UMindRehearsal::Record()
 
 void UMindRehearsal::Finish()
 {
-	FString Table = TEXT("t;trecho;quadro_ms;jogo_ms;desenho_ms;gpu_ms;x;y;z;goblin_cm\n");
+	FString Table = TEXT("t;trecho;quadro_ms;jogo_ms;desenho_ms;gpu_ms;x;y;z;inimigo_cm;vivos\n");
 	for (const FFrame& F : Frames)
 	{
-		Table += FString::Printf(TEXT("%.4f;%s;%.3f;%.3f;%.3f;%.3f;%.1f;%.1f;%.1f;%.0f\n"), F.Time, *F.Part, F.Frame, F.Game, F.Render, F.Gpu, F.Hero.X, F.Hero.Y, F.Hero.Z, F.Nearest);
+		Table += FString::Printf(TEXT("%.4f;%s;%.3f;%.3f;%.3f;%.3f;%.1f;%.1f;%.1f;%.0f;%d\n"), F.Time, *F.Part, F.Frame, F.Game, F.Render, F.Gpu, F.Hero.X, F.Hero.Y, F.Hero.Z, F.Nearest, F.Living);
 	}
 	if (bRecording)
 	{

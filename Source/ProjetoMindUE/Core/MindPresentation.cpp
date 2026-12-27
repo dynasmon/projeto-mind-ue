@@ -6,19 +6,24 @@
 #include "Combat/MindGuns.h"
 #include "Combat/MindRequiem.h"
 #include "Combat/MindTarget.h"
+#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MindHitStop.h"
+#include "Core/MindMatch.h"
 #include "Core/MindMath.h"
 #include "Core/MindStage.h"
 #include "Data/MindEnemyData.h"
 #include "Data/MindWeaponData.h"
 #include "Enemies/MindEnemy.h"
+#include "Enemies/MindHexes.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Fx/MindCasings.h"
 #include "Fx/MindEffects.h"
 #include "Fx/MindFx.h"
 #include "GameFramework/PlayerController.h"
+#include "Horde/MindHorde.h"
+#include "Horde/MindPortal.h"
 #include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
@@ -36,7 +41,17 @@ namespace
 	constexpr double HardLanding = 1300.0;
 
 	FName Voice(const AMindEnemy& Enemy, const TCHAR* What) { return *FString::Printf(TEXT("%s_%s"), *Enemy.GetData().Voice.ToString(), What); }
-	bool IsBig(const AMindEnemy& Enemy) { return Enemy.GetData().Tall > 180.0f; }
+	bool IsBig(const AMindEnemy& Enemy) { return Enemy.GetData().IsBig(); }
+	bool IsBoss(const AMindEnemy& Enemy) { return Enemy.GetData().Threat >= 3; }
+
+	/** O rugido do senhor da guerra é o dos orks, mais grave e mais alto. */
+	constexpr double BossRoar = 4.0;
+	constexpr double BossPitch = 0.72;
+	/** Até onde o passo de um ork treme a câmera, em cm. */
+	constexpr double TremorReach = 900.0;
+	/** Volume do zumbido dos portões e segundos até ele sumir. */
+	constexpr float HumFade = 1.6f;
+	const FVector HumPlace(0.0, 0.0, 200.0);
 }
 
 UMindFx& UMindPresentation::Fx() const
@@ -285,7 +300,7 @@ void UMindPresentation::HandleHit(const FMindHit& Hit)
 		}
 	}
 	// a queda de um chefe para o tempo por mais que um golpe
-	GetWorld()->GetSubsystem<UMindHitStop>()->Stop(Hit.bKilled && Enemy && Enemy->GetData().Threat >= 3 ? 0.15 : Hit.Hitstop);
+	GetWorld()->GetSubsystem<UMindHitStop>()->Stop(Hit.bKilled && Enemy && IsBoss(*Enemy) ? 0.15 : Hit.Hitstop);
 	Shake(FMath::Clamp(Hit.Shake * 2.1, 0.04, 0.5), Hit.bKilled ? -3.0 : 0.0);
 }
 
@@ -386,14 +401,145 @@ void UMindPresentation::Follow(AMindDummy& Dummy)
 	});
 }
 
+void UMindPresentation::Follow(UMindHorde& Horde)
+{
+	Horde.OnJoined.AddWeakLambda(this, [this](AMindEnemy& Enemy) { Follow(Enemy); });
+	Horde.OnRaised.AddWeakLambda(this, [this](AMindPortal& Portal) { Follow(Portal); });
+	Horde.OnWaveStarted.AddWeakLambda(this, [this](int32, int32) { Audio().Play(TEXT("wave_start")); });
+	Horde.OnWaveCleared.AddWeakLambda(this, [this](int32 Wave, int32 Total)
+	{
+		if (Wave < Total)
+		{
+			Audio().Play(TEXT("wave_clear"));
+		}
+	});
+	Horde.OnBossArrived.AddWeakLambda(this, [this](AMindEnemy& Boss)
+	{
+		Audio().PlayAt(TEXT("ork_roar"), Boss.GetTarget().GetCenter(), BossRoar, BossPitch);
+		Shake(0.5);
+	});
+	Horde.OnEssence.AddWeakLambda(this, [this](double)
+	{
+		MindEffects::Flare(Fx(), Hero->GetChest(), MindEffects::Color(1.0, 0.2, 0.25), 70.0, 0.14);
+		Audio().PlayAt(TEXT("essence"), Hero->GetChest());
+	});
+	UMindMatch::Get(*GetWorld()).OnScene.AddWeakLambda(this, [this](EMindScene Scene)
+	{
+		if (Scene == EMindScene::Result)
+		{
+			Audio().Play(UMindMatch::Get(*GetWorld()).HasWon() ? TEXT("victory") : TEXT("defeat"));
+		}
+	});
+	FollowHexes();
+}
+
+void UMindPresentation::Follow(AMindPortal& Portal)
+{
+	Portal.OnOpened.AddWeakLambda(this, [this](AMindPortal& From)
+	{
+		const FVector At = From.GetActorLocation();
+		Fx().Sigil({ FMindSigil::EStyle::Cathedral, At, 340.0, From.GetColor(), 4.0, 0.9, 0.5 });
+		Fx().Mark(EMindMark::Cracks, At, 300.0, From.GetColor(), 5.0, 0.12);
+		Fx().Burst(TEXT("debris"), At, FVector::UpVector, MindEffects::Color(0.12, 0.11, 0.13), 1.0, 160.0);
+		Fx().Burst(TEXT("shade"), At + FVector(0.0, 0.0, 60.0), FVector::UpVector, From.GetColor(), 1.0, 130.0);
+		Audio().PlayAt(TEXT("portal_open"), At + HumPlace);
+	});
+	Portal.OnClosed.AddWeakLambda(this, [this](AMindPortal& From) { Audio().PlayAt(TEXT("portal_close"), From.GetActorLocation() + HumPlace); });
+	Portal.OnCrossed.AddWeakLambda(this, [this](AMindPortal& From, double Tall)
+	{
+		const FVector At = From.GetActorLocation() + From.GetActorForwardVector() * 30.0 + FVector(0.0, 0.0, Tall / 2.0);
+		Fx().Burst(TEXT("shade"), At, FVector::UpVector, From.GetColor(), 0.8, Tall * 0.3);
+		Fx().Burst(TEXT("mote"), At, FVector::UpVector, From.GetColor(), 0.6, Tall * 0.4);
+		Audio().PlayAt(TEXT("portal_step"), At);
+	});
+}
+
+void UMindPresentation::Hum()
+{
+	const TArray<TObjectPtr<AMindPortal>>& Gates = UMindHorde::Get(*GetWorld()).GetGates();
+	Hums.SetNum(Gates.Num());
+	for (int32 Index = 0; Index < Gates.Num(); ++Index)
+	{
+		TWeakObjectPtr<UAudioComponent>& Sound = Hums[Index];
+		if (Gates[Index]->IsOpen() && !Sound.IsValid())
+		{
+			const FVector At = Gates[Index]->GetActorLocation() + HumPlace;
+			Sound = Audio().Loop(TEXT("portal"), 0.0, &At, true);
+		}
+		else if (!Gates[Index]->IsOpen() && Sound.IsValid())
+		{
+			// some sozinho e se destrói no fim
+			Sound->bAutoDestroy = true;
+			Sound->FadeOut(HumFade, 0.0f);
+			Sound.Reset();
+		}
+	}
+}
+
+void UMindPresentation::FollowHexes()
+{
+	UMindHexes& Hexes = *GetWorld()->GetSubsystem<UMindHexes>();
+	Hexes.OnCast.AddWeakLambda(this, [this](const FVector& At) { Audio().PlayAt(TEXT("hex_cast"), At); });
+	Hexes.OnBurst.AddWeakLambda(this, [this](const FVector& At, bool bLanded)
+	{
+		MindEffects::HexBurst(Fx(), At);
+		Audio().PlayAt(TEXT("hex_hit"), At, bLanded ? 0.0 : -5.0);
+	});
+	Hexes.OnErupted.AddWeakLambda(this, [this](const FVector& At, double Radius)
+	{
+		const AMindCameraManager* View = Camera();
+		MindEffects::Plague(Fx(), At, Radius, View ? MindMath::YawOf(View->GetCameraLocation() - At) : 0.0);
+		Audio().PlayAt(TEXT("hex_plague"), At);
+	});
+	Hexes.OnShaken.AddWeakLambda(this, [this](const FVector& At) { MindEffects::Shockwave(Fx(), At, UMindHexes::RingReach, 0.62, MindEffects::Color(1.0, 0.42, 0.16)); });
+}
+
+void UMindPresentation::HandleWarned(AMindEnemy& From, const FMindEnemyAttack& Attack)
+{
+	Audio().PlayAt(Voice(From, TEXT("atk")), From.GetTarget().GetTop(), 0.0, IsBoss(From) ? 0.8 : 1.0);
+	// brilho na arma: o aviso que se lê de longe
+	const FLinearColor Tint = Attack.Kind == EMindHitKind::Heavy || Attack.Area > 0.0f ? MindEffects::Color(1.0, 0.35, 0.15) : MindEffects::Color(1.0, 0.85, 0.6);
+	MindEffects::Flare(Fx(), From.GetBone(TEXT("weapon_r")), Tint, 90.0 + 0.5 * From.GetData().Tall, 0.22);
+}
+
+void UMindPresentation::HandleStruck(AMindEnemy& From, const FMindEnemyAttack& Attack, const FVector& At)
+{
+	if (Attack.Summon > 0)
+	{
+		Audio().PlayAt(TEXT("ork_roar"), From.GetTarget().GetCenter(), BossRoar, BossPitch);
+		Fx().Shock({ From.GetTarget().GetCenter(), 700.0, MindEffects::Color(1.0, 0.3, 0.15), 2.4, 0.7 });
+		Shake(0.45);
+	}
+	else if (Attack.Area > 0.0f && Attack.Projectile == EMindProjectile::None)
+	{
+		MindEffects::Shockwave(Fx(), At, Attack.Area * 1.9, 0.5, MindEffects::Color(1.0, 0.42, 0.16));
+		Fx().Burst(TEXT("debris"), At, FVector::UpVector, MindEffects::Color(0.12, 0.11, 0.12), 1.0, Attack.Area * 0.4);
+		Audio().PlayAt(TEXT("club_slam"), At, IsBoss(From) ? 2.0 : 0.0);
+		Shake(FMath::Clamp(0.62 - FVector::Dist(At, Hero->GetFeet()) * 0.0005, 0.08, 0.6));
+		GetWorld()->GetSubsystem<UMindWeather>()->Ripple(At, 1.0);
+	}
+}
+
+void UMindPresentation::HandleHeavyStep(AMindEnemy& From)
+{
+	Audio().PlayAt(From.GetData().Step, From.GetFeet());
+	Wet(From.GetFeet(), 0.5);
+	const double Near = 1.0 - FVector::Dist(From.GetFeet(), Hero->GetFeet()) / TremorReach;
+	if (Near > 0.0)
+	{
+		Shake(0.05 * Near * From.GetData().Tall / 100.0);
+	}
+}
+
 void UMindPresentation::Follow(AMindEnemy& Enemy)
 {
-	Enemy.OnWarned.AddWeakLambda(this, [this](AMindEnemy& From, const FMindEnemyAttack& Attack)
+	Enemy.OnWarned.AddUObject(this, &UMindPresentation::HandleWarned);
+	Enemy.OnStruck.AddWeakLambda(this, [this](AMindEnemy& From, const FMindEnemyAttack& Attack, const FVector& At, bool) { HandleStruck(From, Attack, At); });
+	Enemy.OnStep.AddUObject(this, &UMindPresentation::HandleHeavyStep);
+	Enemy.OnEnraged.AddWeakLambda(this, [this](AMindEnemy& From)
 	{
-		Audio().PlayAt(Voice(From, TEXT("atk")), From.GetTarget().GetTop());
-		// brilho na arma: o aviso que se lê de longe
-		const FLinearColor Tint = Attack.Kind == EMindHitKind::Heavy || Attack.Area > 0.0f ? MindEffects::Color(1.0, 0.35, 0.15) : MindEffects::Color(1.0, 0.85, 0.6);
-		MindEffects::Flare(Fx(), From.GetBone(TEXT("weapon_r")), Tint, 90.0 + 0.5 * From.GetData().Tall, 0.22);
+		Audio().PlayAt(TEXT("ork_roar"), From.GetTarget().GetCenter(), 1.0);
+		Fx().Shock({ From.GetTarget().GetCenter(), 260.0, MindEffects::Color(1.0, 0.2, 0.1), 1.6, 0.4 });
 	});
 	Enemy.OnSwung.AddWeakLambda(this, [this](AMindEnemy& From, const FMindEnemyAttack&) { Audio().PlayAt(IsBig(From) ? TEXT("club_swing") : TEXT("blade_swing"), From.GetTarget().GetCenter()); });
 	Enemy.OnFell.AddWeakLambda(this, [this](AMindEnemy& From, const FVector& At, double Force)
@@ -401,7 +547,7 @@ void UMindPresentation::Follow(AMindEnemy& Enemy)
 		MindEffects::BodyFell(Fx(), At, Force, IsBig(From));
 		Audio().PlayAt(IsBig(From) ? TEXT("body_fall_big") : TEXT("body_fall"), At, FMath::Lerp(-8.0, 0.0, Force));
 	});
-	Enemy.OnCheered.AddWeakLambda(this, [this](AMindEnemy& From) { Audio().PlayAt(Voice(From, TEXT("spot")), From.GetTarget().GetTop()); });
+	Enemy.OnCheered.AddWeakLambda(this, [this](AMindEnemy& From) { Audio().PlayAt(IsBig(From) ? FName(TEXT("ork_roar")) : Voice(From, TEXT("spot")), From.GetTarget().GetTop()); });
 	Enemy.OnEmerged.AddWeakLambda(this, [this](AMindEnemy& From)
 	{
 		if (FMath::RandBool())
@@ -485,6 +631,7 @@ void UMindPresentation::Tick(float DeltaTime)
 	{
 		WetHero();
 		ScrapeStone();
+		Hum();
 		Spells.Update(Fx(), *Hero);
 		Requiem.Update(Fx(), GetWorld()->GetTimeSeconds());
 	}

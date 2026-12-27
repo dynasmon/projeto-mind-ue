@@ -2,23 +2,15 @@
 
 #include "Combat/MindDummy.h"
 #include "Core/MindLoading.h"
+#include "Core/MindMatch.h"
 #include "Core/MindPresentation.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Fx/MindFx.h"
-#include "Horde/MindSkirmish.h"
-#include "Player/MindCameraManager.h"
+#include "Horde/MindHorde.h"
 #include "Player/MindHero.h"
 #include "Player/MindPlayerController.h"
-#include "TimerManager.h"
 #include "UI/MindHud.h"
 #include "World/MindDummySpawn.h"
-
-namespace
-{
-	/** Do último suspiro até voltar de pé. */
-	constexpr float ReturnDelay = 4.5f;
-}
 
 AMindGameMode::AMindGameMode()
 {
@@ -30,6 +22,7 @@ AMindGameMode::AMindGameMode()
 void AMindGameMode::StartPlay()
 {
 	UMindPresentation& Presentation = *GetWorld()->GetSubsystem<UMindPresentation>();
+	UMindMatch& Match = UMindMatch::Get(*GetWorld());
 	for (const AMindDummySpawn* Spawn : TActorRange<AMindDummySpawn>(GetWorld()))
 	{
 		const FTransform Place(Spawn->GetActorRotation(), Spawn->GetActorLocation());
@@ -38,46 +31,18 @@ void AMindGameMode::StartPlay()
 		Dummy->FinishSpawning(Place);
 		Presentation.Follow(*Dummy);
 		// na luta de verdade os bonecos saem do caminho
-		GetWorld()->GetSubsystem<UMindSkirmish>()->OnToggled.AddWeakLambda(Dummy, [Dummy](bool bFighting) { Dummy->SetPresent(!bFighting); });
+		Match.OnScene.AddWeakLambda(Dummy, [Dummy](EMindScene Scene) { Dummy->SetPresent(Scene == EMindScene::Practice); });
 	}
 	Super::StartPlay();
-	UMindSkirmish& Skirmish = *GetWorld()->GetSubsystem<UMindSkirmish>();
-	Skirmish.OnJoined.AddWeakLambda(&Presentation, [&Presentation](AMindEnemy& Enemy) { Presentation.Follow(Enemy); });
-	if (AMindHero* Hero = Skirmish.GetHero())
+	UMindHorde& Horde = UMindHorde::Get(*GetWorld());
+	// os testes montam o mundo sem herói, e lá só as regras interessam
+	if (AMindHero* Hero = Horde.GetHero())
 	{
 		Presentation.Follow(*Hero);
-		Hero->OnDied.AddUObject(this, &AMindGameMode::HandleHeroDied);
-		Start = Hero->GetFeet();
-		StartYaw = Hero->GetActorRotation().Yaw;
-		PlaceAtStart(*Hero);
+		Presentation.Follow(Horde);
+		Match.Setup(*Hero);
 	}
 	UMindLoading& Loading = *GetWorld()->GetSubsystem<UMindLoading>();
 	Loading.OnOver.AddUObject(&Presentation, &UMindPresentation::StartAmbience);
 	Loading.Begin();
-}
-
-void AMindGameMode::PlaceAtStart(AMindHero& Hero) const
-{
-	Hero.PlaceAt(Start, StartYaw);
-	if (const APlayerController* Player = Cast<APlayerController>(Hero.GetController()))
-	{
-		CastChecked<AMindCameraManager>(Player->PlayerCameraManager)->Snap();
-	}
-}
-
-/** Sem a tela de resultado, que é da Fase 7: a luta termina e o herói volta ao começo. */
-void AMindGameMode::HandleHeroDied()
-{
-	FTimerHandle Unused;
-	GetWorldTimerManager().SetTimer(Unused, FTimerDelegate::CreateWeakLambda(this, [this]
-	{
-		UMindSkirmish& Skirmish = *GetWorld()->GetSubsystem<UMindSkirmish>();
-		Skirmish.Dismiss();
-		if (AMindHero* Hero = Skirmish.GetHero())
-		{
-			Hero->Revive();
-			PlaceAtStart(*Hero);
-			GetWorld()->GetSubsystem<UMindFx>()->Clear();
-		}
-	}), ReturnDelay, false);
 }

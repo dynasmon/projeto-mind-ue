@@ -159,16 +159,18 @@ def tubo(voltas):
 
 
 def vao(meio=1.55, reta=2.25, olho=(0.0, 1.95), aneis=7):
-    """O vão do portão (_make_void de portal.gd). UV: posição em metros; no segundo, de 0 no aro a 1 no meio."""
+    """O vão do portão (_make_void de portal.gd). UV: posição em metros; no segundo, de 0 no aro a 1 no meio.
+    No original faltava o triângulo de baixo, entre os pés do arco: aqui o contorno fecha rente ao chão, sem o brilho do aro."""
     raio = meio * 1.45
     centro = raio - meio
     volta = math.acos(centro / raio)
     aro = [(-meio, reta * i / 5) for i in range(6)] + [(centro - raio * math.cos(volta * i / 10), reta + raio * math.sin(volta * i / 10)) for i in range(1, 11)]
     aro += [(-x, y) for x, y in reversed(aro[:-1])]
-    pontos = [(x + (olho[0] - x) * j / aneis, y + (olho[1] - y) * j / aneis) for j in range(aneis + 1) for x, y in aro]
+    aro = [(x, y, 0.0) for x, y in aro] + [(meio * (1 - i / 5), 0.0, 1 - abs(1 - i / 5)) for i in range(1, 10)]
+    pontos = [(x + (olho[0] - x) * j / aneis, y + (olho[1] - y) * j / aneis) for j in range(aneis + 1) for x, y, _ in aro]
     n = len(aro)
-    faces = [f for j in range(aneis) for i in range(n - 1) for a in (j * n + i,) for f in ((a, a + 1, a + n), (a + n, a + 1, a + n + 1))]
-    return [(x, y, 0.0) for x, y in pontos], [(0.0, 0.0, 1.0)] * len(pontos), [pontos, [(j / aneis, 0.0) for j in range(aneis + 1) for _ in aro]], faces
+    faces = [f for j in range(aneis) for i in range(n) for a, b in ((j * n + i, j * n + (i + 1) % n),) for f in ((a, b, a + n), (a + n, b, b + n))]
+    return [(x, y, 0.0) for x, y in pontos], [(0.0, 0.0, 1.0)] * len(pontos), [pontos, [(borda + (1 - borda) * j / aneis, 0.0) for j in range(aneis + 1) for _, _, borda in aro]], faces
 
 
 def com_volume():

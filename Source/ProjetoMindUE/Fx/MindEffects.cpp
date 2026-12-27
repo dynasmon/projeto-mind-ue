@@ -130,11 +130,49 @@ namespace MindEffects
 
 	void FadeToShade(UMindFx& Fx, const FVector& At, double Tall)
 	{
-		const double Size = FMath::Min(Tall, 160.0);
-		const FLinearColor Shade = Hex(TEXT("5468ff"));
-		Fx.Burst(TEXT("miasma"), Above(At, 0.25 * Size), Up, Shade, 0.6, 0.28 * Size);
-		Fx.Burst(TEXT("mote"), Above(At, 0.3 * Size), Up, Shade, 0.9, 0.35 * Size);
-		Fx.Flash(Above(At, 0.5 * Size), Shade, 1.6, 2.6 * Size, 1.0);
+		const FLinearColor Shade = MindData::Rules().SpellFx.Shade;
+		if (Tall > 160.0)
+		{
+			Fx.Burst(TEXT("shade"), Above(At, 0.25 * Tall), Up, Shade, 1.0, 0.30 * Tall);
+			Fx.Burst(TEXT("shade"), Above(At, 0.55 * Tall), Up, Shade, 0.9, 0.28 * Tall);
+		}
+		else
+		{
+			// pouca: vários goblins caem juntos
+			Fx.Burst(TEXT("miasma"), Above(At, 0.25 * Tall), Up, Shade, 0.6, 0.28 * Tall);
+		}
+		Fx.Burst(TEXT("mote"), Above(At, 0.3 * Tall), Up, Shade, 0.9, 0.35 * Tall);
+		Fx.Flash(Above(At, 0.5 * Tall), Shade, 1.6, 2.6 * Tall, 1.0);
+	}
+
+	void Shockwave(UMindFx& Fx, const FVector& At, double Radius, double Time, const FLinearColor& Tint)
+	{
+		Fx.Shock({ At, Radius, Tint, 1.6, Time, true });
+		Fx.Mark(EMindMark::Cracks, At, Radius * 0.42, Tint, 2.6, 0.12);
+		Fx.Burst(TEXT("debris"), Above(At, 10.0), Up, Color(0.10, 0.10, 0.11), 1.0, 90.0);
+		GroundSlam(Fx, At, Tint, 0.9);
+	}
+
+	void HexBurst(UMindFx& Fx, const FVector& At)
+	{
+		const FLinearColor Green = MindData::Rules().SpellFx.Hex;
+		Fx.Burst(TEXT("miasma"), At, Up, Green, 0.55, 15.0);
+		Fx.Burst(TEXT("lick"), At, Up, Green, 1.0, 25.0);
+		Fx.Burst(TEXT("bolt_spark"), At, Up, Green, 0.7);
+		Flare(Fx, At, Green, 110.0, 0.16);
+		Fx.Flash(At, Green, 3.0, 500.0, 0.25);
+	}
+
+	void Plague(UMindFx& Fx, const FVector& At, double Radius, double Yaw)
+	{
+		const FLinearColor Green = MindData::Rules().SpellFx.Hex;
+		Fx.Pillar({ At, Radius * 0.95, 300.0, Color(0.10, 0.42, 0.06), 0.70, 0.35, 2.4, 0.06 });
+		Fx.Pillar({ At, Radius * 0.55, 400.0, Color(0.20, 0.72, 0.12), 0.48, 0.40, 3.6, 0.05 });
+		Fx.Mark(EMindMark::Cracks, At, Radius * 1.15, Color(0.30, 0.95, 0.18), 2.4, 0.12);
+		Fx.Haunt(At, Yaw, Radius / 100.0 * 4.0, Green, 0.95);
+		Fx.Burst(TEXT("miasma"), Above(At, 25.0), Up, Green, 1.0, Radius * 0.7);
+		Fx.Burst(TEXT("mote"), Above(At, 30.0), Up, Green, 1.0, Radius * 0.7);
+		Fx.Flash(Above(At, 100.0), Green, 5.0, 700.0, 0.4);
 	}
 
 	void Scrape(UMindFx& Fx, const FVector& At, const FVector& Normal, const FVector& Along)
