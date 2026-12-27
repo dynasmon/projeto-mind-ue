@@ -208,12 +208,13 @@ bool FMindEnemyAttackTest::RunTest(const FString&)
 				const double Reach = Attack.AreaAt + FMath::Clamp(Case.From - Attack.AreaAt, 0.0, static_cast<double>(Attack.Lunge));
 				Arena.Near(FVector::Dist2D(From, Landing), Reach, 1.5, Name + TEXT(": onde cai"));
 			}
-			// o orbe e a praga ainda têm de chegar
+			Arena.Check(Goblin.GetTarget().Height == 0.0, Name + TEXT(": termina no chão"));
+			// o orbe e a praga ainda têm de chegar, sem que ele comece outro ataque
+			Goblin.Wait(99.0);
 			Arena.Run(0.8);
 			Arena.Near(Arena.Hero->GetMaxHp() - Arena.Hero->GetHp(), Case.Damage * DamageMult, 0.01, Name + TEXT(": dano"));
 			Arena.Near(Top, Case.Rise, 1.5, Name + TEXT(": altura do salto"));
 			Arena.Check(Closest > 60.0, Name + TEXT(": não entra no corpo do herói"), FString::Printf(TEXT("%.0f cm"), Closest));
-			Arena.Check(Goblin.GetTarget().Height == 0.0, Name + TEXT(": termina no chão"));
 		}
 
 		// a mira trava antes do golpe: quem sai para o lado na hora certa escapa

@@ -59,7 +59,9 @@ public:
 	// --- equipamento ---
 	const UMindWeaponData& GetWeapon() const { return *Weapon; }
 	void Equip(FName WeaponId);
-	/** A espada seguinte (1) ou a anterior (-1), sem parar a luta. */
+	/** A espada seguinte (1) ou a anterior (-1). */
+	void SwapWeapon(int32 Step);
+	/** O mesmo, no meio da luta: só se o herói obedecer. */
 	void CycleWeapon(int32 Step);
 	/** O coldre, e com ele as pistolas, faz parte da roupa. */
 	bool HasPistols() const;

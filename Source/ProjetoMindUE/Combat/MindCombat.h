@@ -99,6 +99,9 @@ public:
 	bool IsInSpecial() const;
 	/** Logo depois da esquiva: o próximo golpe é o iniciador. */
 	bool IsStarterReady() const { return DashWindow > 0.0; }
+	/** Quanto resta desse tempo, e do que mantém o combo, de 0 a 1. */
+	double GetStarterShare() const;
+	double GetComboShare() const;
 	int32 GetCombo() const { return Combo; }
 	int32 GetBestCombo() const { return BestCombo; }
 	double GetCooldown(EMindSkill Skill) const { return Cooldowns[static_cast<int32>(Skill)]; }

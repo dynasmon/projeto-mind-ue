@@ -51,6 +51,16 @@ bool UMindCombat::IsInSpecial() const
 	return Hero().Requiem().IsActive();
 }
 
+double UMindCombat::GetStarterShare() const
+{
+	return DashWindow / DashWindowTime;
+}
+
+double UMindCombat::GetComboShare() const
+{
+	return Combo > 0 ? FMath::Clamp(ComboTimer / MindData::Rules().Combat.ComboWindow, 0.0, 1.0) : 0.0;
+}
+
 bool UMindCombat::IsSpecialFull() const
 {
 	return Points >= MindData::Rules().Combat.SpecialCost;

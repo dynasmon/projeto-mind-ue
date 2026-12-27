@@ -366,6 +366,13 @@ def rosacea():
     return g
 
 
+def fundo_dos_menus():
+    g = _da_interface("M_Backdrop")
+    s = g.codigo("MindScreen.ush", "MindBackdrop", 3, {"Uv": g.uv(), "Page": g.ajuste("Page", (1920.0, 1080.0, 1.0, 0.0))}, {"Opacity": 1})
+    g.na_tela("SubstrateUI", s["return"], s["Opacity"])
+    return g
+
+
 def portao_da_tela():
     g = _da_interface("M_GateUi", RUIDO)
     s = g.codigo("MindScreen.ush", "MindGateUi", 3, {"Noise": g.imagem("noise_tex"), "Uv": g.uv(), "Arch": g.ajuste("Arch", (300.0, 480.0, 226.0, 0.84)), "Tint": g.canais(g.ajuste("Tint", (0.4, 0.6, 1.0)), "rgb"), "Focus": g.ajuste("Focus", 0.0), "Time": g.tempo()}, {"Opacity": 1})
@@ -415,4 +422,4 @@ def respingo():
 
 
 MESTRES = (faisca, brasa, palha, petala, pedaco, sangue, gota, fumaca, fumo, figura, crescente, rastro, fantasma, onda, marca_no_chao, chuva, respingo,
-           tiro, raio, cauda, coluna, esfera, caveira, assombracao, selo, vortice, tela, rosacea, portao_da_tela)
+           tiro, raio, cauda, coluna, esfera, caveira, assombracao, selo, vortice, tela, rosacea, fundo_dos_menus, portao_da_tela)

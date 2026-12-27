@@ -32,6 +32,64 @@ namespace
 	}
 }
 
+/** test_vida: apanhar, cair, levantar, curar e esquivar no último instante. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindLifeTest, "ProjetoMind.Guerreiro.Vida", MindGameTestFlags)
+bool FMindLifeTest::RunTest(const FString&)
+{
+	for (const double Rate : MindTestRates)
+	{
+		FMindArena Arena(*this, Rate);
+		AMindHero& Hero = *Arena.Hero;
+		const auto Strike = [&](double Amount, EMindHitKind Kind, double Push) { return Hero.TakeHit(Amount, Kind, Hero.GetFeet() + FVector(0.0, -100.0, 0.0), Push); };
+		const auto Expose = [&]
+		{
+			Hero.Heal(9999.0);
+			Hero.Invulnerable = 0.0;
+			Arena.Step();
+		};
+		Arena.Reset();
+		Expose();
+		Arena.Near(Hero.GetMaxHp(), 130.0, 0.1, TEXT("o Guerreiro tem 130 de vida"));
+		Arena.Check(Strike(20.0, EMindHitKind::Normal, 200.0) && Hero.GetHp() == 110.0, TEXT("um golpe tira vida"), FString::SanitizeFloat(Hero.GetHp()));
+		Arena.Check(!Strike(20.0, EMindHitKind::Normal, 200.0), TEXT("breve proteção depois de apanhar"));
+		Arena.Run(0.5);
+		Strike(20.0, EMindHitKind::Heavy, 600.0);
+		Arena.Check(Hero.IsStunned(), TEXT("golpe pesado derruba"));
+		const double Before = Hero.GetFeet().Y;
+		Hero.Combat().PressAttack();
+		Arena.Step();
+		Arena.Check(!Hero.Combat().IsBusy(), TEXT("caído não ataca"));
+		Arena.Run(1.3);
+		Arena.Check(!Hero.IsStunned() && Hero.GetFeet().Y > Before + 30.0, TEXT("foi empurrado e levantou"), FString::Printf(TEXT("%.0f cm"), Hero.GetFeet().Y - Before));
+		Hero.Heal(9999.0);
+		Arena.Near(Hero.GetHp(), Hero.GetMaxHp(), 0.01, TEXT("a cura para no máximo"));
+
+		Arena.Reset();
+		Expose();
+		int32 Told = 0;
+		const FDelegateHandle Handle = Hero.OnEvaded.AddLambda([&](const FVector&) { ++Told; });
+		const double Points = Hero.Combat().GetPoints();
+		Arena.Hold(0.0, -1.0);
+		Hero.PressDash();
+		Arena.Run(0.05);
+		Arena.Check(!Strike(40.0, EMindHitKind::Heavy, 500.0) && Hero.GetHp() == Hero.GetMaxHp(), TEXT("a esquiva atravessa o golpe"));
+		Arena.Check(Told == 1 && Hero.Combat().GetPoints() >= Points + 5.9, TEXT("esquiva perfeita rende pontos de combo"), FString::Printf(TEXT("%d, %.1f"), Told, Hero.Combat().GetPoints() - Points));
+		Hero.OnEvaded.Remove(Handle);
+		Arena.Hold(0.0);
+		Arena.Run(1.2);
+
+		// nenhuma espada absorve dano
+		for (const TCHAR* Id : SwordIds)
+		{
+			Hero.Equip(Id);
+			Expose();
+			Strike(50.0, EMindHitKind::Normal, 0.0);
+			Arena.Near(Hero.GetMaxHp() - Hero.GetHp(), 50.0, 0.01, FString(Id) + TEXT(": dano recebido"));
+		}
+	}
+	return true;
+}
+
 /** test_armas: trocar de espada no meio da luta. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindSwordsTest, "ProjetoMind.Guerreiro.Armas", MindGameTestFlags)
 bool FMindSwordsTest::RunTest(const FString&)

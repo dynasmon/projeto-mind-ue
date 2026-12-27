@@ -9,14 +9,12 @@ enum class EMindScene : uint8
 {
 	/** A praça com os bonecos. */
 	Practice,
-	/** Escolhendo o portão e a arma. */
-	Gates,
 	Fight,
 	Result
 };
 
 /**
- * O caminho de uma partida: treino, escolha do portão, luta e resultado (scripts/main.gd).
+ * O caminho de uma partida: treino, luta e resultado (scripts/main.gd). As telas ficam por conta de AMindHud.
  * Quem começa ou recomeça passa por aqui: nada da partida anterior segue para a próxima.
  */
 UCLASS()
@@ -32,8 +30,6 @@ public:
 
 	/** Volta para a praça com os bonecos. */
 	void Practice();
-	/** Abre a escolha do portão. No meio de uma luta, a abandona. */
-	void ChooseGate();
 	/** Começa ou recomeça as hordas nesta dificuldade, de 0 a 3. */
 	void Fight(int32 Level, int32 Seed = 0);
 	/** O mesmo portão, do começo. */
@@ -41,7 +37,7 @@ public:
 
 	EMindScene GetScene() const { return Scene; }
 	bool HasWon() const { return bWon; }
-	/** Última dificuldade lutada ou marcada na escolha. */
+	/** A última dificuldade lutada. */
 	int32 Level = 1;
 	/** Nota da última partida, de 1 (D) a 7 (SSS). */
 	int32 GetGrade() const;

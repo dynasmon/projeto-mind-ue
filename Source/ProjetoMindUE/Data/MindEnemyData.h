@@ -129,6 +129,8 @@ public:
 
 	/** Os orks: passo pesado, voz grossa e corpo que não passa em qualquer vão. */
 	bool IsBig() const { return Tall > 180.0f; }
+	/** "Goblin Ladino" */
+	FString GetTitle() const { return FString::Printf(TEXT("%s %s"), *DisplayName.ToString(), *Role.ToString()); }
 	/** Catálogo onde estão a malha e os clipes. */
 	FName GetCatalogId() const { return Anims == TEXT("orc_anims") ? TEXT("Ork") : TEXT("Goblin"); }
 

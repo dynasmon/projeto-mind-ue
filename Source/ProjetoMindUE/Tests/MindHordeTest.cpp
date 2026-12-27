@@ -183,8 +183,6 @@ bool FMindHordeRestartTest::RunTest(const FString&)
 		Horde.OnDefeat.AddLambda([&] { ++Defeats; });
 		Horde.OnVictory.AddLambda([&] { ++Victories; });
 
-		Match.ChooseGate();
-		Arena.Check(Match.GetScene() == EMindScene::Gates && !Hero.bControlEnabled, TEXT("a escolha do portão segura o herói"));
 		Match.Fight(1, 77);
 		Arena.Check(Match.GetScene() == EMindScene::Fight && Hero.bControlEnabled && Horde.IsActive() && Score.bRunning, TEXT("a luta começa"));
 		Arena.RunUntil([&] { return Horde.Living.Num() >= 3; }, 12.0);

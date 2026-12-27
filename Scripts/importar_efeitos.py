@@ -57,7 +57,7 @@ QUANTIDADE = {"sparks": 22, "embers": 40, "straw": 18, "smoke": 8, "drops": 20, 
 FIGURAS = {"flare": {"Tex": "flare", "Energy": 4.0}, "impact": {"Tex": "impact", "Energy": 3.2}, "ring": {"Tex": "ring", "Energy": 2.2, "Rough": 0.9}, "glow": {"Tex": "glow", "Energy": 2.0}}
 # mestre usado como está, e o nome dele no catálogo
 SOZINHOS = {"blade_trail": "M_BladeTrail", "crescent": "M_Crescent", "ghost": "M_Ghost", "shock": "M_Shock", "mark": "M_Mark", "rain": "M_Rain", "splash": "M_Splash", "beam": "M_Beam", "bolt": "M_Bolt",
-            "tail": "M_Tail", "pillar": "M_Pillar", "orb": "M_Orb", "skull": "M_Skull", "haunt": "M_Haunt", "sigil": "M_Sigil", "vortex": "M_Vortex", "screen": "M_Screen", "rosace": "M_Rosace", "gate_ui": "M_GateUi"}
+            "tail": "M_Tail", "pillar": "M_Pillar", "orb": "M_Orb", "skull": "M_Skull", "haunt": "M_Haunt", "sigil": "M_Sigil", "vortex": "M_Vortex", "screen": "M_Screen", "rosace": "M_Rosace", "gate_ui": "M_GateUi", "backdrop": "M_Backdrop"}
 
 
 def quadrados(quantos):

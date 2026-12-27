@@ -213,10 +213,14 @@ void AMindHero::Equip(FName WeaponId)
 
 void AMindHero::CycleWeapon(int32 Step)
 {
-	if (!bControlEnabled || !bAlive || bGhost)
+	if (bControlEnabled && bAlive && !bGhost)
 	{
-		return;
+		SwapWeapon(Step);
 	}
+}
+
+void AMindHero::SwapWeapon(int32 Step)
+{
 	const int32 Count = UE_ARRAY_COUNT(Swords);
 	const int32 Now = FMath::Max(0, MakeArrayView(Swords).Find(Weapon->Id));
 	Equip(Swords[(Now + Step + Count) % Count]);

@@ -1,79 +1,85 @@
 #pragma once
 
-#include "Fonts/SlateFontInfo.h"
 #include "GameFramework/HUD.h"
+#include "UI/MindMenu.h"
+#include "UObject/StrongObjectPtr.h"
 #include "MindHud.generated.h"
 
 class AMindHero;
 class AMindPlayerController;
-class UFont;
+class FMindDeck;
+class FMindMenuView;
+class FMindOverlay;
+class FMindPainter;
+class SMindScreen;
+class UMaterialInstanceDynamic;
 class UMindLoading;
-class UTexture2D;
+enum class EMindScene : uint8;
 
-/** Interface mínima da Fase 3: vida, recargas, acertos, quadros por segundo e controles. As telas do original entram na Fase 7. */
+/**
+ * Dona da interface: decide que tela aparece e cumpre o que se escolhe nelas (scripts/ui/game_ui.gd).
+ * Tudo é desenhado numa folha do Slate, na resolução da janela. As telas de menu, opções e lições são da Fase 7.
+ */
 UCLASS()
 class PROJETOMINDUE_API AMindHud : public AHUD
 {
 	GENERATED_BODY()
 
 public:
+	AMindHud();
+
 	virtual void BeginPlay() override;
-	virtual void DrawHUD() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void Tick(float DeltaTime) override;
+
+	/** Esc ou START: para a luta, ou volta uma tela. */
+	void PressPause();
+	/** Abre a escolha do portão por cima do que houver. */
+	void PressGates();
+	/** Para a luta se nenhuma tela estiver aberta. */
+	void Pause();
+
+	const FMindMenu& GetMenu() const { return Menu; }
+
+	bool bShowFps = true;
+	bool bShowHelp = true;
+	bool bShowPanels = true;
 
 private:
-	enum class EFont : uint8 { Number, Body, Title, Logo };
+	AMindHero* GetHero() const;
+	AMindPlayerController& GetPlayer() const;
+	bool IsReady() const;
+	void HandleScene(EMindScene Scene);
+	void Choose(EMindChoice Choice, int32 Value);
+	/** Solta o mouse e, se pedido, para o mundo. */
+	void Hold(bool bStopWorld);
+	/** Fecha tudo e devolve a luta. */
+	void Release();
+	/** Escurece a tela, faz a troca e volta. */
+	void Cover(TFunction<void()> Do);
 
-	void DrawLife(const AMindHero& Hero, double Real);
-	void DrawSkills(const AMindHero& Hero);
-	void DrawCombo(const AMindHero& Hero, double Real);
-	void DrawTargets(const AMindHero& Hero);
-	void DrawAim(const AMindHero& Hero, double Real);
-	void DrawBlood(const AMindHero& Hero, double Real);
-	void DrawFallen(const AMindHero& Hero, double Real);
-	void DrawHelp();
-	void DrawLoading(const UMindLoading& Loading);
+	void AdvanceCurtain(double Real);
 	void CountFrames(double Real);
+	void Draw(FMindPainter& Painter);
+	void DrawLoading(FMindPainter& Painter, const UMindLoading& Loading) const;
 
-	/** Medidas para uma tela de 1080 linhas. `Anchor`: 0 à esquerda, 0,5 no meio, 1 à direita. */
-	void Write(const FString& Text, FVector2D At, EFont Font, double Size, const FLinearColor& Color, double Anchor = 0.0);
-	void Fill(FVector2D At, FVector2D Size, const FLinearColor& Color);
-	/** `FromU` e `ToU`: o trecho da imagem na horizontal. */
-	void Picture(const UTexture2D& Texture, FVector2D At, FVector2D Size, const FLinearColor& Color, double FromU = 0.0, double ToU = 1.0);
-	/** Faixa que escurece de cima para baixo. */
-	void Shade(double Top, double Bottom, const FLinearColor& Color);
-	/** Moldura de metal de uma barra: as pontas inteiras e o meio esticado. */
-	void Metal(FVector2D At, double Width, float Alpha = 1.0f);
-	FSlateFontInfo MakeFont(EFont Font, double Size) const;
-	/** Largura da tela nas mesmas medidas. */
-	double GetWide() const;
+	TSharedPtr<SMindScreen> Screen;
+	TSharedPtr<FMindDeck> Deck;
+	TSharedPtr<FMindOverlay> Overlay;
+	TSharedPtr<FMindMenuView> View;
+	FMindMenu Menu;
+	TStrongObjectPtr<UMaterialInstanceDynamic> Rosace;
 
-	/** Letras lidas dos arquivos .ttf, na ordem de `EFont`. */
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UFont>> Fonts;
+	/** O que a cortina faz quando a tela está toda preta, e há quanto tempo ela começou a fechar. */
+	TFunction<void()> UnderCurtain;
+	double CurtainAge = 0.0;
+	double Curtain = 0.0;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Bar;
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Rule;
-	/** A praça, atrás da tela de carregamento. */
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Plaza;
-
-	/** Pixels por unidade. */
-	double Scale = 1.0;
-	/** Parte da vida que acabou de sair, e o susto do golpe. */
-	double Chip = 1.0;
-	double Shaken = 0.0;
-	double LastHp = 0.0;
-	double Punch = 0.0;
-	int32 Hits = 0;
-	double HitsAlpha = 0.0;
-	double FallenTime = 0.0;
 	int32 Tip = 0;
-	/** Quadros do último meio segundo. */
+	/** Quadros do último meio segundo, e o mais lento deles. */
 	double FpsTime = 0.0;
 	int32 FpsFrames = 0;
-	double Fps = 0.0;
+	double Fps = 60.0;
 	double Slowest = 0.0;
 	double SlowestShown = 0.0;
 };

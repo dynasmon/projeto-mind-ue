@@ -3,7 +3,17 @@
 #include "/Project/MindCommon.ush"
 
 // O que é desenhado sobre a tela: screen_fx (a imagem inteira), rosace e gate_ui (.gdshader), da interface.
-// Contas nas cores que vão para o monitor, como no original: rodam depois da curva de tons.
+// Contas nas cores que vão para o monitor, como no original: a tela roda depois da curva de tons, e a interface converte na entrada e na saída.
+
+float3 MindToMonitor(float3 Color)
+{
+	return lerp(Color * 12.92, 1.055 * pow(max(Color, 0.0031308), 1.0 / 2.4) - 0.055, step(0.0031308, Color));
+}
+
+float3 MindFromMonitor(float3 Color)
+{
+	return lerp(Color / 12.92, pow((max(Color, 0.04045) + 0.055) / 1.055, 2.4), step(0.04045, Color));
+}
 
 float MindFlatHash(float N)
 {
@@ -109,6 +119,7 @@ float MindGrain(float2 P)
  */
 float3 MindRosace(float2 Uv, float Inner, float4 Look, float3 Tint, float Time, out float Opacity)
 {
+	Tint = MindToMonitor(Tint);
 	const float2 P = Uv * 2.0 - 1.0;
 	const float R = length(P);
 	const float Pixel = max(fwidth(R), 0.0005);
@@ -152,12 +163,37 @@ float3 MindRosace(float2 Uv, float Inner, float4 Look, float3 Tint, float Time, 
 	const float Shimmer = 0.86 + 0.14 * sin(Time * 0.9 + Petal * 1.9 + P.y * 2.5);
 	const float Body = 1.0 - 0.45 * smoothstep(0.0, 1.0, abs(Q.x - 0.72) * 2.4);
 	Opacity = (1.0 - smoothstep(1.0 - Pixel, 1.0 + Pixel, R)) * (R < Inner ? lerp(0.80, 0.94, Look.z) : 0.93);
-	return Glass * Grain * (0.12 + Lit * Power * 1.55 * Shimmer * Body) * lerp(0.10, 1.0, Lead) + Glass * Glass * Lit * Power * 0.35;
+	return MindFromMonitor(Glass * Grain * (0.12 + Lit * Power * 1.55 * Shimmer * Body) * lerp(0.10, 1.0, Lead) + Glass * Glass * Lit * Power * 0.35);
+}
+
+float MindQuatrefoil(float2 P)
+{
+	P = abs(P);
+	return length((P.x < P.y ? P.yx : P) - float2(0.20, 0.0)) - 0.17;
+}
+
+/**
+ * ui_backdrop.gdshader: escurece a cena por trás dos menus, mais nas bordas, e traz uma trama gótica quase apagada.
+ * O desfoque vem antes, do próprio Slate. `Page`: largura e altura nas medidas da interface e força.
+ */
+float3 MindBackdrop(float2 Uv, float4 Page, out float Opacity)
+{
+	const float2 Q = Uv - 0.5;
+	Opacity = Page.z * (0.64 + dot(Q, Q) * 0.50);
+	// malha de 108 medidas numa tela de 1080
+	const float2 U = Uv * Page.xy / 108.0;
+	const float2 Cell = frac(U + float2(0.5 * fmod(floor(U.y), 2.0), 0.0)) - 0.5;
+	const float Wide = fwidth(U.y) * 1.2;
+	const float Line = max(1.0 - smoothstep(0.004, 0.004 + Wide, abs(MindQuatrefoil(Cell))), 1.0 - smoothstep(0.003, 0.003 + Wide, abs(abs(Cell.x) + abs(Cell.y) - 0.5)));
+	// o Slate mistura na cor da tela: a linha é dividida pela opacidade para sair inteira
+	const float3 Shown = float3(0.030, 0.012, 0.016) + float3(0.60, 0.40, 0.28) * Line * 0.030 * Page.z * (1.0 - dot(Q, Q) * 1.6) / max(Opacity, 0.01);
+	return MindFromMonitor(Shown);
 }
 
 /** gate_ui.gdshader: portão da escolha de dificuldade, com o vórtice atrás do arco de ferro. `Arch`: largura e altura em pixels, altura onde o arco começa a curvar e razão do raio. */
 float3 MindGateUi(Texture2D Noise, SamplerState NoiseSampler, float2 Uv, float4 Arch, float3 Tint, float Focus, float Time, out float Opacity)
 {
+	Tint = MindToMonitor(Tint);
 	const float2 P = Uv * Arch.xy;
 	const float Half = Arch.x * 0.5;
 	const float Radius = Arch.w * Arch.x;
@@ -179,5 +215,5 @@ float3 MindGateUi(Texture2D Noise, SamplerState NoiseSampler, float2 Uv, float4 
 	Color *= lerp(0.30, 1.05, Focus);
 	Color = lerp(dot(Color, float3(0.3, 0.55, 0.15)) * 0.8, Color, lerp(0.55, 1.0, Focus));
 	Opacity = smoothstep(0.0, 1.5, Edge) * lerp(0.92, 1.0, Focus) * smoothstep(Arch.y, Arch.y * 0.86, P.y);
-	return Color;
+	return MindFromMonitor(Color);
 }

@@ -1,10 +1,9 @@
 #include "Player/MindPlayerController.h"
 
+#include "Algo/AnyOf.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindGuns.h"
 #include "Core/MindHitStop.h"
-#include "Core/MindLoading.h"
-#include "Core/MindMatch.h"
 #include "Core/MindStage.h"
 #include "Core/MindVideo.h"
 #include "Data/MindData.h"
@@ -22,6 +21,7 @@
 #include "Player/MindHeroAnim.h"
 #include "Player/MindHeroMovement.h"
 #include "Tools/MindRehearsal.h"
+#include "UI/MindHud.h"
 
 namespace
 {
@@ -31,6 +31,11 @@ namespace
 	/** No especial a câmera gira sozinha, em graus por segundo. */
 	constexpr double CineTurn = 12.6;
 	const TCHAR* InputFolder = TEXT("/Game/Mind/Input/");
+	/** Segurar uma seta: a primeira repetição demora, as outras não. */
+	constexpr double FirstRepeat = 0.42;
+	constexpr double NextRepeat = 0.11;
+	/** Inclinação que conta como intenção, e não como folga do controle. */
+	constexpr double StickPush = 0.5;
 }
 
 AMindPlayerController::AMindPlayerController()
@@ -61,12 +66,30 @@ void AMindPlayerController::BeginPlay()
 	}
 }
 
+AMindHud& AMindPlayerController::Hud() const
+{
+	return *CastChecked<AMindHud>(GetHUD());
+}
+
 void AMindPlayerController::HandleFocus(bool bActive)
 {
-	if (!bActive && !IsPaused())
+	if (!bActive)
 	{
-		TogglePause();
+		Hud().Pause();
 	}
+}
+
+bool AMindPlayerController::InputKey(const FInputKeyEventArgs& Event)
+{
+	if (Event.Key.IsGamepadKey())
+	{
+		bPad = bPad || Event.Event != IE_Axis || FMath::Abs(Event.AmountDepressed) > 0.4f;
+	}
+	else
+	{
+		bPad = bPad && Event.Event == IE_Axis && FMath::Abs(Event.AmountDepressed) < 3.0f;
+	}
+	return Super::InputKey(Event);
 }
 
 void AMindPlayerController::SetupInputComponent()
@@ -95,14 +118,87 @@ void AMindPlayerController::SetupInputComponent()
 	Press(TEXT("WeaponPrev"), WithHero([](AMindHero& Hero) { Hero.CycleWeapon(-1); }));
 	Press(TEXT("CrouchToggle"), WithHero([](AMindHero& Hero) { if (Hero.bControlEnabled) { Hero.Movement().ToggleCrouch(); } }));
 	Press(TEXT("FootIk"), WithHero([](AMindHero& Hero) { Hero.Anim()->bFootIk = !Hero.Anim()->bFootIk; }));
-	Press(TEXT("ToggleFps"), [this] { bShowFps = !bShowFps; }, true);
-	Press(TEXT("ToggleHud"), [this] { bShowHud = !bShowHud; }, true);
+	Press(TEXT("ToggleFps"), [this] { Hud().bShowFps = !Hud().bShowFps; }, true);
+	Press(TEXT("ToggleHud"), [this] { Hud().bShowPanels = !Hud().bShowPanels; }, true);
 	Press(TEXT("ToggleFullscreen"), [] { MindVideo::ToggleFullscreen(); }, true);
-	Press(TEXT("Pause"), [this] { TogglePause(); }, true);
-	InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &AMindPlayerController::ToggleHelp);
-	InputComponent->BindKey(EKeys::F4, IE_Pressed, this, &AMindPlayerController::ToggleLightImage);
+	Press(TEXT("Pause"), [this] { Hud().PressPause(); }, true);
 	// provisório: os menus do original entram na Fase 7
-	InputComponent->BindKey(EKeys::G, IE_Pressed, this, &AMindPlayerController::ToggleGates);
+	const auto Shortcut = [this](const FKey& Key, TFunction<void()> Do)
+	{
+		FInputKeyBinding Binding(FInputChord(Key), IE_Pressed);
+		Binding.bExecuteWhenPaused = true;
+		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, MoveTemp(Do));
+		InputComponent->KeyBindings.Add(MoveTemp(Binding));
+	};
+	Shortcut(EKeys::F1, [this] { Hud().bShowHelp = !Hud().bShowHelp; });
+	Shortcut(EKeys::F4, [] { MindVideo::ToggleLightImage(); });
+	Shortcut(EKeys::G, [this] { Hud().PressGates(); });
+}
+
+void AMindPlayerController::SetMenuMode(bool bOn)
+{
+	SetShowMouseCursor(bOn && !bPad);
+	if (bOn)
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		SetInputMode(Mode);
+		GetMousePosition(MouseAt.X, MouseAt.Y);
+	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+	}
+	// a tecla que fechou a tela não vira golpe nem pulo
+	FlushPressedKeys();
+	MenuWay = FIntPoint::ZeroValue;
+}
+
+void AMindPlayerController::Steer(FMindMenu& Menu, double Real)
+{
+	const auto Held = [this](std::initializer_list<FKey> Keys) { return Algo::AnyOf(Keys, [this](const FKey& Key) { return PlayerInput->IsPressed(Key) || PlayerInput->WasJustPressed(Key); }) ? 1 : 0; };
+	const auto Struck = [this](std::initializer_list<FKey> Keys) { return Algo::AnyOf(Keys, [this](const FKey& Key) { return PlayerInput->WasJustPressed(Key); }); };
+	const auto Push = [this](const FKey& Axis) { const double Lean = PlayerInput->GetKeyValue(Axis); return FMath::Abs(Lean) > StickPush ? FMath::RoundToInt32(FMath::Sign(Lean)) : 0; };
+	const FIntPoint Way(
+		FMath::Clamp(Held({ EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right }) - Held({ EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left }) + Push(EKeys::Gamepad_LeftX), -1, 1),
+		FMath::Clamp(Held({ EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down }) - Held({ EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up }) - Push(EKeys::Gamepad_LeftY), -1, 1));
+	MenuRepeat -= Real;
+	if (Way != MenuWay || (Way != FIntPoint::ZeroValue && MenuRepeat <= 0.0))
+	{
+		MenuRepeat = Way != MenuWay ? FirstRepeat : NextRepeat;
+		MenuWay = Way;
+		if (Way != FIntPoint::ZeroValue)
+		{
+			Menu.Move(Way.X, Way.Y);
+		}
+	}
+
+	SetShowMouseCursor(!bPad);
+	FVector2D Mouse;
+	int32 Wide, Tall;
+	GetViewportSize(Wide, Tall);
+	if (!bPad && Tall > 0 && GetMousePosition(Mouse.X, Mouse.Y))
+	{
+		const FVector2D At = Mouse * 1080.0 / Tall;
+		if (!Mouse.Equals(MouseAt, 0.5))
+		{
+			MouseAt = Mouse;
+			Menu.Point(At);
+		}
+		if (Struck({ EKeys::LeftMouseButton }))
+		{
+			Menu.Click(At);
+			return;
+		}
+	}
+	if (Struck({ EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom }))
+	{
+		Menu.Accept();
+	}
+	else if (Struck({ EKeys::Gamepad_FaceButton_Right }))
+	{
+		Menu.Back();
+	}
 }
 
 bool AMindPlayerController::IsHeld(const UInputAction* Action) const
@@ -148,45 +244,4 @@ void AMindPlayerController::Move(AMindHero& Hero)
 	Movement.bWishRun = IsHeld(Actions[TEXT("Run")]);
 	Movement.bWishCrouch = IsHeld(Actions[TEXT("Crouch")]);
 	Hero.Guns().bTrigger = IsHeld(Actions[TEXT("Shoot")]);
-}
-
-void AMindPlayerController::ToggleGates()
-{
-	UMindMatch& Match = UMindMatch::Get(*GetWorld());
-	if (!GetWorld()->GetSubsystem<UMindLoading>()->IsOver())
-	{
-		return;
-	}
-	if (Match.GetScene() == EMindScene::Practice)
-	{
-		Match.ChooseGate();
-	}
-	else if (Match.GetScene() == EMindScene::Gates)
-	{
-		Match.Practice();
-	}
-}
-
-void AMindPlayerController::TogglePause()
-{
-	if (!GetWorld()->GetSubsystem<UMindLoading>()->IsOver())
-	{
-		return;
-	}
-	SetPause(!IsPaused());
-	const bool bPaused = IsPaused();
-	SetShowMouseCursor(bPaused);
-	if (bPaused)
-	{
-		SetInputMode(FInputModeGameAndUI());
-	}
-	else
-	{
-		SetInputMode(FInputModeGameOnly());
-	}
-}
-
-void AMindPlayerController::ToggleLightImage()
-{
-	MindVideo::ToggleLightImage();
 }

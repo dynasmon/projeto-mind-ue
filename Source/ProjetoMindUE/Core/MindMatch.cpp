@@ -75,13 +75,6 @@ void UMindMatch::Practice()
 	Go(EMindScene::Practice);
 }
 
-void UMindMatch::ChooseGate()
-{
-	Reset();
-	Hero->bControlEnabled = false;
-	Go(EMindScene::Gates);
-}
-
 void UMindMatch::Fight(int32 InLevel, int32 Seed)
 {
 	Reset();

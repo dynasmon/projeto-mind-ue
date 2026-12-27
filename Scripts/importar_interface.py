@@ -3,18 +3,19 @@
     Scripts\\mind.ps1 importar -Referencia <pasta ProjetoMind-Migracao>
 """
 import os
-import shutil
 import sys
 
 import unreal
 
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts"))
 from mind_comum import C, G, PROJETO, atual, aviso, carregar, catalogo, gravar, importar, ler, marca
+from mind_fontes import fixar
 
 ORIGEM = " ".join(sys.argv[1:])
 PASTA = "/Game/Mind/UI"
 # o motor lê os .ttf direto da pasta; importar como asset exige a janela do editor. As licenças OFL estão em Dados/licencas
-LETRAS = ("NewRocker", "Grenze", "GrenzeGotisch", "UnifrakturCook")
+# e, das duas que têm eixo de peso, os pesos que a interface usa: o motor só mostraria o padrão
+LETRAS = {"NewRocker": (), "Grenze": (500, 700), "GrenzeGotisch": (500, 650, 850), "UnifrakturCook": ()}
 PECAS = {**{nome: f"gothic/{nome}.png" for nome in ("arch", "bar", "card", "crest", "dagger", "gem_off", "gem_on", "key", "medal", "panel", "plaque", "rule", "slot")},
          **{nome: f"weapons/{nome}.png" for nome in ("sword_1m", "sword_2m", "sword_heavy", "pistols")}}
 # feitas por nós: a foto da praça nova, tirada com um ensaio, e os ícones do original, que são .svg, desenhados em 128 pixels
@@ -25,8 +26,11 @@ def principal():
     itens, novos = {}, {}
     destino = os.path.join(PROJETO, "Content", "Mind", "UI", "Fonts")
     os.makedirs(destino, exist_ok=True)
-    for letra in LETRAS:
-        shutil.copyfile(os.path.join(ORIGEM, "godot", "assets", "fonts", f"{letra}.ttf"), os.path.join(destino, f"{letra}.ttf"))
+    for letra, pesos in LETRAS.items():
+        dados = ler(os.path.join(ORIGEM, "godot", "assets", "fonts", f"{letra}.ttf"))
+        for nome, conteudo in {f"{letra}-{peso}": fixar(dados, peso) for peso in pesos}.items() if pesos else ((letra, dados),):
+            with open(os.path.join(destino, f"{nome}.ttf"), "wb") as arquivo:
+                arquivo.write(conteudo)
     arquivos = {chave: os.path.join(ORIGEM, "godot", "assets", "ui", arquivo) for chave, arquivo in PECAS.items()}
     arquivos |= {chave: os.path.join(PROJETO, "Dados", "arte", arquivo) for chave, arquivo in NOSSAS.items()}
     for chave, arquivo in arquivos.items():

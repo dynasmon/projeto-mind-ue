@@ -32,6 +32,7 @@
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
 #include "ProjetoMindUE.h"
+#include "UI/MindHud.h"
 #include "RenderTimer.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -120,6 +121,7 @@ void UMindRehearsal::Do(const FString& What)
 		{ TEXT("curar"), [&] { Hero.Heal(1000.0); } },
 		{ TEXT("relampago"), [&] { GetWorld()->GetSubsystem<UMindWeather>()->Strike(); } },
 		{ TEXT("imortal"), [&] { Hero.Invulnerable = UE_BIG_NUMBER; } },
+		{ TEXT("cair"), [&] { Hero.Invulnerable = 0.0; Hero.TakeHit(9999.0, EMindHitKind::Heavy, Hero.GetFeet() + Hero.View.Vector() * 100.0, 300.0); } },
 		{ TEXT("matar"), [&]
 			{
 				for (AMindEnemy* Enemy : TArray<TObjectPtr<AMindEnemy>>(UMindHorde::Get(*GetWorld()).Living))
@@ -127,7 +129,8 @@ void UMindRehearsal::Do(const FString& What)
 					Enemy->GetTarget().Strike({ 99999, EMindHitKind::Heavy, 300.0, Enemy->GetTarget().GetCenter(), MindMath::Flat(Enemy->GetFeet() - Hero.GetFeet()).GetSafeNormal() });
 				}
 			} },
-		{ TEXT("portoes"), [&] { UMindMatch::Get(*GetWorld()).ChooseGate(); } },
+		{ TEXT("portoes"), [&] { CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD())->PressGates(); } },
+		{ TEXT("pausar"), [&] { CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD())->PressPause(); } },
 		{ TEXT("treino"), [&] { UMindMatch::Get(*GetWorld()).Practice(); } } };
 	if (const TFunction<void()>* Action = Actions.Find(What))
 	{

@@ -62,6 +62,8 @@ public:
 	bool IsAngry() const { return bAngry; }
 	/** Só para pancadas no chão, enquanto a arma não cai. */
 	TOptional<FMindWarning> GetWarning() const;
+	/** Quanto do aviso já passou, de 0 a 1; 1 depois que a arma cai. */
+	double GetWindupShare() const { return Attack ? FMath::Clamp(Clock / Windup, 0.0, 1.0) : 1.0; }
 	FVector GetFeet() const;
 	FVector GetBone(FName Bone) const;
 	/** O instante do clipe `Clock` segundos depois do aviso: a arma sobe, para no alto, cai de uma vez e recolhe. */

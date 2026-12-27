@@ -16,7 +16,7 @@ class FJsonObject;
  *   {"t": 0, "vista": [x, y, z, guinada, altura, campo]}   câmera livre; [] volta para a do herói
  *   {"t": 1, "andar": [frente, direita], "correr": true}
  *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, rajada, onda, requiem (já com os pontos), atirar e parar
- *                                                  (o gatilho fica preso), trocar (de espada), agachar, curar, imortal, matar (todos os inimigos), portoes (a escolha), treino, relampago
+ *                                                  (o gatilho fica preso), trocar (de espada), agachar, curar, imortal, cair (morto), matar (todos os inimigos), portoes (a escolha), pausar (ou voltar), treino, relampago
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}   com "classe": "ork_bruto", outro inimigo; "calmos" não atacam
  *   {"t": 2, "ataca": "esmagar"}                   todos os que têm esse ataque o começam agora
  *   {"t": 0, "luta": 2, "sorteio": 7}              começa as hordas na dificuldade pedida, de 0 a 3
