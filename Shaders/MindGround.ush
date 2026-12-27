@@ -26,9 +26,22 @@ float2 MindRipple(float4 Drop, float Time, float Rain)
 	return (Drop.yz * 2.0 - 1.0) * Fade * Drop.x * sin(clamp(Wave * 9.0, 0.0, 3.0) * 3.14159265);
 }
 
+/** Onda de um passo ou pouso na água: um anel que se abre e morre. `Drop`: lugar em cm, nascimento e força. */
+float2 MindWake(float3 WorldPosition, float4 Drop, float Time)
+{
+	const float Life = 1.5;
+	const float Age = Time - Drop.z;
+	const float2 Away = (WorldPosition.xy - Drop.xy) * 0.01;
+	const float Distance = max(length(Away), 1e-3);
+	const float Front = Distance - Age * 1.05;
+	const float Ring = sin(Front * 40.0) * exp(-Front * Front * 45.0);
+	return Age > 0.0 && Age < Life ? Away / Distance * Ring * Drop.w * (1.0 - Age / Life) : 0.0;
+}
+
 float3 MindGround(
 	float3 Albedo, float3 Arm, float Height, float3 NormalMap, float4 Wide, float4 Fine, float4 Waves, float4 DropA, float4 DropB, float4 DropC,
 	float3 WorldPosition, float3 CameraPosition, float Time, float3 Tint, float PuddleLevel, float NormalStrength, float3 Medallion, float Wetness, float Rain,
+	float4 Ripple0, float4 Ripple1, float4 Ripple2, float4 Ripple3, float4 Ripple4, float4 Ripple5, float4 Ripple6, float4 Ripple7,
 	out float3 Normal, out float Specular, out float Roughness, out float Occlusion)
 {
 	const float3 World = MindMeters(WorldPosition);
@@ -52,7 +65,12 @@ float3 MindGround(
 	const float Wet = Wetness * lerp(0.72, 1.0, smoothstep(0.3, 0.7, Basin));
 
 	const float RainFade = Rain * smoothstep(26.0, 6.0, length(WorldPosition - CameraPosition) * 0.01);
-	const float2 Rings = RainFade * (MindRipple(DropA, Time * 0.95, Rain) + MindRipple(DropB, Time * 1.12 + 0.3, Rain) + MindRipple(DropC, Time * 0.83 + 0.6, Rain * 0.8));
+	float2 Rings = RainFade * (MindRipple(DropA, Time * 0.95, Rain) + MindRipple(DropB, Time * 1.12 + 0.3, Rain) + MindRipple(DropC, Time * 0.83 + 0.6, Rain * 0.8));
+	const float4 Wakes[8] = { Ripple0, Ripple1, Ripple2, Ripple3, Ripple4, Ripple5, Ripple6, Ripple7 };
+	for (int Which = 0; Which < 8; ++Which)
+	{
+		Rings += MindWake(WorldPosition, Wakes[Which], Time) * 1.6;
+	}
 	const float2 Wave = (Waves.rg - 0.5) * 0.018;
 
 	// o verde da textura já vem invertido da importação: aponta para +Z da Godot

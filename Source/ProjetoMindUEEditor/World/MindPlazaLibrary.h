@@ -5,6 +5,7 @@
 #include "MindPlazaLibrary.generated.h"
 
 class AVolume;
+class UTexture2D;
 
 /** O que `Scripts/montar_praca.py` precisa e o Python do editor não alcança. Entradas nas unidades da Godot, saídas nas da Unreal. */
 UCLASS()
@@ -26,6 +27,13 @@ public:
 	/** Gera a malha de navegação dos volumes do nível e espera terminar. Devolve a quantidade de polígonos. */
 	UFUNCTION(BlueprintCallable, Category = "Mind|Praça")
 	static int32 BuildNavigation(UWorld* World);
+
+	/**
+	 * Mapa de alturas, em cm, de tudo o que estes atores têm de mais alto em cada ponto: onde a chuva para. É um quadrado de `SideM` metros
+	 * em volta da origem, com X para a direita e Y para baixo. Se nada mudou, a textura fica como está.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Mind|Praça")
+	static UTexture2D* BakeHeights(const TArray<AActor*>& Actors, const FString& Package, double SideM, int32 Texels);
 
 	/** De onde o editor mostra o nível ao abri-lo. Se alguém já gravou a sua vista, ela fica. */
 	UFUNCTION(BlueprintCallable, Category = "Mind|Praça")

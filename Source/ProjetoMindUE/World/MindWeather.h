@@ -3,13 +3,70 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "MindWeather.generated.h"
 
-/** O tempo na praça: vento, chuva e relâmpagos. Quem precisa saber do tempo pergunta aqui. */
+class ULightComponent;
+class UMaterialParameterCollectionInstance;
+class USkyLightComponent;
+
+/**
+ * O tempo na praça (scripts/world/world.gd): vento, chuva, relâmpagos, nuvens, tochas e a água do chão. Quem precisa saber do tempo
+ * pergunta aqui; quem mexe na água avisa aqui. Os materiais leem tudo de MPC_World.
+ */
 UCLASS()
-class PROJETOMINDUE_API UMindWeather : public UWorldSubsystem
+class PROJETOMINDUE_API UMindWeather : public UTickableWorldSubsystem
 {
 	GENERATED_BODY()
 
 public:
 	/** Vento num ponto, em cm/s: uma brisa constante com rajadas que atravessam a praça. */
 	static FVector GetWind(const UWorld* World, const FVector& At);
+
+	/** Onda na água do chão: passo, pouso ou golpe. `Strength` de 0 a 1. */
+	void Ripple(const FVector& At, double Strength);
+	/** Uma parte do herói em que a chuva bate, de 0 a 3. */
+	void Wet(int32 Part, const FVector& Center, double Radius);
+	/** Um relâmpago agora. */
+	void Strike();
+	/** Clarão do relâmpago, de 0 a 1. */
+	double GetFlash() const { return Bolt; }
+
+	/** Procura no nível a lua, a luz do céu e as tochas. É feito uma vez, quando a partida começa. */
+	void FindLights();
+
+	/** Desligado, não há relâmpagos sorteados: fotos e medições saem sempre iguais. */
+	bool bStorm = true;
+
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnStruck, double /*segundos até o trovão*/);
+	FOnStruck OnStruck;
+
+	virtual void OnWorldBeginPlay(UWorld& World) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool DoesSupportWorldType(const EWorldType::Type Type) const override { return Type == EWorldType::Game || Type == EWorldType::PIE; }
+
+private:
+	/** Uma luz do nível e a força que ela tem sem relâmpago nem vento. */
+	struct FLamp
+	{
+		TWeakObjectPtr<ULightComponent> Light;
+		double Intensity = 0.0;
+	};
+
+	void MoveRain(double Delta);
+	void Flicker();
+	void ShowFlash();
+	void Send(FName Name, double Value);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollectionInstance> Shared;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkyLightComponent> Sky;
+
+	FLamp Moon;
+	TArray<FLamp> Flames;
+	/** Caminho que a chuva já fez, em cm. */
+	FVector Drift = FVector::ZeroVector;
+	double Bolt = 0.0;
+	double NextBolt = 9.0;
+	int32 NextRipple = 0;
 };

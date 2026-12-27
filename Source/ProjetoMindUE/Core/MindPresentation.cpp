@@ -4,6 +4,7 @@
 #include "Combat/MindCombat.h"
 #include "Combat/MindDummy.h"
 #include "Combat/MindTarget.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Core/MindHitStop.h"
 #include "Core/MindMath.h"
 #include "Data/MindEnemyData.h"
@@ -59,6 +60,7 @@ void UMindPresentation::Later(double Seconds, TFunction<void()> Do)
 void UMindPresentation::Wet(const FVector& At, double Strength)
 {
 	MindEffects::Splash(Fx(), At, Strength);
+	GetWorld()->GetSubsystem<UMindWeather>()->Ripple(At, Strength);
 }
 
 // --- herói --------------------------------------------------------------------------------------
@@ -345,6 +347,11 @@ void UMindPresentation::Follow(AMindEnemy& Enemy)
 void UMindPresentation::StartAmbience()
 {
 	Audio().Loop(TEXT("rain"), -11.0);
+	GetWorld()->GetSubsystem<UMindWeather>()->OnStruck.AddWeakLambda(this, [this](double Delay)
+	{
+		// quanto mais longe, mais tarde e mais baixo
+		Later(Delay, [this, Delay] { Audio().Play(TEXT("thunder"), -Delay * 2.5); });
+	});
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		if (It->ActorHasTag(TEXT("chama")))
@@ -352,6 +359,16 @@ void UMindPresentation::StartAmbience()
 			const FVector At = It->GetActorLocation();
 			Audio().Loop(TEXT("fire"), -5.0, &At);
 		}
+	}
+}
+
+void UMindPresentation::WetHero()
+{
+	const USkeletalMeshComponent& Body = *Hero->Parts[0];
+	int32 Part = 0;
+	for (const auto& [Bone, Radius] : { TTuple<FName, double>(TEXT("head"), 13.0), TTuple<FName, double>(TEXT("upperarm_l"), 9.0), TTuple<FName, double>(TEXT("upperarm_r"), 9.0), TTuple<FName, double>(TEXT("neck_01"), 9.0) })
+	{
+		GetWorld()->GetSubsystem<UMindWeather>()->Wet(Part++, Body.GetSocketLocation(Bone), Radius);
 	}
 }
 
@@ -384,6 +401,7 @@ void UMindPresentation::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	if (Hero)
 	{
+		WetHero();
 		ScrapeStone();
 	}
 }

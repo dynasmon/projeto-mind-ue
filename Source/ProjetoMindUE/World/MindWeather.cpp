@@ -1,6 +1,29 @@
 #include "World/MindWeather.h"
 
+#include "Camera/PlayerCameraManager.h"
+#include "Components/LightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Data/MindCatalog.h"
+#include "Data/MindData.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
+
+namespace
+{
+	constexpr double Rain = 0.8;
+	constexpr double Wetness = 0.88;
+	constexpr double FallSpeed = 1550.0;
+	/** A chuva inclina com o vento. Com a brisa média, cai como no original. */
+	constexpr double WindOnRain = 1.4;
+	/** Ondas guardadas ao mesmo tempo em MPC_World. */
+	constexpr int32 MaxRipples = 8;
+	constexpr double FirstBolt = 9.0;
+}
 
 FVector UMindWeather::GetWind(const UWorld* World, const FVector& At)
 {
@@ -9,4 +32,130 @@ FVector UMindWeather::GetWind(const UWorld* World, const FVector& At)
 	const double Front = FVector::DotProduct(At, Direction) / 900.0;
 	const double Gust = FMath::PerlinNoise1D(Time * 0.45 - Front) * 0.65 + FMath::PerlinNoise1D(Time * 1.7 - Front * 2.0 + 31.0) * 0.35;
 	return Direction * (90.0 + 150.0 * FMath::Max(0.0, Gust));
+}
+
+void UMindWeather::OnWorldBeginPlay(UWorld& World)
+{
+	Super::OnWorldBeginPlay(World);
+	Shared = World.GetParameterCollectionInstance(MindData::Catalog(TEXT("Fx")).Find<UMaterialParameterCollection>(TEXT("world")));
+	Send(TEXT("Rain"), Rain);
+	Send(TEXT("Wetness"), Wetness);
+	Send(TEXT("Flash"), 0.0);
+	NextBolt = FirstBolt;
+	FindLights();
+}
+
+void UMindWeather::FindLights()
+{
+	Flames.Reset();
+	for (const ADirectionalLight* Light : TActorRange<ADirectionalLight>(GetWorld()))
+	{
+		// das luzes direcionais, só a lua ilumina a neblina
+		if (Light->GetLightComponent()->VolumetricScatteringIntensity > 0.0f)
+		{
+			Moon = { Light->GetLightComponent(), Light->GetLightComponent()->Intensity };
+		}
+	}
+	for (const ASkyLight* Light : TActorRange<ASkyLight>(GetWorld()))
+	{
+		Sky = Light->GetLightComponent();
+	}
+	for (const AActor* Actor : TActorRange<AActor>(GetWorld()))
+	{
+		ULightComponent* Light = Actor->ActorHasTag(TEXT("chama")) ? Actor->FindComponentByClass<ULightComponent>() : nullptr;
+		if (Light)
+		{
+			Flames.Add({ Light, Light->Intensity });
+		}
+	}
+}
+
+void UMindWeather::Send(FName Name, double Value)
+{
+	Shared->SetScalarParameterValue(Name, Value);
+}
+
+void UMindWeather::Ripple(const FVector& At, double Strength)
+{
+	Shared->SetVectorParameterValue(*FString::Printf(TEXT("Ripple%d"), NextRipple), FLinearColor(At.X, At.Y, GetWorld()->GetTimeSeconds(), Strength));
+	NextRipple = (NextRipple + 1) % MaxRipples;
+}
+
+void UMindWeather::Wet(int32 Part, const FVector& Center, double Radius)
+{
+	Shared->SetVectorParameterValue(*FString::Printf(TEXT("Body%d"), Part), FLinearColor(Center.X, Center.Y, Center.Z, Radius));
+}
+
+void UMindWeather::Strike()
+{
+	Bolt = FMath::FRandRange(0.65, 1.0);
+	OnStruck.Broadcast(FMath::FRandRange(0.5, 1.8));
+}
+
+void UMindWeather::ShowFlash()
+{
+	Send(TEXT("Flash"), Bolt);
+	if (Moon.Light.IsValid())
+	{
+		Moon.Light->SetIntensity(Moon.Intensity * (1.0 + 2.2 * Bolt));
+	}
+	if (Sky)
+	{
+		// clareia também os reflexos do chão molhado
+		Sky->SetIntensity(1.0 + 1.7 * Bolt);
+	}
+}
+
+void UMindWeather::Flicker()
+{
+	const double Time = GetWorld()->GetTimeSeconds() * 9.0;
+	for (int32 Index = 0; Index < Flames.Num(); ++Index)
+	{
+		const double T = Time + Index * 13.7;
+		const double K = 0.82 + 0.10 * FMath::Sin(T) + 0.07 * FMath::Sin(T * 2.31 + 1.3) + 0.05 * FMath::Sin(T * 4.7);
+		if (ULightComponent* Light = Flames[Index].Light.Get())
+		{
+			Light->SetIntensity(Flames[Index].Intensity * K);
+		}
+	}
+}
+
+void UMindWeather::MoveRain(double Delta)
+{
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const FVector Eye = Player && Player->PlayerCameraManager ? Player->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	const FVector Fall = GetWind(GetWorld(), Eye) * WindOnRain - FVector(0.0, 0.0, FallSpeed);
+	Drift += Fall * Delta;
+	Shared->SetVectorParameterValue(TEXT("Fall"), FLinearColor(Fall));
+	Shared->SetVectorParameterValue(TEXT("Drift"), FLinearColor(Drift));
+}
+
+void UMindWeather::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (!Shared)
+	{
+		return;
+	}
+	Send(TEXT("SkyTime"), GetWorld()->GetTimeSeconds());
+	MoveRain(DeltaTime);
+	Flicker();
+
+	NextBolt -= bStorm ? DeltaTime : 0.0;
+	if (NextBolt <= 0.0)
+	{
+		NextBolt = FMath::FRandRange(16.0, 34.0);
+		Strike();
+	}
+	if (Bolt > 0.0)
+	{
+		// um único pulso com cauda, sem piscar: segurança para quem é sensível à luz
+		Bolt = FMath::Max(0.0, Bolt - DeltaTime * (2.6 + Bolt * 2.0));
+		ShowFlash();
+	}
+}
+
+TStatId UMindWeather::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UMindWeather, STATGROUP_Tickables);
 }

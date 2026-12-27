@@ -9,7 +9,6 @@
 #include "Dom/JsonValue.h"
 #include "DynamicRHI.h"
 #include "Enemies/MindEnemy.h"
-#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
@@ -27,6 +26,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "UnrealClient.h"
+#include "World/MindWeather.h"
 
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
@@ -59,6 +59,7 @@ void UMindRehearsal::OnWorldBeginPlay(UWorld& World)
 {
 	Super::OnWorldBeginPlay(World);
 	Wait = SettleFrames;
+	World.GetSubsystem<UMindWeather>()->bStorm = false;
 	FString File, Text;
 	FParse::Value(FCommandLine::Get(), TEXT("-MindEnsaio="), File);
 	TSharedPtr<FJsonObject> Json;
@@ -96,6 +97,7 @@ void UMindRehearsal::Do(const FString& What)
 		{ TEXT("girar"), [&] { Hero.Combat().PressSkill(EMindSkill::Spin); } },
 		{ TEXT("agachar"), [&] { Hero.Movement().ToggleCrouch(); } },
 		{ TEXT("curar"), [&] { Hero.Heal(1000.0); } },
+		{ TEXT("relampago"), [&] { GetWorld()->GetSubsystem<UMindWeather>()->Strike(); } },
 		{ TEXT("chamar"), [&] { GetWorld()->GetSubsystem<UMindSkirmish>()->Toggle(); } } };
 	if (const TFunction<void()>* Action = Actions.Find(What))
 	{
@@ -153,7 +155,7 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 	}
 	if (Step.HasField(TEXT("comando")))
 	{
-		GEngine->Exec(GetWorld(), *Step.GetStringField(TEXT("comando")));
+		GetWorld()->GetFirstPlayerController()->ConsoleCommand(Step.GetStringField(TEXT("comando")));
 	}
 	if (Step.HasField(TEXT("medir")))
 	{

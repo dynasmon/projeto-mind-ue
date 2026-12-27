@@ -6,6 +6,8 @@ public class ProjetoMindUEEditor : ModuleRules
 	public ProjetoMindUEEditor(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// cada .cpp sozinho: juntos, os nomes que só valem dentro de um arquivo se chocariam
+		bUseUnity = false;
 
 		// Permite incluir a partir da raiz do módulo: "Import/MindJson.h"
 		PublicIncludePaths.Add("ProjetoMindUEEditor");

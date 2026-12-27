@@ -292,7 +292,8 @@ namespace
 				const FCollectionScalarParameter* Found = Asset->ScalarParameters.FindByPredicate([&](const FCollectionScalarParameter& Other) { return Other.ParameterName == Parameter; });
 				Near(Key, Found ? Found->DefaultValue : -1.0, Data.Number(Key), 1e-5);
 			}
-			Near(TEXT("quantidade de valores"), Asset->ScalarParameters.Num() + Asset->VectorParameters.Num(), Globals->Values.Num(), 0.0);
+			// os vetores são nossos: chuva inclinada, ondas na água e gotas no herói (World/MindWeather)
+			Near(TEXT("quantidade de valores"), Asset->ScalarParameters.Num(), Globals->Values.Num(), 0.0);
 			Finish(Data);
 		}
 
@@ -610,6 +611,8 @@ bool FMindPlazaMaterialsTest::RunTest(const FString&)
 	{
 		Check.Material(Key, Check.MaterialData(Key));
 	}
+	// o mapa de alturas da chuva não vem de arquivo nenhum: MindRainMapTest confere
+	Check.Images.Add(TEXT("T_plaza_heights"));
 	Check.Leftovers(TextureFolder, TEXT("T_"), Check.Images);
 	Check.Report(*this);
 	AddInfo(FString::Printf(TEXT("%d valores conferidos em %d materiais e %d texturas"), Check.NumValues, Check.Used.Num() + Check.Worn.Num(), Check.Images.Num()));

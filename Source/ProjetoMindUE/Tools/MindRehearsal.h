@@ -14,7 +14,7 @@ class FJsonObject;
  *   {"t": 0, "lugar": [x, y, z], "guinada": -90}   põe o herói num ponto
  *   {"t": 0, "olhar": [guinada, altura]}           vira a câmera; com "em": segundos, vira aos poucos
  *   {"t": 1, "andar": [frente, direita], "correr": true}
- *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, agachar, chamar, curar
+ *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, agachar, chamar, curar, relampago
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}
  *   {"t": 3, "foto": "nome"}   {"t": 3, "comando": "stat gpu"}   {"t": 4, "medir": "trecho"}   {"t": 9, "fim": true}
  */

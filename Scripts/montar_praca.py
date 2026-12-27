@@ -12,7 +12,7 @@ import sys
 import unreal
 
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts"))
-from mind_comum import MALHAS, MATERIAIS, aviso, carregar, cor_de_8_bits, cor_de_luz, dados, editor, linear
+from mind_comum import MALHAS, MATERIAIS, TEXTURAS, aviso, carregar, cor_de_8_bits, cor_de_luz, dados, editor, linear
 
 NIVEL = "/Game/Mind/Maps/L_Praca"
 CM = 100.0
@@ -25,8 +25,11 @@ VISTA = dados("vistas.json")["largo"]
 PERFIS = {1: "Praca", 9: "PracaCamera", 25: "PracaParede"}
 # formas que a Godot gera por código: plano do chão, quadro da chama e tronco de cone dos feixes
 PRIMITIVAS = {"PlaneMesh": "/Engine/BasicShapes/Plane", "QuadMesh": "/Engine/BasicShapes/Plane", "CylinderMesh": f"{MALHAS}/SM_light_cone"}
-# grupos sem conteúdo próprio viram pastas; a chuva é da próxima fase (Niagara)
+# grupos sem conteúdo próprio viram pastas; a chuva e os respingos são um ator só, feito em chuva()
 SEM_ATOR = {"Node3D", "StaticBody3D", "MultiMeshInstance3D"}
+# não seguram a chuva: cabos finos, o horizonte pintado, a chama e os feixes de luz
+ATRAVESSA = {"cables", "skyline", "QuadMesh", "CylinderMesh"}
+LADO_DO_MAPA_M, PONTOS_DO_MAPA = 64.0, 1024
 
 praca = unreal.MindPlazaLibrary
 niveis = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -219,6 +222,15 @@ def ambiente():
     praca.set_box(limites, unreal.Vector(x[1] - 2 * raio * CM, z[1] - 2 * raio * CM, y[1]))
 
 
+def chuva(feitos):
+    """A chuva para no que estiver mais alto em cada ponto: o mapa sai das malhas que acabaram de ser postas."""
+    seguram = [feitos[o["nome"]] for o in OBJETOS if o["tipo"] == "MeshInstance3D" and o["malha"] not in ATRAVESSA]
+    alturas = praca.bake_heights(seguram, f"{TEXTURAS}/T_plaza_heights", LADO_DO_MAPA_M, PONTOS_DO_MAPA)
+    if not editor.save_loaded_asset(alturas, only_if_is_dirty=True):
+        raise RuntimeError("não gravou o mapa de alturas")
+    ajustar(avulso(unreal.MindRain, "Chuva"), heights=alturas, side_m=LADO_DO_MAPA_M)
+
+
 MONTAR = {"MeshInstance3D": malha, "OmniLight3D": luz, "SpotLight3D": luz, "DirectionalLight3D": luz, "CollisionShape3D": colisao, "Marker3D": marcador, "ReflectionProbe": sonda}
 
 if editor.does_asset_exist(NIVEL):
@@ -237,6 +249,7 @@ for objeto in OBJETOS:
         ator.attach_to_actor(pai, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
     feitos[objeto["nome"]] = ator
 ambiente()
+chuva(feitos)
 mundo = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 poligonos = praca.build_navigation(mundo)
 praca.set_first_view(mundo, *(unreal.Vector(x * CM, z * CM, y * CM) for x, y, z in (VISTA["pos"], VISTA["olhar"])))

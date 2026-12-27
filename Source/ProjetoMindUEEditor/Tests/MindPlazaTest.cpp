@@ -36,7 +36,7 @@ namespace
 		{ TEXT("Colisao"), TEXT("StaticBody3D") },
 		{ TEXT("Colisao8"), TEXT("StaticBody3D") },
 		{ TEXT("Colisao24"), TEXT("StaticBody3D") },
-		// a chuva e os respingos serão um sistema Niagara, na Fase 3
+		// a chuva e os respingos são um ator só, `Ambiente/Chuva`
 		{ TEXT("Chuva"), TEXT("MultiMeshInstance3D") },
 		{ TEXT("Respingos"), TEXT("MultiMeshInstance3D") },
 	};

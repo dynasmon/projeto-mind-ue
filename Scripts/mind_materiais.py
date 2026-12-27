@@ -46,7 +46,7 @@ def chao():
         "Wide": g.amostra("noise_tex", plano(0.021))["RGBA"], "Fine": g.amostra("noise_tex", plano(0.083, 0.37, 0.37))["RGBA"], "Waves": g.amostra("noise_tex", plano(0.16, por_segundo=0.012))["RGBA"],
         "DropA": g.amostra("ripple_tex", plano(0.42))["RGBA"], "DropB": g.amostra("ripple_tex", plano(0.55, 0.55, 0.3))["RGBA"], "DropC": g.amostra("ripple_tex", plano(0.36, 0.23, 0.71))["RGBA"],
         "WorldPosition": posicao, "CameraPosition": g.no("CameraPositionWS"), "Time": tempo, "Tint": g.parametro("tint"), "PuddleLevel": g.parametro("puddle_level"),
-        "NormalStrength": g.parametro("normal_strength"), "Medallion": mosaico, "Wetness": g.global_("Wetness"), "Rain": chuva,
+        "NormalStrength": g.parametro("normal_strength"), "Medallion": mosaico, "Wetness": g.global_("Wetness"), "Rain": chuva, **{f"Ripple{i}": g.global_(f"Ripple{i}") for i in range(8)},
     }, {"Normal": 3, "Specular": 1, "Roughness": 1, "Occlusion": 1})
     g.superficie(BaseColor=s["return"], Metallic=g.valor(0.0), Specular=s["Specular"], Roughness=s["Roughness"], Normal=s["Normal"])
     g.liga(s["Occlusion"], "AMBIENT_OCCLUSION")

@@ -17,6 +17,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "UnrealClient.h"
+#include "World/MindWeather.h"
 
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
@@ -91,6 +92,7 @@ void UMindPhotoSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	Camera = InWorld.SpawnActor<ACameraActor>();
+	InWorld.GetSubsystem<UMindWeather>()->bStorm = false;
 }
 
 void UMindPhotoSubsystem::Place(const FView& View)

@@ -65,7 +65,8 @@ namespace MindEffects
 
 	void Splash(UMindFx& Fx, const FVector& At, double Strength)
 	{
-		Fx.Sprite({ TEXT("ring"), Above(At, 2.0), Color(0.45, 0.55, 0.75, 0.35 + 0.4 * Strength), 15.0, 50.0 + 140.0 * Strength, 0.35, 1.3, true });
+		// anel bem mais fraco que o do original: aqui a própria água ondula (UMindWeather::Ripple)
+		Fx.Sprite({ TEXT("ring"), Above(At, 2.0), Color(0.45, 0.55, 0.75, 0.10 + 0.12 * Strength), 15.0, 50.0 + 140.0 * Strength, 0.35, 1.3, true });
 		Fx.Burst(TEXT("drops"), Above(At, 3.0), Up, FLinearColor::White, FMath::Clamp(Strength, 0.15, 1.0));
 	}
 

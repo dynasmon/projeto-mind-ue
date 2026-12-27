@@ -1,0 +1,156 @@
+#pragma once
+
+#include "/Project/MindFx.ush"
+
+// rain.gdshader e splash.gdshader: cada quadrado da malha é uma gota, e o lugar dela sai do relógio e de alguns números sorteados.
+// As gotas são presas ao mundo e dão a volta numa caixa que acompanha a câmera. Comprimentos em cm e tempos em segundos do jogo.
+
+/** Altura do que está mais alto neste ponto da praça: telhado, degrau, caixote ou chão. Fora do mapa, bem abaixo de tudo. */
+float MindRoof(Texture2D Heights, float2 At, float SideM)
+{
+	uint2 Size;
+	Heights.GetDimensions(Size.x, Size.y);
+	const int2 Texel = int2(floor((At / (SideM * 100.0) + 0.5) * Size));
+	return all(Texel >= 0) && all(Texel < int2(Size)) ? Heights.Load(int3(Texel, 0)).r : -100000.0;
+}
+
+/** Repete o ponto a cada `Box`, na cópia mais perto de `Middle`. */
+float3 MindNearest(float3 At, float3 Middle, float3 Box)
+{
+	return Middle + (frac((At - Middle) / Box + 0.5) - 0.5) * Box;
+}
+
+/** Largura de um pixel a esta distância. */
+float MindPixel(float Distance)
+{
+	return 2.0 * Distance * ResolvedView.ClipToView[0][0] * ResolvedView.ViewSizeAndInvSize.z;
+}
+
+/**
+ * Tira de chuva. `Drift`: caminho que a chuva já fez; `Fall`: velocidade dela agora. `Far`: fração das tiras que forma a cortina de longe,
+ * numa caixa três vezes maior. `Shown`: quanto a tira aparece.
+ */
+float3 MindRainOffset(
+	Texture2D Heights, float2 Corner, float Index, float Count, float3 WorldPosition, float3 CameraPosition, float3 Drift, float3 Fall,
+	float Rain, float SideM, float3 Box, float2 Size, float Far, out float Shown)
+{
+	const float3 A = MindChance(Index, 11.0, 0);
+	const float3 B = MindChance(Index, 11.0, 1);
+	const bool bFar = Index >= Count * (1.0 - Far);
+	const float Wide = bFar ? 3.0 : 1.0;
+	const float3 Room = Box * float3(Wide, Wide, bFar ? 1.5 : 1.0);
+	const float Pace = lerp(0.8, 1.25, B.x);
+	const float3 At = MindNearest(A * Room + Drift * Pace, CameraPosition + ResolvedView.ViewForward * 500.0 * Wide, Room);
+	const float Distance = distance(At, CameraPosition);
+
+	Shown = step(B.y, Rain) * smoothstep(50.0, 220.0, Distance) * smoothstep(Room.x * 0.55, Room.x * 0.30, Distance);
+	Shown *= bFar ? 0.6 * smoothstep(Box.x * 0.25, Box.x * 0.50, Distance) : 1.0;
+	if (Shown <= 0.0 || At.z < MindRoof(Heights, At.xy, SideM))
+	{
+		Shown = 0.0;
+		return CameraPosition - WorldPosition;
+	}
+	// muitas gotas miúdas e poucas graúdas
+	const float Heft = lerp(0.35, 1.25, B.z * B.z * B.z);
+	Shown *= Heft;
+	// mais fina que um pixel, a tira piscaria: fica com um pixel e meio e, na mesma medida, mais clara
+	const float Thick = Size.x * Heft * (1.0 + Distance * 0.0009) * (bFar ? 1.6 : 1.0);
+	const float Drawn = max(Thick, MindPixel(Distance) * 1.5);
+	Shown *= Thick / Drawn;
+	const float3 Way = normalize(Fall);
+	const float3 Side = normalize(cross(Way, At - CameraPosition));
+	return At + Side * Corner.x * Drawn + Way * Corner.y * Size.y * Pace * lerp(0.7, 1.1, Heft) * (bFar ? 1.5 : 1.0) - WorldPosition;
+}
+
+/**
+ * Respingos, em grupos de quatro quadrados que nascem juntos: um anel deitado, uma coroa em pé e duas gotas lançadas.
+ * Os primeiros grupos batem no herói: `Body0` a `Body3` são o centro e o raio da cabeça e dos ombros dele.
+ * `Mark`: idade de 0 a 1, tipo (0 anel, 1 coroa, 2 gota) e o quanto aparece.
+ */
+float3 MindSplashOffset(
+	Texture2D Heights, float2 Corner, float Index, float3 WorldPosition, float3 CameraPosition, float Time, float Rain, float SideM, float Area, float Life,
+	float4 Body0, float4 Body1, float4 Body2, float4 Body3, out float3 Mark)
+{
+	const float Group = floor(Index * 0.25);
+	const float Kind = min(Index - Group * 4.0, 2.0);
+	const float3 A = MindChance(Group, 23.0, 0);
+	const float Clock = Time / Life + A.x;
+	const float Turn = floor(Clock);
+	const float K = Clock - Turn;
+	const float3 B = MindChance(Group, Turn, 1);
+	const float3 C = MindChance(Index, Turn, 2);
+
+	const float Side = Area * 2.0;
+	const float2 At = MindNearest(float3(B.xy * Side, 0.0), CameraPosition + ResolvedView.ViewForward * 600.0, Side).xy;
+	float3 Base = float3(At, MindRoof(Heights, At, SideM));
+	// a inclinação do que foi atingido, medida nos vizinhos do mapa
+	const float Gap = 9.0;
+	float3 Normal = normalize(float3(
+		MindRoof(Heights, At - float2(Gap, 0.0), SideM) - MindRoof(Heights, At + float2(Gap, 0.0), SideM),
+		MindRoof(Heights, At - float2(0.0, Gap), SideM) - MindRoof(Heights, At + float2(0.0, Gap), SideM), Gap * 2.0));
+	bool bHit = Base.z > -500.0 && (Kind > 0.5 || Normal.z > 0.85);
+	const bool bOnBody = Group < 14.0;
+	if (bOnBody)
+	{
+		const float4 Bodies[4] = { Body0, Body1, Body2, Body3 };
+		const float4 Part = Bodies[uint(Group) % 4];
+		float2 Around;
+		sincos(B.x * MindTau, Around.x, Around.y);
+		const float Rise = lerp(0.40, 1.0, B.y);
+		Normal = float3(Around * sqrt(1.0 - Rise * Rise), Rise);
+		Base = Part.xyz + Normal * Part.w;
+		bHit = Part.w > 0.0 && Kind > 0.5;
+	}
+	const float Distance = distance(Base, CameraPosition);
+	Mark = float3(K, Kind, step(A.y, Rain) * smoothstep(Area * 1.1, Area * 0.5, Distance));
+	if (Mark.z <= 0.0 || !bHit)
+	{
+		Mark.z = 0.0;
+		return CameraPosition - WorldPosition;
+	}
+
+	const float Size = lerp(5.0, 12.0, C.x) * (bOnBody ? 0.4 : 1.0);
+	const float3 ToCamera = normalize(CameraPosition - Base);
+	float3 Place;
+	if (Kind < 0.5)
+	{
+		const float3 Across = normalize(cross(float3(0.0, 1.0, 0.0), Normal));
+		Place = Normal * 1.5 + (Across * Corner.x + cross(Normal, Across) * Corner.y) * Size * (0.4 + 1.5 * K);
+	}
+	else if (Kind < 1.5)
+	{
+		const float3 Across = normalize(cross(float3(0.0, 0.0, 1.0), ToCamera));
+		Place = Across * Corner.x * Size * (0.45 + 0.5 * K) + float3(0.0, 0.0, (Corner.y + 0.5) * Size * (1.5 * sin(K * MindTau * 0.5) + 0.05) + 1.0);
+	}
+	else
+	{
+		float2 Around;
+		sincos(C.y * MindTau, Around.x, Around.y);
+		const float Seconds = K * Life;
+		const float3 Launch = float3(Around * lerp(20.0, 65.0, C.z), lerp(80.0, 170.0, C.x)) * (bOnBody ? 0.6 : 1.0);
+		const float3 Velocity = Launch - float3(0.0, 0.0, 980.0 * Seconds);
+		const float3 Along = normalize(Velocity);
+		const float3 Across = normalize(cross(Along, ToCamera) + 1e-4);
+		Place = Launch * Seconds - float3(0.0, 0.0, 490.0 * Seconds * Seconds);
+		Mark.z *= step(0.0, Place.z);
+		Place += Across * Corner.x * max(0.7, MindPixel(Distance)) + Along * Corner.y * 2.6;
+	}
+	return Base + Place - WorldPosition;
+}
+
+/** Desenho do respingo: quanto ele cobre em cada ponto do quadrado. */
+float MindSplash(float2 Uv, float3 Mark)
+{
+	const float K = Mark.x;
+	if (Mark.y < 0.5)
+	{
+		return smoothstep(0.16, 0.0, abs(length(Uv - 0.5) * 2.0 - 0.82)) * (1.0 - K) * Mark.z;
+	}
+	if (Mark.y < 1.5)
+	{
+		const float2 Q = float2((Uv.x - 0.5) * 2.0, 1.0 - Uv.y);
+		return smoothstep(0.30, 0.0, abs(abs(Q.x) - Q.y * 0.75)) * (1.0 - Q.y) * (1.0 - K) * 0.9 * Mark.z;
+	}
+	const float2 Q = abs(Uv - 0.5) * 2.0;
+	return (1.0 - Q.x) * (1.0 - Q.y * Q.y) * (1.0 - K * 0.5) * Mark.z;
+}

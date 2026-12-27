@@ -23,6 +23,8 @@ SHADERS = {nome_curto(caminho): valores for caminho, valores in dados("shaders.j
 COLECAO = f"{MATERIAIS}/MPC_World"
 # água no chão, chuva, relâmpago e relógio das nuvens: g_sky_time vira SkyTime
 GLOBAIS = {pascal(chave.removeprefix("g_")): valor for chave, valor in dados("globais.json").items()}
+# que não existem no original: caminho e velocidade da chuva, em cm; ondas na água (lugar, nascimento e força); onde a chuva bate no herói (centro e raio)
+VETORES = ["Drift", "Fall", *[f"Ripple{i}" for i in range(8)], *[f"Body{i}" for i in range(4)]]
 
 
 def _estrutura(classe, **campos):
@@ -189,7 +191,7 @@ class Grafo:
 
 def colecao():
     """Os valores que mudam a praça inteira de uma vez: água, chuva, relâmpago e relógio do céu."""
-    assinatura = marca(GLOBAIS)
+    assinatura = marca(GLOBAIS, VETORES)
     if atual(COLECAO, assinatura):
         return
     asset = abrir_ou_criar(COLECAO, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
@@ -201,6 +203,13 @@ def colecao():
         parametro.set_editor_property("default_value", valor)
         lista.append(parametro)
     asset.set_editor_property("scalar_parameters", lista)
+    existentes = {str(p.get_editor_property("parameter_name")): p for p in asset.get_editor_property("vector_parameters")}
+    lista = []
+    for nome in VETORES:
+        parametro = existentes.get(nome) or unreal.CollectionVectorParameter()
+        parametro.set_editor_property("parameter_name", nome)
+        lista.append(parametro)
+    asset.set_editor_property("vector_parameters", lista)
     gravar(asset, assinatura)
 
 

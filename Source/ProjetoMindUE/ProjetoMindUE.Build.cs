@@ -5,6 +5,8 @@ public class ProjetoMindUE : ModuleRules
 	public ProjetoMindUE(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// cada .cpp sozinho: juntos, os nomes que só valem dentro de um arquivo se chocariam
+		bUseUnity = false;
 
 		// Permite incluir a partir da raiz do módulo: "Data/MindUnits.h"
 		PublicIncludePaths.Add("ProjetoMindUE");

@@ -43,6 +43,8 @@ private:
 	void HandleHurt(const FMindHurt& Hurt);
 	/** Pé, corpo ou lâmina na água: respingo e ondas nas poças. */
 	void Wet(const FVector& At, double Strength);
+	/** A chuva bate na cabeça e nos ombros do herói. */
+	void WetHero();
 	/** A lâmina que raspa na pedra solta faíscas. */
 	void ScrapeStone();
 

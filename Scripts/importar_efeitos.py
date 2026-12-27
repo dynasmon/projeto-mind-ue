@@ -13,7 +13,7 @@ import unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts"))
 from mind_comum import C, EFEITOS, G, PROJETO, TIPOS, atual, aviso, carregar, catalogo, gravar, importar, importar_texturas, ler, marca, textura
 from mind_glb import Glb
-from mind_grafo import gravar_instancia
+from mind_grafo import COLECAO, colecao, gravar_instancia
 import mind_materiais_efeitos as efeitos
 
 ORIGEM = " ".join(sys.argv[1:])
@@ -44,10 +44,10 @@ PARTICULAS = {
     "miasma": receita("M_Wisp", (0.85, 0.85), 1.15, 42.0, (0.5, 2.8), 1.1, rajada=0.75, fonte=(0.5, 0.0, 0.0, 0.0), giro=80.0, escala=(0.8, 1.2), curva=(0.55, 1.0, 1.5, 0.5), RampA=LISO, RampB=(1.0, 1.0, 1.0, 0.5), RampC=(1.0, 1.0, 1.0, 0.0), Energy=1.5, Dark=1.0, Soft=0.7),
     "blood": receita("M_Blood", (0.050, 0.12), 0.75, 38.0, (2.2, 7.5), -13.0, fonte=(0.06, 0.0, 0.0, 0.0), escala=(0.5, 1.1), curva=(1.0, 0.9, 0.35, 0.6), RampA=LISO, RampB=LISO, RampC=LISO),
 }
-QUANTIDADE = {"sparks": 22, "embers": 40, "straw": 18, "smoke": 8, "drops": 20, "mote": 34, "shade": 14, "miasma": 24, "blood": 26}
+QUANTIDADE = {"sparks": 22, "embers": 40, "straw": 18, "smoke": 8, "drops": 20, "mote": 34, "shade": 14, "miasma": 24, "blood": 26, "rain": 16000, "splash": 4800}
 FIGURAS = {"flare": {"Tex": "flare", "Energy": 4.0}, "impact": {"Tex": "impact", "Energy": 3.2}, "ring": {"Tex": "ring", "Energy": 2.2, "Rough": 0.9}, "glow": {"Tex": "glow", "Energy": 2.0}}
 # mestre usado como está, e o nome dele no catálogo
-SOZINHOS = {"blade_trail": "M_BladeTrail", "crescent": "M_Crescent", "ghost": "M_Ghost", "shock": "M_Shock", "mark": "M_Mark"}
+SOZINHOS = {"blade_trail": "M_BladeTrail", "crescent": "M_Crescent", "ghost": "M_Ghost", "shock": "M_Shock", "mark": "M_Mark", "rain": "M_Rain", "splash": "M_Splash"}
 
 
 def quadrados(quantos):
@@ -118,9 +118,10 @@ def malhas(pedidas):
 if __name__ == "__main__":
     dados = {**TIPOS["dados"], "lod_group": G.TEXTUREGROUP_EFFECTS}
     importar_texturas(ORIGEM, {**{f"{FX}{nome}.png": dados for nome in ("flare", "impact", "ring", "glow", "slash", "raindrop")}, f"{FX}smoke.png": {**TIPOS["cor"], "lod_group": G.TEXTUREGROUP_EFFECTS}})
+    colecao()
     refeitos = sum(criar().construir() for criar in efeitos.MESTRES)
     instancias = {**{nome: (mestre, valores) for nome, (mestre, valores) in PARTICULAS.items()}, **{nome: ("M_Sprite", {**valores, "Tex": textura(f"fx/{valores['Tex']}.png")}) for nome, valores in FIGURAS.items()}}
     novas = sum(gravar_instancia(f"{efeitos.PASTA}/MI_{nome}", f"{efeitos.PASTA}/{mestre}", valores) for nome, (mestre, valores) in instancias.items())
     aviso(f"efeitos: {refeitos} mestres, {novas} instâncias e {malhas(MALHAS)} malhas refeitos")
     catalogo("Fx", {**{nome: f"{efeitos.PASTA}/MI_{nome}" for nome in instancias}, **{nome: f"{efeitos.PASTA}/{mestre}" for nome, mestre in SOZINHOS.items()},
-                    **{f"mesh_{nome}": f"{EFEITOS}/Meshes/SM_{nome}" for nome in MALHAS}, **{f"mesh_{nome}": f"{EFEITOS}/Meshes/SM_quads_{n}" for nome, n in QUANTIDADE.items()}})
+                    **{f"mesh_{nome}": f"{EFEITOS}/Meshes/SM_{nome}" for nome in MALHAS}, **{f"mesh_{nome}": f"{EFEITOS}/Meshes/SM_quads_{n}" for nome, n in QUANTIDADE.items()}, "world": COLECAO})

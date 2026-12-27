@@ -1,4 +1,4 @@
-"""Materiais dos efeitos do combate. As contas estão em Shaders/MindFx.ush; o que muda de um efeito para outro, em Scripts/importar_efeitos.py."""
+"""Materiais dos efeitos do combate e da chuva. As contas estão em Shaders/MindFx.ush e MindRain.ush; o que muda de um efeito para outro, em Scripts/importar_efeitos.py."""
 import unreal
 
 from mind_comum import EFEITOS
@@ -185,4 +185,45 @@ def marca_no_chao():
     return g
 
 
-MESTRES = (faisca, brasa, palha, sangue, gota, fumaca, fumo, figura, crescente, rastro, fantasma, onda, marca_no_chao)
+# a luz é medida em cada canto do quadrado: os postes, o vitral, o relâmpago e os clarões dos golpes acendem as gotas
+ILUMINADO = dict(**SOMA, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_PER_VERTEX_NON_DIRECTIONAL)
+
+
+def _gotas(g):
+    """O que a chuva e os respingos recebem. O mapa de alturas de verdade é posto por World/MindRain."""
+    return {"Heights": g.no("TextureObjectParameter", parameter_name="Heights", texture=("asset", "/Engine/EngineResources/Black")), "Corner": _canto(g), "Index": g.canais(g.uv(canal=1), "r")}
+
+
+def _molhado(g, cor, quanto, pega):
+    """`cor` é a da gota no original, já linear; `quanto`, a parte dela que brilha sem luz nenhuma; `pega`, quanto ela espalha da luz que recebe."""
+    tinta = g.ajuste("Tint", cor)
+    brilho = g.no("Custom", {"Tint": tinta, "Own": g.ajuste("Own", quanto), "Flash": g.global_("Flash")}, description="Brilho próprio e do relâmpago", output_type=("tipo", 3), inputs=("entradas", ("Tint", "Own", "Flash")),
+                  code="return Tint.rgb * (Own + 1.2 * Flash);")
+    recebe = g.no("Custom", {"Tint": tinta, "Catch": g.ajuste("Catch", pega)}, description="Quanto a gota pega de luz", output_type=("tipo", 3), inputs=("entradas", ("Tint", "Catch")), code="return Tint.rgb * Catch;")
+    return dict(BaseColor=recebe, Metallic=g.valor(0.0), Specular=g.valor(0.0), Roughness=g.valor(1.0), EmissiveColor=brilho)
+
+
+def chuva():
+    g = _material("M_Rain", {"tex": ("fx/raindrop", "LINEAR_COLOR")}, **ILUMINADO)
+    s = g.codigo("MindRain.ush", "MindRainOffset", 3, {
+        **_gotas(g), "Count": g.canais(g.uv(canal=1), "g"), "WorldPosition": _parado(g), "CameraPosition": g.no("CameraPositionWS"), "Drift": g.canais(g.global_("Drift"), "rgb"), "Fall": g.canais(g.global_("Fall"), "rgb"),
+        "Rain": g.global_("Rain"), "SideM": g.ajuste("SideM", 64.0), "Box": g.canais(g.ajuste("Box", (2200.0, 2200.0, 1400.0)), "rgb"), "Size": g.canais(g.ajuste("Size", (1.0, 62.0)), "rg"), "Far": g.ajuste("Far", 0.35)}, {"Shown": 1})
+    g.liga(s["return"], "WORLD_POSITION_OFFSET")
+    cobre = g.no("Custom", {"Alpha": g.amostra("tex", g.uv())["A"], "Shown": g.no("VertexInterpolator", {"": s["Shown"]}), "Strength": g.ajuste("Strength", 0.55)}, description="Quanto a tira cobre", output_type=("tipo", 1),
+                 inputs=("entradas", ("Alpha", "Shown", "Strength")), code="return Alpha * Shown * Strength;")
+    g.superficie(**_molhado(g, (0.342, 0.477, 0.823), 0.10, 3.0), Opacity=cobre)
+    return g
+
+
+def respingo():
+    g = _material("M_Splash", **ILUMINADO)
+    s = g.codigo("MindRain.ush", "MindSplashOffset", 3, {
+        **_gotas(g), "WorldPosition": _parado(g), "CameraPosition": g.no("CameraPositionWS"), "Time": g.tempo(), "Rain": g.global_("Rain"), "SideM": g.ajuste("SideM", 64.0), "Area": g.ajuste("Area", 1500.0), "Life": g.ajuste("Life", 0.34),
+        **{f"Body{i}": g.global_(f"Body{i}") for i in range(4)}}, {"Mark": 3})
+    g.liga(s["return"], "WORLD_POSITION_OFFSET")
+    cobre = g.codigo("MindRain.ush", "MindSplash", 1, {"Uv": g.uv(), "Mark": g.no("VertexInterpolator", {"": s["Mark"]})})
+    g.superficie(**_molhado(g, (0.393, 0.539, 0.888), 0.10, 1.6), Opacity=cobre)
+    return g
+
+
+MESTRES = (faisca, brasa, palha, sangue, gota, fumaca, fumo, figura, crescente, rastro, fantasma, onda, marca_no_chao, chuva, respingo)
