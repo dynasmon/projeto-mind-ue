@@ -66,7 +66,8 @@ private:
 };
 
 /**
- * Desenha a interface por um quadro, em medidas de uma tela de 1080 linhas, qualquer que seja a janela.
+ * Desenha a interface por um quadro, em medidas de uma tela de 1920 por 1080, qualquer que seja a janela: nas mais largas sobra dos lados;
+ * nas mais quadradas, em cima e embaixo.
  * As camadas são escolhidas sozinhas: o que se sobrepõe fica na ordem do código, e o resto vai junto para a placa de vídeo.
  */
 class FMindPainter
@@ -77,8 +78,15 @@ public:
 	/** Entrega as formas acumuladas. Devolve a camada mais alta usada. */
 	int32 Finish();
 
-	/** Largura da tela. A altura é sempre 1080. */
-	double GetWide() const { return Wide; }
+	/** Pixels por medida numa janela deste tamanho. */
+	static double GetUnit(const FVector2D& Size) { return FMath::Max(FMath::Min(Size.X / 1920.0, Size.Y / 1080.0), 1e-3); }
+	/** Tamanho da tela: nunca menos que 1920 por 1080. */
+	double GetWide() const { return Page.X; }
+	double GetTall() const { return Page.Y; }
+	/** Quanto descer uma página de 1080 de altura para ela ficar no meio da tela. */
+	double GetPageTop() const { return (Page.Y - 1080.0) * 0.5; }
+	/** Onde na tela fica um ponto do que está sendo desenhado. */
+	FVector2D Locate(const FVector2D& At) const { return FVector2D(Place.TransformPoint(FVector2f(At))); }
 	/** Pixels por medida. */
 	double GetPixels() const { return Pixels; }
 
@@ -170,7 +178,7 @@ private:
 	int32 BaseLayer;
 	int32 TopLayer = 0;
 	double Pixels = 1.0;
-	double Wide = 1920.0;
+	FVector2D Page = FVector2D(1920.0, 1080.0);
 	/** Das medidas para a janela, e o deslocamento em vigor por dentro dela. */
 	FSlateRenderTransform Screen;
 	FSlateRenderTransform Place;

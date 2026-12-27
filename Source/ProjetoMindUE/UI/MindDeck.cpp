@@ -357,9 +357,9 @@ void FMindDeck::Draw(FMindPainter& Painter) const
 	DrawAim(Painter);
 	for (int32 I = 0; I < SlotCount; ++I)
 	{
-		DrawSlot(Painter, I, { Middle - 276.0 + 112.0 * I, 864.0 });
+		DrawSlot(Painter, I, { Middle - 276.0 + 112.0 * I, Painter.GetTall() - 216.0 });
 	}
-	DrawSpecial(Painter, { Middle - 422.0, 794.0 });
+	DrawSpecial(Painter, { Middle - 422.0, Painter.GetTall() - 286.0 });
 	DrawStyle(Painter);
 	DrawWeapon(Painter);
 	DrawStarter(Painter);
@@ -385,14 +385,14 @@ void FMindDeck::DrawVeil(FMindPainter& Painter) const
 	const double Alpha = Hero.IsAlive() ? FMath::Max(Veil * Veil * 0.85, Low) : 0.85;
 	if (Alpha > 0.004)
 	{
-		const FVector2D Middle(Painter.GetWide() * 0.5, 540.0);
+		const FVector2D Middle(Painter.GetWide() * 0.5, Painter.GetTall() * 0.5);
 		Painter.Oval(Middle, Middle * 1.6404, { { 0.52, MindEffects::Color(0.5, 0.0, 0.02, 0.0) }, { 0.80, MindEffects::Color(0.45, 0.0, 0.02, 0.45 * Alpha) }, { 1.0, MindEffects::Color(0.22, 0.0, 0.01, 0.92 * Alpha) } }, 72);
 	}
 }
 
 void FMindDeck::DrawAim(FMindPainter& Painter) const
 {
-	const FMindPainter::FAt Middle(Painter, { Painter.GetWide() * 0.5, 540.0 });
+	const FMindPainter::FAt Middle(Painter, { Painter.GetWide() * 0.5, Painter.GetTall() * 0.5 });
 	const FLinearColor Color = Mix(Clear(Kit().Ivory, Hero.Guns().IsAiming() ? 0.96 : 0.70), Kit().CrimsonHot, AimHit);
 	for (const double Edge : { 1.4, 0.0 })
 	{
@@ -538,7 +538,7 @@ void FMindDeck::DrawStyle(FMindPainter& Painter) const
 
 void FMindDeck::DrawWeapon(FMindPainter& Painter) const
 {
-	const FMindPainter::FAt Here(Painter, { 30.0, 902.0 });
+	const FMindPainter::FAt Here(Painter, { 30.0, Painter.GetTall() - 178.0 });
 	const UMindWeaponData& Weapon = Hero.GetWeapon();
 	Painter.Picture(TEXT("plaque"), FVector2D::ZeroVector, { 110.0, 150.0 });
 	const FVector2D Size = Painter.GetSize(Weapon.MeshName);
@@ -554,7 +554,7 @@ void FMindDeck::DrawStarter(FMindPainter& Painter) const
 	{
 		return;
 	}
-	const FMindPainter::FAt Here(Painter, { Painter.GetWide() * 0.5, 636.0 });
+	const FMindPainter::FAt Here(Painter, { Painter.GetWide() * 0.5, Painter.GetTall() * 0.5 + 96.0 });
 	const FString From = MindKeys::GetLabel(TEXT("Dash"), bPad);
 	const FString To = MindKeys::GetLabel(TEXT("Attack"), bPad);
 	const double FromWide = Painter.GetKeyWidth(From, 23.0, 32.0);
@@ -660,7 +660,7 @@ void FMindDeck::DrawHorde(FMindPainter& Painter) const
 	{
 		const double Share = 1.0 - FMath::Frac(Wait);
 		const double Alpha = 1.0 - MindMath::SmoothStep(0.7, 1.0, Share);
-		const FMindPainter::FAt Number(Painter, { Painter.GetWide() * 0.5, 388.8 }, 1.0 + 0.6 * FMath::Square(1.0 - FMath::Min(Share * 3.0, 1.0)));
+		const FMindPainter::FAt Number(Painter, { Painter.GetWide() * 0.5, Painter.GetTall() * 0.36 }, 1.0 + 0.6 * FMath::Square(1.0 - FMath::Min(Share * 3.0, 1.0)));
 		Painter.Write(FString::FromInt(FMath::CeilToInt32(Wait)), { 0.0, 50.0 }, { .Font = EMindFont::Number, .Size = 150.0, .Color = Clear(Kit().Ivory, Alpha), .Outline = 4.0, .OutlineColor = MindEffects::Color(0.03, 0.01, 0.02, 0.7), .Anchor = 0.5 });
 	}
 }

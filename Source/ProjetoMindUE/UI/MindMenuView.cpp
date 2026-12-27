@@ -117,18 +117,20 @@ void FMindMenuView::Draw(FMindPainter& Painter)
 	Follow();
 	const double Before = Painter.Alpha;
 	Painter.Alpha *= 1.0 - FMath::Square(1.0 - FMath::Min(Age / GetFadeTime(Shown), 1.0));
+	if (Shown != EMindMenu::None)
+	{
+		DrawBackdrop(Painter, Shown == EMindMenu::Gates ? 1.0 : 0.9);
+	}
+	const FMindPainter::FAt Page(Painter, { 0.0, Painter.GetPageTop() });
 	switch (Shown)
 	{
 	case EMindMenu::Pause:
-		DrawBackdrop(Painter, 0.9);
 		DrawPause(Painter);
 		break;
 	case EMindMenu::Gates:
-		DrawBackdrop(Painter, 1.0);
 		DrawGates(Painter);
 		break;
 	case EMindMenu::Result:
-		DrawBackdrop(Painter, 0.92);
 		DrawResult(Painter);
 		break;
 	default:
@@ -140,8 +142,8 @@ void FMindMenuView::Draw(FMindPainter& Painter)
 void FMindMenuView::DrawBackdrop(FMindPainter& Painter, double Strength) const
 {
 	Painter.Blur(14.0 * Strength * Painter.Alpha);
-	Backdrop->SetVectorParameterValue(TEXT("Page"), FLinearColor(Painter.GetWide(), 1080.0f, Strength, 0.0f));
-	Painter.Pane(*Backdrop, FVector2D::ZeroVector, { Painter.GetWide(), 1080.0 });
+	Backdrop->SetVectorParameterValue(TEXT("Page"), FLinearColor(Painter.GetWide(), Painter.GetTall(), Strength, 0.0f));
+	Painter.Pane(*Backdrop, FVector2D::ZeroVector, { Painter.GetWide(), Painter.GetTall() });
 }
 
 /** A adaga aponta para a opção marcada, e uma faixa de sangue cresce por trás do texto. */
@@ -150,7 +152,7 @@ void FMindMenuView::DrawItem(FMindPainter& Painter, int32 Index, const FVector2D
 	FMindMenuItem& Item = Menu.Items[Index];
 	const double Tall = bLarge ? 66.0 : 52.0;
 	const double Lit = Glow[Index];
-	Item.Area = FBox2D(At, At + FVector2D(Wide, Tall));
+	Item.Area = FBox2D(Painter.Locate(At), Painter.Locate(At + FVector2D(Wide, Tall)));
 	const FMindPainter::FAt Here(Painter, At);
 	const double Middle = Tall * 0.5;
 	if (Lit < 0.99)
@@ -240,7 +242,7 @@ void FMindMenuView::DrawGates(FMindPainter& Painter) const
 	const double TextLeft = Middle - 720.0;
 	Painter.Write(Rank.Name.ToString(), { TextLeft, 786.0 }, { .Font = EMindFont::Strong, .Size = 44.0, .Color = Mix(Rank.Color, FLinearColor::White, 0.45) });
 	double Y = 828.0;
-	for (const FString& Line : Painter.Wrap(Rank.Text.ToString(), EMindFont::Body, 27.0, 760.0))
+	for (const FString& Line : Painter.Wrap(Rank.Text.ToString(), EMindFont::Body, 27.0, 800.0))
 	{
 		Painter.Write(Line, { TextLeft, Y }, { .Font = EMindFont::Body, .Size = 27.0, .Color = Kit().Text });
 		Y += 34.0;
@@ -279,7 +281,7 @@ void FMindMenuView::DrawGate(FMindPainter& Painter, int32 Level, const FVector2D
 	const double Lit = Glow[Level];
 	const double Tall = GateSize.Y - GateFoot;
 	const double Middle = GateSize.X * 0.5;
-	Menu.Items[Level].Area = FBox2D(At, At + GateSize);
+	Menu.Items[Level].Area = FBox2D(Painter.Locate(At), Painter.Locate(At + GateSize));
 	const FMindPainter::FAt Here(Painter, At);
 	Painter.Pane(*Panes[Level], FVector2D(60.0, 100.0) * GateScale, { 540.0 * GateScale, Tall - 100.0 * GateScale });
 	const FLinearColor Iron = Mix(MindEffects::Color(0.62, 0.60, 0.63), FLinearColor::White, Lit);
@@ -306,7 +308,7 @@ void FMindMenuView::DrawWeapon(FMindPainter& Painter, const FVector2D& At) const
 	constexpr int32 Index = FMindMenu::GateCount;
 	const FVector2D Size(580.0, 56.0);
 	const double Lit = Glow[Index];
-	Menu.Items[Index].Area = FBox2D(At, At + Size);
+	Menu.Items[Index].Area = FBox2D(Painter.Locate(At), Painter.Locate(At + Size));
 	const FMindPainter::FAt Here(Painter, At);
 	const UMindWeaponData& Weapon = Hero.GetWeapon();
 	const double Middle = Size.X * 0.5;

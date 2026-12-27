@@ -146,7 +146,7 @@ void FMindOverlay::Draw(FMindPainter& Painter, const FMindLens& Lens) const
 void FMindOverlay::DrawBar(FMindPainter& Painter, const FMindLens& Lens, const UMindTarget& Target, const FPlate& Plate) const
 {
 	FVector2D At;
-	if (!Lens.Project(Target.GetTop(), At) || !FBox2D(FVector2D(-260.0), FVector2D(Painter.GetWide() + 260.0, 1340.0)).IsInside(At))
+	if (!Lens.Project(Target.GetTop(), At) || !FBox2D(FVector2D(-260.0), FVector2D(Painter.GetWide() + 260.0, Painter.GetTall() + 260.0)).IsInside(At))
 	{
 		return;
 	}
@@ -184,7 +184,7 @@ void FMindOverlay::DrawName(FMindPainter& Painter, const FMindLens& Lens, const 
 /** Quem prepara um golpe fora da vista ganha uma adaga na borda da tela; golpes recebidos marcam a direção em volta da mira. */
 void FMindOverlay::DrawThreats(FMindPainter& Painter, const FMindLens& Lens) const
 {
-	const FVector2D Middle(Painter.GetWide() * 0.5, 540.0);
+	const FVector2D Middle(Painter.GetWide() * 0.5, Painter.GetTall() * 0.5);
 	const FVector Ahead = FRotator(0.0, Hero.View.Yaw, 0.0).Vector();
 	const FVector Right(-Ahead.Y, Ahead.X, 0.0);
 	const auto ToScreen = [&](const FVector& Point)
@@ -196,7 +196,7 @@ void FMindOverlay::DrawThreats(FMindPainter& Painter, const FMindLens& Lens) con
 	{
 		const FMindEnemyAttack* Attack = Enemy->GetAttack();
 		FVector2D At;
-		if (!Attack || (Lens.Project(Enemy->GetTarget().GetCenter(), At) && FBox2D(FVector2D(30.0), FVector2D(Painter.GetWide() - 30.0, 1050.0)).IsInside(At)))
+		if (!Attack || (Lens.Project(Enemy->GetTarget().GetCenter(), At) && FBox2D(FVector2D(30.0), FVector2D(Painter.GetWide() - 30.0, Painter.GetTall() - 30.0)).IsInside(At)))
 		{
 			continue;
 		}
@@ -204,7 +204,7 @@ void FMindOverlay::DrawThreats(FMindPainter& Painter, const FMindLens& Lens) con
 		const FVector2D Side(Way.Y, -Way.X);
 		const double Share = Enemy->GetWindupShare();
 		const FLinearColor Color = MindEffects::Hex(Attack->Kind == EMindHitKind::Heavy || Attack->Area > 0.0f ? TEXT("ff3a2a") : TEXT("ffc25a"));
-		At = Middle + Way * FVector2D(Painter.GetWide() * 0.40, 1080.0 * 0.38);
+		At = Middle + Way * FVector2D(Painter.GetWide() * 0.40, Painter.GetTall() * 0.38);
 		Painter.Shape({ At + Way * (26.0 + 8.0 * Share), At + Side * 12.0, At - Way * 10.0, At - Side * 12.0 }, MindEffects::Color(0.03, 0.01, 0.015, 0.7));
 		Painter.Shape({ At + Way * (20.0 + 8.0 * Share), At + Side * 8.0, At - Way * 6.0, At - Side * 8.0 }, Clear(Color, 0.45 + 0.55 * Share));
 	}

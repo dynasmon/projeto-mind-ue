@@ -22,6 +22,7 @@
 #include "Player/MindHeroMovement.h"
 #include "Tools/MindBot.h"
 #include "UI/MindHud.h"
+#include "UI/MindPainter.h"
 
 namespace
 {
@@ -179,7 +180,7 @@ void AMindPlayerController::Steer(FMindMenu& Menu, double Real)
 	GetViewportSize(Wide, Tall);
 	if (!bPad && Tall > 0 && GetMousePosition(Mouse.X, Mouse.Y))
 	{
-		const FVector2D At = Mouse * 1080.0 / Tall;
+		const FVector2D At = Mouse / FMindPainter::GetUnit(FVector2D(Wide, Tall));
 		if (!Mouse.Equals(MouseAt, 0.5))
 		{
 			MouseAt = Mouse;

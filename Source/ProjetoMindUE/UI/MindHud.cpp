@@ -264,7 +264,7 @@ void AMindHud::CountFrames(double Real)
 void AMindHud::Draw(FMindPainter& Painter)
 {
 	const UMindLoading& Loading = *GetWorld()->GetSubsystem<UMindLoading>();
-	const FVector2D Whole(Painter.GetWide(), 1080.0);
+	const FVector2D Whole(Painter.GetWide(), Painter.GetTall());
 	if (Loading.GetCover() < 1.0 && Deck)
 	{
 		if (Menu.IsOpen())
@@ -288,7 +288,7 @@ void AMindHud::Draw(FMindPainter& Painter)
 	}
 	else if (bShowFps)
 	{
-		Painter.Write(FString::Printf(TEXT("%.0f FPS  ·  %s ms  ·  pior %s ms  ·  imagem %.0f%%"), Fps, *Decimal(1000.0 / Fps), *Decimal(SlowestShown * 1000.0), MindVideo::GetImageScale() * 100.0), { Whole.X - 14.0, 1068.0 },
+		Painter.Write(FString::Printf(TEXT("%.0f FPS  ·  %s ms  ·  pior %s ms  ·  imagem %.0f%%"), Fps, *Decimal(1000.0 / Fps), *Decimal(SlowestShown * 1000.0), MindVideo::GetImageScale() * 100.0), { Whole.X - 14.0, Whole.Y - 12.0 },
 			{ .Font = EMindFont::Bold, .Size = 20.0, .Color = Clear(Kit().Gold, 0.85), .Outline = 1.0, .OutlineColor = Black(0.7), .Anchor = 1.0 });
 	}
 }
@@ -323,15 +323,16 @@ void AMindHud::Rehearse(FMindPainter& Painter)
 void AMindHud::DrawLoading(FMindPainter& Painter, const UMindLoading& Loading) const
 {
 	Painter.Alpha = Loading.GetCover();
-	const double Wide = Painter.GetWide();
-	const double Middle = Wide * 0.5;
-	Painter.Fill(FVector2D::ZeroVector, { Wide, 1080.0 }, MindEffects::Hex(TEXT("080406")));
+	const FVector2D Whole(Painter.GetWide(), Painter.GetTall());
+	const double Middle = Whole.X * 0.5;
+	Painter.Fill(FVector2D::ZeroVector, Whole, MindEffects::Hex(TEXT("080406")));
 	// a imagem cobre a tela inteira, sem deformar
 	const FVector2D Size = Painter.GetSize(TEXT("plaza"));
-	const FVector2D Grown = Size * FMath::Max(Wide / Size.X, 1080.0 / Size.Y);
-	Painter.Picture(TEXT("plaza"), (FVector2D(Wide, 1080.0) - Grown) * 0.5, Grown, MindEffects::Hex(TEXT("7c6a70")));
-	Painter.Fill({ 0.0, 378.0 }, { Wide, 702.0 }, MindEffects::Color(0.02, 0.0, 0.005, 0.0), MindEffects::Color(0.02, 0.0, 0.005, 0.94));
+	const FVector2D Grown = Size * FMath::Max(Whole.X / Size.X, Whole.Y / Size.Y);
+	Painter.Picture(TEXT("plaza"), (Whole - Grown) * 0.5, Grown, MindEffects::Hex(TEXT("7c6a70")));
+	Painter.Fill({ 0.0, Whole.Y * 0.35 }, { Whole.X, Whole.Y * 0.65 }, MindEffects::Color(0.02, 0.0, 0.005, 0.0), MindEffects::Color(0.02, 0.0, 0.005, 0.94));
 
+	const FMindPainter::FAt Page(Painter, { 0.0, Painter.GetPageTop() });
 	const FVector2D Heart(Middle, 330.0);
 	constexpr double Round = 430.0;
 	constexpr double Glazed = Round * 97.0 / 130.0;

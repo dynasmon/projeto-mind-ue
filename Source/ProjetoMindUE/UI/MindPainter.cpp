@@ -129,8 +129,8 @@ FMindPainter::FMindPainter(FMindArt& InArt, FSlateWindowElementList& InElements,
 	, BaseLayer(InLayer)
 {
 	const FVector2D Size(Geometry.GetLocalSize());
-	const double Unit = FMath::Max(Size.Y, 1.0) / 1080.0;
-	Wide = Size.X / Unit;
+	const double Unit = GetUnit(Size);
+	Page = Size / Unit;
 	Pixels = Unit * Geometry.GetAccumulatedLayoutTransform().GetScale();
 	Screen = Concatenate(FSlateRenderTransform(static_cast<float>(Unit)), Geometry.GetAccumulatedRenderTransform());
 }
