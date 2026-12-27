@@ -1,6 +1,7 @@
 #include "Data/MindEnemyData.h"
 #include "Data/MindRules.h"
 #include "Data/MindWeaponData.h"
+#include "Engine/AssetManager.h"
 #include "Import/MindAssets.h"
 #include "Import/MindControls.h"
 #include "Import/MindImport.h"
@@ -146,6 +147,34 @@ bool FMindDataSensitivityTest::RunTest(const FString&)
 		Json.Skip = MindImport::SkippedConstants();
 		Json.Compare(Source.Class, Asset, *Wrong->AsObject(), Source.Path);
 		TestEqual(*(Source.Path + TEXT(": erros percebidos")), Json.Errors.Num() + Json.NumSkipped, FMindJson::CountValues(*Source.Json));
+	}
+	return true;
+}
+
+/** O jogo pede os dados pelo tipo e pelo nome, e só entra no jogo empacotado o que está em Config/DefaultGame.ini. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindDataCatalogTest, "ProjetoMind.Dados.Catalogo", MindDataFlags)
+bool FMindDataCatalogTest::RunTest(const FString&)
+{
+	const UAssetManager& Manager = UAssetManager::Get();
+	TMap<FName, int32> NumByType;
+	for (const FMindDataSource& Source : MindImport::Sources())
+	{
+		const UPrimaryDataAsset* Asset = MindAssets::Find<UPrimaryDataAsset>(Source.Package);
+		if (!Asset)
+		{
+			AddError(Source.Package + TEXT(" não existe"));
+			continue;
+		}
+		const FPrimaryAssetId Id = Asset->GetPrimaryAssetId();
+		++NumByType.FindOrAdd(Id.PrimaryAssetType);
+		TestEqual(*(Id.ToString() + TEXT(" no catálogo")), Manager.GetPrimaryAssetPath(Id).GetLongPackageName(), Source.Package);
+		TestTrue(Id.ToString() + TEXT(" entra no jogo empacotado"), Manager.GetPrimaryAssetRules(Id).CookRule == EPrimaryAssetCookRule::AlwaysCook);
+	}
+	for (const TPair<FName, int32>& Type : NumByType)
+	{
+		TArray<FPrimaryAssetId> Known;
+		Manager.GetPrimaryAssetIdList(Type.Key, Known);
+		TestEqual(*(Type.Key.ToString() + TEXT(" no catálogo")), Known.Num(), Type.Value);
 	}
 	return true;
 }

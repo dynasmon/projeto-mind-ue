@@ -1,10 +1,15 @@
-﻿# Compila, testa ou abre o Projeto Mind.
+﻿# Compila, importa os dados, monta a praça, testa ou abre o Projeto Mind.
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 compilar
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 importar [-Referencia <pasta ProjetoMind-Migracao>]
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 montar
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 testar [-Filtro ProjetoMind.Dados]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
+# importar leva os números de Dados\ para os Data Assets e os controles; com -Referencia, traz também texturas, malhas e materiais.
+# montar refaz a praça em /Game/Mind/Maps/L_Praca.
 param(
-	[Parameter(Mandatory)][ValidateSet('compilar', 'testar', 'abrir')][string]$Acao,
-	[string]$Filtro = 'ProjetoMind'
+	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'abrir')][string]$Acao,
+	[string]$Filtro = 'ProjetoMind',
+	[string]$Referencia
 )
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot
@@ -28,15 +33,48 @@ function Invoke-Compilacao {
 	& "$motor\Engine\Build\BatchFiles\Build.bat" ProjetoMindUEEditor Win64 Development "-Project=$projeto" -WaitMutex -NoHotReload -UBADisableRemote -UBAStoreCapacityGb=10
 }
 
+# Compila antes de usar o editor, para nunca rodar um módulo antigo. Só mostra a compilação se ela falhar.
+function Update-Modulo {
+	$compilacao = Invoke-Compilacao
+	if ($LASTEXITCODE -ne 0) { $compilacao | Out-Host; exit $LASTEXITCODE }
+}
+
+# Roda uma tarefa no editor, sem janela, e mostra o que os nossos scripts dizem e o que deu errado.
+function Invoke-Tarefa([string]$Comando, [string]$Script) {
+	$registro = Join-Path $raiz "Saved\Logs\Mind-$Acao.log"
+	$argumentos = @("-run=$Comando", "-log=Mind-$Acao.log", '-unattended', '-nullrhi', '-nosplash', '-nosound', '-nopause')
+	if ($Script) { $argumentos += "-script=$($Script.Replace('\', '/'))" }
+	& "$motor\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $projeto $argumentos | Out-Null
+	$codigo = $LASTEXITCODE
+	Get-Content -Encoding UTF8 $registro | Where-Object { $_ -match '\[Mind\]|LogMind|: Error:|Fatal error' -and $_ -notmatch 'LogInit: Display: ' } | ForEach-Object { $_ -replace '^(\[[^\]]*\])+', '' }
+	if ($codigo -ne 0) { "Falhou (código $codigo). O registro completo está em $registro"; exit $codigo }
+}
+
+# Importar e montar regravam arquivos que o editor pode ter abertos, com mudanças ainda não gravadas.
+function Assert-EditorFechado {
+	$aberto = Get-CimInstance Win32_Process -Filter "Name = 'UnrealEditor.exe'" | Where-Object { $_.CommandLine -like '*ProjetoMindUE.uproject*' }
+	if ($aberto) { throw 'O projeto está aberto no editor. Grave o que quiser guardar, feche o editor e rode de novo.' }
+}
+
 switch ($Acao) {
 	'compilar' {
 		Invoke-Compilacao
 		exit $LASTEXITCODE
 	}
+	'importar' {
+		if ($Referencia -and -not (Test-Path "$Referencia\malhas_praca")) { throw "Não achei a pasta malhas_praca em '$Referencia'. Passe a pasta ProjetoMind-Migracao." }
+		Assert-EditorFechado
+		Update-Modulo
+		Invoke-Tarefa 'MindImport'
+		if ($Referencia) { Invoke-Tarefa 'pythonscript' "$PSScriptRoot\importar_arte.py $((Resolve-Path $Referencia).Path)" }
+	}
+	'montar' {
+		Assert-EditorFechado
+		Update-Modulo
+		Invoke-Tarefa 'pythonscript' "$PSScriptRoot\montar_praca.py"
+	}
 	'testar' {
-		# compila antes, para nunca testar um módulo antigo
-		$compilacao = Invoke-Compilacao
-		if ($LASTEXITCODE -ne 0) { $compilacao; exit $LASTEXITCODE }
+		Update-Modulo
 		$saida = Join-Path $raiz 'Saved\Testes'
 		if (Test-Path "$saida\index.json") { Remove-Item "$saida\index.json" }
 		& "$motor\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $projeto "-ExecCmds=Automation RunTests $Filtro;Quit" "-ReportExportPath=$saida" -unattended -nullrhi -nosplash -nosound -nopause | Out-Null

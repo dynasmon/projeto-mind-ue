@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 from mind_comum import MALHAS, MATERIAIS, PROJETO, TEXTURAS, atual, aviso, carregar, dados, ferramentas, gravar, marca, textura
 import mind_materiais
 
-ORIGEM = sys.argv[1]
+ORIGEM = " ".join(sys.argv[1:])  # o editor separa em cada espaço, e o nome da pasta pode ter algum
 PRACA = dados("praca.json")["objetos"]
 MATERIAIS_JSON = dados("materiais.json")
 RESUMOS = dados("malhas.json")
