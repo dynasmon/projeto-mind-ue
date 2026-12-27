@@ -18,11 +18,12 @@ class FJsonObject;
  *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, agachar, chamar, curar, relampago
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}
  *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro
+ *   {"t": 2, "eixos": {"Gamepad_LeftY": 1}}        direcionais e gatilhos do controle; ficam assim até mudar
  *   {"t": 0, "gravar": true}                       grava em som.wav o que sai nas caixas, até o fim
  *   {"t": 3, "foto": "nome"}   {"t": 3, "comando": "stat gpu"}   {"t": 4, "medir": "trecho"}   {"t": 9, "fim": true}
  *
  * Ao lado de `cena`:
- *   "teclado": true                                quem manda no herói é a entrada (`aperta`, `solta` e `mouse`), como numa partida
+ *   "teclado": true                                quem manda no herói é a entrada (`aperta`, `solta`, `mouse` e `eixos`), como numa partida
  *   "abertura": [0.5, 3]                           fotografa a tela de carregamento nestes segundos: abertura_0.png, abertura_1.png
  */
 UCLASS()
@@ -72,8 +73,8 @@ private:
 	int32 Next = 0;
 	bool bKeyboard = false;
 	bool bRecording = false;
-	/** Quanto o mouse anda por quadro. */
-	FVector2D Mouse = FVector2D::ZeroVector;
+	/** O mouse, os direcionais e os gatilhos: quanto cada um manda por quadro. */
+	TMap<FKey, double> Axes;
 	double Clock = 0.0;
 	/** Quadros até a cena estar pronta: materiais compilados e luz assentada. */
 	int32 Wait = 0;

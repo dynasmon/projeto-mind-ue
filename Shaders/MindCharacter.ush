@@ -74,7 +74,9 @@ float3 MindHair(
 {
 	Strand = normalize(float3(NormalMap.x * 0.7, 1.0, NormalMap.y * 0.35));
 	Scatter = 0.12;
-	Specular = lerp(0.35, 0.5, Wetness);
+	// as luzes que acompanham o herói têm pouco brilho para não estourar o cabelo molhado, e o cabelo da Unreal ignora esse ajuste
+	// da luz: o nível baixo vem daqui. Só os fios claros brilham; com o mesmo brilho em todos, a nuca virava uma placa cinza
+	Specular = lerp(0.12, 0.17, Wetness) * lerp(0.15, 2.4, saturate(Luminance(Albedo.rgb) / 0.016));
 	Roughness = lerp(RoughnessBase, RoughnessBase * 0.72, Wetness);
 	Backlit = 0.35;
 	// o pontilhado muda a cada quadro, e a reconstrução temporal o transforma em pontas macias

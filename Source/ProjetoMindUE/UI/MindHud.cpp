@@ -27,6 +27,12 @@
 
 namespace
 {
+	/** Uma casa decimal, com vírgula. */
+	FString Decimal(double Value)
+	{
+		return FString::Printf(TEXT("%.1f"), Value).Replace(TEXT("."), TEXT(","));
+	}
+
 	const FLinearColor Ivory = MindEffects::Hex(TEXT("f1e6cf"));
 	const FLinearColor Muted = MindEffects::Hex(TEXT("9c8f80"));
 	const FLinearColor Crimson = MindEffects::Hex(TEXT("b01c34"));
@@ -163,7 +169,7 @@ void AMindHud::DrawHUD()
 	CountFrames(Real);
 	if (Player && Player->bShowFps)
 	{
-		Write(FString::Printf(TEXT("imagem em %.0f%%    %.0f quadros por segundo    %.1f ms    pior %.1f ms"), MindVideo::GetImageScale() * 100.0, Fps, Fps > 0.0 ? 1000.0 / Fps : 0.0, SlowestShown * 1000.0), { GetWide() - 28.0, 1044.0 }, EFont::Body, 22.0, Ivory.CopyWithNewOpacity(0.7f), 1.0);
+		Write(FString::Printf(TEXT("imagem em %.0f%%    %.0f quadros por segundo    %s ms    pior %s ms"), MindVideo::GetImageScale() * 100.0, Fps, *Decimal(Fps > 0.0 ? 1000.0 / Fps : 0.0), *Decimal(SlowestShown * 1000.0)), { GetWide() - 28.0, 1044.0 }, EFont::Body, 22.0, Ivory.CopyWithNewOpacity(0.7f), 1.0);
 	}
 	if (Player && Player->IsPaused())
 	{
@@ -242,7 +248,7 @@ void AMindHud::DrawSkills(const AMindHero& Hero)
 		Fill({ X - 2.0, Y - 2.0 }, { Size + 4.0, Size + 4.0 }, Gold.CopyWithNewOpacity(Left > 0.0 ? 0.25f : 0.8f));
 		Fill({ X, Y }, { Size, Size }, FLinearColor(0.004f, 0.0025f, 0.003f, 0.94f));
 		Fill({ X, Y + Size * (1.0 - Ready) }, { Size, Size * Ready }, Crimson.CopyWithNewOpacity(Left > 0.0 ? 0.35f : 0.75f));
-		Write(Left > 0.0 ? FString::Printf(TEXT("%.1f"), Left) : FString(Key), { X + Size / 2.0, Y + 8.0 }, EFont::Number, 34.0, Left > 0.0 ? Muted : Ivory, 0.5);
+		Write(Left > 0.0 ? Decimal(Left) : FString(Key), { X + Size / 2.0, Y + 8.0 }, EFont::Number, 34.0, Left > 0.0 ? Muted : Ivory, 0.5);
 		Write(Name, { X + Size / 2.0, Y + Size + 6.0 }, EFont::Body, 22.0, Ivory.CopyWithNewOpacity(0.85f), 0.5);
 		X += Size + 26.0;
 	}

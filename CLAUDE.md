@@ -3,7 +3,7 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 e 1 fechadas em 26/12/2026 e Fase 2 em 27/12/2026: os dados dos JSON estão nos Data Assets, a praça está montada com colisões e navegação, e os testes comparam tudo com os JSON. Fase 3 (fatia vertical) **em andamento**: herói, espada, Goblin Ladino, efeitos, sons e interface mínima rodam na praça; faltam o clima, o canto com visual final, o jogo empacotado e a medição. O que falta, na ordem, e as notas para retomar estão em `C:\Users\natha\Project-Mind\migracao-ue\FASE3.md`. Atualizar esta linha ao fechar cada fase.
+Fases 0 e 1 fechadas em 26/12/2026 e Fase 2 em 27/12/2026: os dados dos JSON estão nos Data Assets, a praça está montada com colisões e navegação, e os testes comparam tudo com os JSON. Fase 3 (fatia vertical) **pronta e à espera do usuário**, desde 27/12/2026: falta ele jogar a versão empacotada, comparar com a v1.2.0 e aprovar. Não começar a Fase 4 antes disso. O que foi medido e o que não foi testado estão em `C:\Users\natha\Project-Mind\migracao-ue\FASE3.md`. Atualizar esta linha ao fechar cada fase.
 
 ## Onde está cada coisa
 - **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
@@ -38,6 +38,7 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - `Content/Mind/`: tudo que é próprio ou livre (CC0). Pacotes de loja ficam nas pastas deles, fora de `Mind/`.
 - Testes: `ProjetoMind.<Grupo>.<Assunto>.<Caso>`. O filtro `ProjetoMind` roda todos.
 - `Config/DefaultEngine.ini` tem os mesmos padrões gráficos que a 5.8 grava em um projeto novo. Substrate e a faixa de luminância não mudam no meio do projeto.
+- `Config/DefaultScalability.ini` e o bloco `[SystemSettings]` de `DefaultEngine.ini` têm os ajustes de desempenho, com o ganho medido de cada um.
 - `Config/DefaultGame.ini` lista os tipos de Data Asset que o jogo carrega por nome. O que não estiver lá não entra no jogo empacotado.
 
 ## Dados e praça
@@ -45,7 +46,14 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - `armas`, `constantes`, `controles`, `inimigos`, `materiais` e `praca.json` são cópias do pacote. `ambiente`, `globais`, `malhas`, `praca_extra` e `shaders.json` saem dele com `Scripts/extrair_referencia.py`, e `navegacao.json`, com `Scripts/extrair_navegacao.gd`.
 - `iluminacao.json` são escolhas **nossas**: o que a Unreal calcula de outro jeito (queda da luz, neblina, curva de tons), ajustado para dar a mesma imagem.
 - Cada teste de comparação tem um par `PercebeCadaValor`, que troca um valor por vez no JSON e exige que a comparação reclame. Valor novo no JSON sem conferência também reprova.
+- Em `iluminacao.json`, `sombra_a_mais_e_tamanho_cm` dá sombra a luzes que no original atravessavam a pedra, e `brilho_no_molhado` abaixa o reflexo de uma luz no chão molhado.
+- O chão, a água e as paredes molhadas estão em `Shaders/MindGround.ush`, `MindWater.ush` e `MindSurface.ush`; a chuva e os respingos, em `MindRain.ush`. O relevo das pedras é geometria do Nanite, só visual: a colisão continua plana.
 - O visual de referência é o original em Alta e Ultra. As fotos de `godot/docs/` são de Média ou Baixa, sem a neblina que recebe luz. Os feixes falsos dos postes (etiqueta `feixe_falso`) só aparecem nesses dois níveis: ligar quando houver níveis de qualidade.
+
+## Abertura e vídeo
+- `Core/MindLoading.h` cobre a tela até os shaders ficarem prontos e mostra uma vez cada efeito e inimigo. **Efeito novo entra em `UMindFx::WarmUp`** e inimigo novo no desfile de `UMindSkirmish`; senão, o primeiro uso engasga.
+- `Core/MindVideo.h` aplica as opções de vídeo de `settings.gd`. Sem ele, fora do editor a Unreal escolhe sozinha a resolução da imagem 3D (73% em 1080p).
+- As opções ficam em `Saved\Config\Windows\GameUserSettings.ini`: ao lado do jogo em `Development` e em `%LOCALAPPDATA%\ProjetoMindUE` em `Shipping`. Apagar a pasta `Saved` refaz a primeira abertura.
 
 ## Trabalhar no editor pelo MCP
 - Enviar **todos** os parâmetros, inclusive os opcionais (`null`, `""` ou `[]`). Sem eles a chamada é recusada.
@@ -61,10 +69,17 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - **Neblina volumétrica:** recebe uma única luz direcional, a de maior `ForwardShadingPriority`.
 - **Canais de luz:** 0 é a praça, 1 só o casario do fundo e 2 os personagens (`Core/MindLighting.h`). Luz num ator escondido não acende, e o gerente de câmera nasce escondido.
 - **Câmera ortográfica:** precisa de `SetUseCameraHeightAsViewTarget(false)`; sem isso o motor corta o que está acima do chão.
+- **Editar código durante a compilação ou o empacotamento:** mistura versões do mesmo cabeçalho e o jogo trava em lugares sem relação. Esperar terminar; se aconteceu, tocar no cabeçalho e refazer.
+- **`DefaultScalability.ini`:** só aceita variáveis que o motor marca como de qualidade. As outras param o empacotamento e vão em `[SystemSettings]`.
+- **Imagem de abertura do Windows:** no jogo empacotado, só `Content/Splash/Splash.bmp`.
+- **Janela sem foco:** o motor corta o som. Para gravar som num ensaio, usar `-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0`.
+- **Frente dos modelos:** personagens importados olham para +Y e o ator, para +X. Nos bonecos de treino, o modelo olha para as costas do marcador.
 - **14 erros `Condition failed` na partida do editor:** são testes do próprio motor que esperam textos em inglês, e o editor está em português. Ignorar.
 
 ## Ver o jogo sem jogar
-`-MindEnsaio=<roteiro.json>` joga um roteiro sozinho, fotografa e grava o tempo de cada quadro em `quadros.csv` (`Tools/MindRehearsal.h` explica o formato). Rodar com `-game -RenderOffscreen -DisablePython` e, para sair sempre igual, `-UseFixedTimeStep -FPS=60`.
+`-MindEnsaio=<roteiro.json>` joga um roteiro sozinho, fotografa, grava o som e o tempo de cada quadro em `quadros.csv` (`Tools/MindRehearsal.h` explica o formato). No editor, rodar com `-game -RenderOffscreen -DisablePython` e, para sair sempre igual, `-UseFixedTimeStep -FPS=60`. Funciona também no jogo empacotado, inclusive em `Shipping`: é assim que se mede.
+
+O ensaio põe o herói e a câmera onde o roteiro manda. O que depende da abertura de verdade (primeira vista, tela cheia, foco) só aparece abrindo o executável sem parâmetros.
 
 ## Regras de trabalho
 - Commits sem linha de coautor. Só enviar ao GitHub quando o usuário pedir.

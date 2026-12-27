@@ -186,7 +186,15 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 	if (Step.HasField(TEXT("mouse")))
 	{
 		const TArray<double> Way = Numbers(Step, TEXT("mouse"));
-		Mouse = FVector2D(Way[0], Way[1]);
+		Axes.Add(EKeys::MouseX, Way[0]);
+		Axes.Add(EKeys::MouseY, Way[1]);
+	}
+	if (Step.HasField(TEXT("eixos")))
+	{
+		for (const auto& Pair : Step.GetObjectField(TEXT("eixos"))->Values)
+		{
+			Axes.Add(FKey(*FString(Pair.Key)), Pair.Value->AsNumber());
+		}
 	}
 	if (Step.HasField(TEXT("gravar")))
 	{
@@ -314,12 +322,9 @@ void UMindRehearsal::Tick(float DeltaTime)
 	if (bKeyboard)
 	{
 		UGameViewportClient& View = *GetWorld()->GetGameViewport();
-		for (const auto& [Axis, Amount] : { TTuple<FKey, double>(EKeys::MouseX, Mouse.X), TTuple<FKey, double>(EKeys::MouseY, Mouse.Y) })
+		for (const auto& [Axis, Amount] : Axes)
 		{
-			if (Amount != 0.0)
-			{
-				View.InputAxis(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, Amount, DeltaTime, 1, FPlatformTime::Cycles64()));
-			}
+			View.InputAxis(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, Amount, DeltaTime, 1, FPlatformTime::Cycles64()));
 		}
 	}
 	else
