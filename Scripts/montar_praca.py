@@ -18,6 +18,7 @@ NIVEL = "/Game/Mind/Maps/L_Praca"
 CM = 100.0
 OBJETOS = dados("praca.json")["objetos"]
 EXTRA = dados("praca_extra.json")
+NAVEGACAO = dados("navegacao.json")
 AMBIENTE = dados("ambiente.json")
 LUZ = dados("iluminacao.json")
 PERFIS = {1: "Praca", 9: "PracaCamera", 25: "PracaParede"}
@@ -205,9 +206,11 @@ def ambiente():
         ajustar(ajustes, **{"override_" + chave: True, chave: valor})
     ajustar(imagem, settings=ajustes)
 
-    # os mesmos limites da malha de navegação original: de (-19, -1, -21,5) a (19, 2,2, 23,5) em metros da Godot
-    limites = avulso(unreal.NavMeshBoundsVolume, "Navegacao", (0, 100, 60))
-    praca.set_box(limites, unreal.Vector(3800, 4500, 320))
+    # os limites da malha de navegação original. A Godot não deixa o inimigo encostar neles: recua o raio dele para dentro
+    menor, maior, raio = NAVEGACAO["limites_m"]["menor"], NAVEGACAO["limites_m"]["maior"], NAVEGACAO["agente"]["raio_m"]
+    x, y, z = ([(a + b) / 2 * CM, (b - a) * CM] for a, b in (zip(menor, maior)))
+    limites = avulso(unreal.NavMeshBoundsVolume, "Navegacao", (x[0], z[0], y[0]))
+    praca.set_box(limites, unreal.Vector(x[1] - 2 * raio * CM, z[1] - 2 * raio * CM, y[1]))
 
 
 MONTAR = {"MeshInstance3D": malha, "OmniLight3D": luz, "SpotLight3D": luz, "DirectionalLight3D": luz, "CollisionShape3D": colisao, "Marker3D": marcador, "ReflectionProbe": sonda}

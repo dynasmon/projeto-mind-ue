@@ -11,14 +11,13 @@
 #include "Engine/SpotLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
-#include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Import/MindJson.h"
 #include "Materials/MaterialInterface.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "StaticMeshAttributes.h"
-#include "Tests/AutomationEditorCommon.h"
 #include "Tests/MindCheck.h"
+#include "Tests/MindPlaza.h"
 #include "World/MindDummySpawn.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -26,7 +25,6 @@
 namespace
 {
 	constexpr EAutomationTestFlags MindPlazaFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
-	const TCHAR* const PlazaMap = TEXT("/Game/Mind/Maps/L_Praca");
 
 	/** Objetos do JSON que não viram ator. Os grupos são pastas do nível. */
 	const TMap<FString, FString> WithoutActor = {
@@ -70,18 +68,7 @@ namespace
 	public:
 		explicit FPlazaCheck(const UWorld* World)
 		{
-			for (TActorIterator<AActor> It(World); It; ++It)
-			{
-				if (It->ActorHasTag(TEXT("Praca")))
-				{
-					const FString Key = It->Tags.IsValidIndex(1) ? It->Tags[1].ToString() : FString();
-					if (Key.IsEmpty() || Actors.Contains(Key))
-					{
-						Errors.Add(FString::Printf(TEXT("%s: ator sem nome ou repetido"), *It->GetActorLabel()));
-					}
-					Actors.Add(Key, *It);
-				}
-			}
+			Actors = MindPlaza::Actors(World, Errors);
 			const TSharedPtr<FJsonObject> Plaza = FMindJson::Load(TEXT("praca.json"));
 			for (const TSharedPtr<FJsonValue>& Object : Plaza->GetArrayField(TEXT("objetos")))
 			{
@@ -177,6 +164,10 @@ namespace
 		TMap<FString, AActor*> Actors;
 		TMap<FString, TSharedPtr<FJsonValue>> Objects;
 		TSharedPtr<FJsonObject> Extra;
+		/** De iluminacao.json: distância de referência, expoente da queda e reforço na neblina de cada tipo de luz. */
+		TSharedPtr<FJsonObject> Reference;
+		TSharedPtr<FJsonObject> Soft;
+		TSharedPtr<FJsonObject> FogBoost;
 
 	private:
 		void Channels(const FLightingChannels& Actual, bool bFirst, bool bSecond)
@@ -500,30 +491,14 @@ namespace
 		}
 
 		TSharedPtr<FJsonObject> Meshes;
-		TSharedPtr<FJsonObject> Reference;
-		TSharedPtr<FJsonObject> Soft;
-		TSharedPtr<FJsonObject> FogBoost;
 	};
-
-	/** Se o nível já está aberto, confere como ele está: abrir de novo jogaria fora o que alguém ainda não gravou. */
-	UWorld* OpenPlaza(FAutomationTestBase& Test)
-	{
-		const UWorld* Open = GEditor->GetEditorWorldContext().World();
-		if (!Open || Open->GetPackage()->GetName() != PlazaMap)
-		{
-			// o motor avisa isto ao fechar qualquer nível que tenha navegação
-			Test.AddExpectedMessagePlain(TEXT("Unable to find RecastNavMesh instance while trying to create UCrowdManager instance"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1);
-			FAutomationEditorCommonUtils::LoadMap(PlazaMap);
-		}
-		return GEditor->GetEditorWorldContext().World();
-	}
 }
 
 /** Os 244 objetos de praca.json, e o que o extrator tirou a mais da cena original, contra o nível. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaObjectsTest, "ProjetoMind.Praca.Objetos", MindPlazaFlags)
 bool FMindPlazaObjectsTest::RunTest(const FString&)
 {
-	FPlazaCheck Check(OpenPlaza(*this));
+	FPlazaCheck Check(MindPlaza::Open(*this));
 	TestEqual(TEXT("objetos no JSON"), Check.Objects.Num(), 244);
 	int32 Expected = 0;
 	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Check.Objects)
@@ -549,7 +524,7 @@ bool FMindPlazaObjectsTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaSensitivityTest, "ProjetoMind.Praca.PercebeCadaValor", MindPlazaFlags)
 bool FMindPlazaSensitivityTest::RunTest(const FString&)
 {
-	FPlazaCheck Check(OpenPlaza(*this));
+	FPlazaCheck Check(MindPlaza::Open(*this));
 	int32 Changed = 0;
 	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Check.Objects)
 	{
@@ -557,6 +532,34 @@ bool FMindPlazaSensitivityTest::RunTest(const FString&)
 		const FMindLeaves Data = Check.DataOf(Object), More = Check.ExtraOf(Object);
 		Changed += Check.TryEachValue(*this, Object, Data, [&](const FMindLeaves& Wrong) { Check.Check(Wrong, More); }, [](const FString&) { return false; });
 		Changed += Check.TryEachValue(*this, Object, More, [&](const FMindLeaves& Wrong) { Check.Check(Data, Wrong); }, [&](const FString& Key) { return HasNoPlace(Object, Key); });
+	}
+	// e as nossas escolhas para as luzes, em iluminacao.json
+	for (const TSharedPtr<FJsonObject>& Choices : { Check.Reference, Check.Soft, Check.FogBoost })
+	{
+		const TMap<FString, double> Intact = [&Choices]
+		{
+			TMap<FString, double> Values;
+			for (const auto& Pair : Choices->Values)
+			{
+				Values.Add(FString(*Pair.Key), Pair.Value->AsNumber());
+			}
+			return Values;
+		}();
+		for (const TPair<FString, double>& Choice : Intact)
+		{
+			Choices->SetNumberField(Choice.Key, Choice.Value + 1.0);
+			Check.Errors.Reset();
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Check.Objects)
+			{
+				if (Pair.Value->AsObject()->HasField(TEXT("luz")))
+				{
+					Check.Check(Check.DataOf(Pair.Key), Check.ExtraOf(Pair.Key));
+				}
+			}
+			TestTrue(TEXT("percebeu a troca em iluminacao.json: ") + Choice.Key, !Check.Errors.IsEmpty());
+			Choices->SetNumberField(Choice.Key, Choice.Value);
+			++Changed;
+		}
 	}
 	TestTrue(TEXT("trocou valores"), Changed > 6700);
 	AddInfo(FString::Printf(TEXT("%d valores trocados, um por vez"), Changed));
