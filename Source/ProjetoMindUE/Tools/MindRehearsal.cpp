@@ -142,12 +142,6 @@ void UMindRehearsal::Do(const FString& What)
 	}
 }
 
-void UMindRehearsal::Press(const FString& Key, EInputEvent Event) const
-{
-	UGameViewportClient& View = *GetWorld()->GetGameViewport();
-	View.InputKey(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), FKey(*Key), Event, FPlatformTime::Cycles64()));
-}
-
 void UMindRehearsal::Play(const FJsonObject& Step)
 {
 	AMindHero& Hero = *GetHero();
@@ -198,11 +192,11 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 	}
 	if (Step.HasField(TEXT("aperta")))
 	{
-		Press(Step.GetStringField(TEXT("aperta")), IE_Pressed);
+		MindRobot::Press(*GetWorld(), FKey(*Step.GetStringField(TEXT("aperta"))), IE_Pressed);
 	}
 	if (Step.HasField(TEXT("solta")))
 	{
-		Press(Step.GetStringField(TEXT("solta")), IE_Released);
+		MindRobot::Press(*GetWorld(), FKey(*Step.GetStringField(TEXT("solta"))), IE_Released);
 	}
 	if (Step.HasField(TEXT("mouse")))
 	{
@@ -225,6 +219,17 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 	if (Step.HasField(TEXT("luta")))
 	{
 		UMindMatch::Get(*GetWorld()).Fight(Step.GetIntegerField(TEXT("luta")), Step.HasField(TEXT("sorteio")) ? Step.GetIntegerField(TEXT("sorteio")) : 0);
+		LookTo = Hero.View;
+		LookTime = 0.0;
+	}
+	if (Step.HasField(TEXT("robo")))
+	{
+		const double Reflex = Step.GetNumberField(TEXT("robo"));
+		Bot.Reset();
+		if (Reflex >= 0.0)
+		{
+			Bot.Emplace().Reflex = Reflex;
+		}
 		LookTo = Hero.View;
 		LookTime = 0.0;
 	}
@@ -362,6 +367,10 @@ void UMindRehearsal::Tick(float DeltaTime)
 		{
 			View.InputAxis(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, Amount, DeltaTime, 1, FPlatformTime::Cycles64()));
 		}
+	}
+	else if (Bot)
+	{
+		Bot->Advance(*Hero, DeltaTime);
 	}
 	else
 	{

@@ -58,6 +58,8 @@ public:
 	EMindEnemyState GetState() const { return State; }
 	const FMindEnemyAttack* GetAttack() const { return Attack; }
 	AMindHero* GetHero() const { return Hero; }
+	/** Está com a vez de atacar. */
+	bool HoldsTurn() const { return bHasTurn; }
 	/** Em fúria: mais rápido, mais forte e com menos aviso. */
 	bool IsAngry() const { return bAngry; }
 	/** Só para pancadas no chão, enquanto a arma não cai. */

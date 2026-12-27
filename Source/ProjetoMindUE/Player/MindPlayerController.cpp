@@ -20,7 +20,7 @@
 #include "Player/MindHero.h"
 #include "Player/MindHeroAnim.h"
 #include "Player/MindHeroMovement.h"
-#include "Tools/MindRehearsal.h"
+#include "Tools/MindBot.h"
 #include "UI/MindHud.h"
 
 namespace
@@ -60,7 +60,7 @@ void AMindPlayerController::BeginPlay()
 	SetShowMouseCursor(false);
 	MindVideo::Start();
 	// no editor e nos ensaios a janela perde o foco a toda hora
-	if (FSlateApplication::IsInitialized() && !GetWorld()->IsPlayInEditor() && !GetWorld()->GetSubsystem<UMindRehearsal>())
+	if (FSlateApplication::IsInitialized() && !GetWorld()->IsPlayInEditor() && !MindRobot::IsPlaying())
 	{
 		FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(this, &AMindPlayerController::HandleFocus);
 	}

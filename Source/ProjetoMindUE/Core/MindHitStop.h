@@ -16,6 +16,8 @@ public:
 	/** Segundos de tempo real. Um pedido maior que o atual estende a pausa; um menor não a encurta. */
 	void Stop(double Seconds);
 	bool IsStopped() const { return Left > 0.0; }
+	/** Falso nas medições: lá os segundos são os do jogo. */
+	bool bEnabled = true;
 
 	/** Segundos reais do quadro, com teto: tremor e câmera não congelam junto com o golpe. */
 	static double GetRealDelta(const UWorld& World);

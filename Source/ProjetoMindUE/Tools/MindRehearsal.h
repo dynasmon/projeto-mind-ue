@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Subsystems/WorldSubsystem.h"
+#include "Tools/MindBot.h"
 #include "MindRehearsal.generated.h"
 
 class AMindHero;
@@ -20,6 +21,7 @@ class FJsonObject;
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}   com "classe": "ork_bruto", outro inimigo; "calmos" não atacam
  *   {"t": 2, "ataca": "esmagar"}                   todos os que têm esse ataque o começam agora
  *   {"t": 0, "luta": 2, "sorteio": 7}              começa as hordas na dificuldade pedida, de 0 a 3
+ *   {"t": 0, "robo": 0.6}                          daqui em diante joga o robô, com este reflexo; menor que zero, ele para
  *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro
  *   {"t": 2, "eixos": {"Gamepad_LeftY": 1}}        direcionais e gatilhos do controle; ficam assim até mudar
  *   {"t": 0, "gravar": true}                       grava em som.wav o que sai nas caixas, até o fim
@@ -49,7 +51,6 @@ private:
 	void Finish();
 	/** A tela de carregamento ainda cobre tudo: o tempo do roteiro não começou. */
 	void WatchOpening();
-	void Press(const FString& Key, EInputEvent Event) const;
 	AMindHero* GetHero() const;
 
 	struct FFrame
@@ -82,6 +83,8 @@ private:
 	double Clock = 0.0;
 	/** Quadros até a cena estar pronta: materiais compilados e luz assentada. */
 	int32 Wait = 0;
+	/** Quem joga, se não for o roteiro. */
+	TOptional<FMindBot> Bot;
 	/** A câmera virando aos poucos. */
 	FRotator LookFrom = FRotator::ZeroRotator;
 	FRotator LookTo = FRotator::ZeroRotator;

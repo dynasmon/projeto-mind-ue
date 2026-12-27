@@ -80,6 +80,8 @@ public:
 	/** Falso se já há ataques demais em curso. Quem recebe a vez tem de devolvê-la. */
 	bool TakeTurn(bool bRanged);
 	void GiveTurn(bool bRanged);
+	/** Quantos estão com a vez, de perto e de longe. */
+	int32 GetTurns() const { return Turns[0] + Turns[1]; }
 	/** O rugido do chefe chama goblins pelos portões abertos. */
 	void Summon(int32 Count);
 	/** Quem escapou do mapa volta por um portão aberto: a onda nunca fica presa a um inimigo perdido. */

@@ -13,7 +13,7 @@ double UMindHitStop::GetRealDelta(const UWorld& World)
 void UMindHitStop::Stop(double Seconds)
 {
 	const UMindRules& Rules = MindData::Rules();
-	if (Seconds > 0.0 && Rules.Settings.Defaults.bGameHitstop)
+	if (Seconds > 0.0 && bEnabled && Rules.Settings.Defaults.bGameHitstop)
 	{
 		Left = FMath::Max(Left, FMath::Min(Seconds, static_cast<double>(Rules.Style.StopMax)));
 		Apply(GetRealDelta(*GetWorld()));

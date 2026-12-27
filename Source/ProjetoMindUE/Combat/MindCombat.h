@@ -93,6 +93,8 @@ public:
 
 	// --- consultas ---
 	bool IsBusy() const { return AttackTimer > 0.0; }
+	/** Quanto falta para poder atacar de novo. */
+	double GetBusyTime() const { return AttackTimer; }
 	/** Um golpe já saiu e ainda não acertou. */
 	bool IsSwinging() const { return Pending != nullptr; }
 	bool IsWeaponOut() const { return bWeaponOut; }

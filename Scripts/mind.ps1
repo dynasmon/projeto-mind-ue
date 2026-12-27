@@ -1,19 +1,24 @@
-﻿# Compila, importa os dados, monta a praça, testa, fotografa, empacota ou abre o Projeto Mind.
+﻿# Compila, importa os dados, monta a praça, testa, solta os robôs, fotografa, empacota ou abre o Projeto Mind.
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 compilar
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 importar [-Referencia <pasta ProjetoMind-Migracao>]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 montar
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 testar [-Filtro ProjetoMind.Dados]
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 equilibrar [-Robo "sword_1m,sword_2m:0,1:2:0.6"]
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 acaso [-Robo "7:120"]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 fotografar [-Vista menu]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar [-Config Shipping]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
 # importar leva os números de Dados\ para os Data Assets e os controles; com -Referencia, traz também texturas, malhas, materiais e animações.
 # montar refaz a praça em /Game/Mind/Maps/L_Praca.
+# equilibrar põe um robô para lutar as hordas em tempo acelerado e escreve uma linha por partida; -Robo é armas:dificuldades (0 a 3):partidas:reflexo.
+# acaso solta um robô que aperta qualquer coisa e confere a cada quadro se o jogo continua são; -Robo é semente:segundos.
 # fotografar grava em Saved\Fotos a praça vista de cada ponto de Dados\vistas.json.
 # empacotar deixa em Builds\<Config>\Windows o jogo pronto, que abre sem o editor. Development aceita as ferramentas de medir; Shipping é a versão final.
 param(
-	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'fotografar', 'empacotar', 'abrir')][string]$Acao,
+	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'equilibrar', 'acaso', 'fotografar', 'empacotar', 'abrir')][string]$Acao,
 	[string]$Filtro = 'ProjetoMind',
 	[string]$Referencia,
+	[string]$Robo,
 	[string]$Vista,
 	[ValidateSet('Development', 'Shipping')][string]$Config = 'Development'
 )
@@ -104,6 +109,17 @@ switch ($Acao) {
 		"$passaram passaram, $($r.failed) falharam, $($r.notRun) não rodaram"
 		# nenhum teste encontrado também é falha: um filtro errado não pode parecer sucesso
 		if ($r.failed -gt 0 -or $r.notRun -gt 0 -or $passaram -eq 0 -or $acusados.Count -gt 0) { exit 1 }
+	}
+	{ $_ -in 'equilibrar', 'acaso' } {
+		Update-Modulo
+		$jogo = '/Game/Mind/Maps/L_Praca', '-game', '-nullrhi', '-RenderOffscreen', '-DisablePython', '-UseFixedTimeStep', '-FPS=60', '-ExecCmds=t.MaxFPS 0'
+		if ($Acao -eq 'equilibrar') {
+			Invoke-Editor ($jogo + "-MindEquilibrio=$(if ($Robo) { $Robo } else { 'sword_1m,sword_2m,sword_heavy:1:2:0.6' })")
+		} else {
+			$linhas = @(Invoke-Editor ($jogo + "-MindAcaso=$(if ($Robo) { $Robo } else { '1:120' })"))
+			$linhas
+			if (-not ($linhas -match 'Acaso: semente .*, 0 falhas')) { exit 1 }
+		}
 	}
 	'fotografar' {
 		$vistas = (Get-Content -Raw -Encoding UTF8 "$raiz\Dados\vistas.json" | ConvertFrom-Json).PSObject.Properties.Name
