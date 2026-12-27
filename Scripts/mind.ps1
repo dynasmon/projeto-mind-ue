@@ -1,15 +1,18 @@
-﻿# Compila, importa os dados, monta a praça, testa ou abre o Projeto Mind.
+﻿# Compila, importa os dados, monta a praça, testa, fotografa ou abre o Projeto Mind.
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 compilar
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 importar [-Referencia <pasta ProjetoMind-Migracao>]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 montar
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 testar [-Filtro ProjetoMind.Dados]
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 fotografar [-Vista menu]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
 # importar leva os números de Dados\ para os Data Assets e os controles; com -Referencia, traz também texturas, malhas e materiais.
 # montar refaz a praça em /Game/Mind/Maps/L_Praca.
+# fotografar grava em Saved\Fotos a praça vista de cada ponto de Dados\vistas.json.
 param(
-	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'abrir')][string]$Acao,
+	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'fotografar', 'abrir')][string]$Acao,
 	[string]$Filtro = 'ProjetoMind',
-	[string]$Referencia
+	[string]$Referencia,
+	[string]$Vista
 )
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot
@@ -39,15 +42,17 @@ function Update-Modulo {
 	if ($LASTEXITCODE -ne 0) { $compilacao | Out-Host; exit $LASTEXITCODE }
 }
 
-# Roda uma tarefa no editor, sem janela, e mostra o que os nossos scripts dizem e o que deu errado.
-function Invoke-Tarefa([string]$Comando, [string]$Script) {
+# Roda o editor sem janela e mostra o que é nosso e o que deu errado.
+function Invoke-Editor([string[]]$Argumentos) {
 	$registro = Join-Path $raiz "Saved\Logs\Mind-$Acao.log"
-	$argumentos = @("-run=$Comando", "-log=Mind-$Acao.log", '-unattended', '-nullrhi', '-nosplash', '-nosound', '-nopause')
-	if ($Script) { $argumentos += "-script=$($Script.Replace('\', '/'))" }
-	& "$motor\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $projeto $argumentos | Out-Null
+	& "$motor\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $projeto $Argumentos "-log=Mind-$Acao.log" -unattended -nosplash -nosound -nopause | Out-Null
 	$codigo = $LASTEXITCODE
 	Get-Content -Encoding UTF8 $registro | Where-Object { $_ -match '\[Mind\]|LogMind|: Error:|Fatal error' -and $_ -notmatch 'LogInit: Display: ' } | ForEach-Object { $_ -replace '^(\[[^\]]*\])+', '' }
 	if ($codigo -ne 0) { "Falhou (código $codigo). O registro completo está em $registro"; exit $codigo }
+}
+
+function Invoke-Python([string]$Script) {
+	Invoke-Editor '-run=pythonscript', "-script=$("$PSScriptRoot\$Script".Replace('\', '/'))", '-nullrhi'
 }
 
 # Importar e montar regravam arquivos que o editor pode ter abertos, com mudanças ainda não gravadas.
@@ -65,13 +70,13 @@ switch ($Acao) {
 		if ($Referencia -and -not (Test-Path "$Referencia\malhas_praca")) { throw "Não achei a pasta malhas_praca em '$Referencia'. Passe a pasta ProjetoMind-Migracao." }
 		Assert-EditorFechado
 		Update-Modulo
-		Invoke-Tarefa 'MindImport'
-		if ($Referencia) { Invoke-Tarefa 'pythonscript' "$PSScriptRoot\importar_arte.py $((Resolve-Path $Referencia).Path)" }
+		Invoke-Editor '-run=MindImport', '-nullrhi'
+		if ($Referencia) { Invoke-Python "importar_arte.py $((Resolve-Path $Referencia).Path)" }
 	}
 	'montar' {
 		Assert-EditorFechado
 		Update-Modulo
-		Invoke-Tarefa 'pythonscript' "$PSScriptRoot\montar_praca.py"
+		Invoke-Python 'montar_praca.py'
 	}
 	'testar' {
 		Update-Modulo
@@ -90,6 +95,17 @@ switch ($Acao) {
 		"$passaram passaram, $($r.failed) falharam, $($r.notRun) não rodaram"
 		# nenhum teste encontrado também é falha: um filtro errado não pode parecer sucesso
 		if ($r.failed -gt 0 -or $r.notRun -gt 0 -or $passaram -eq 0) { exit 1 }
+	}
+	'fotografar' {
+		$vistas = (Get-Content -Raw -Encoding UTF8 "$raiz\Dados\vistas.json" | ConvertFrom-Json).PSObject.Properties.Name
+		if ($Vista -and $Vista -notin $vistas) { throw "Não há a vista '$Vista' em Dados\vistas.json. As que há: $($vistas -join ', ')" }
+		Update-Modulo
+		$fotos = Join-Path $raiz 'Saved\Fotos'
+		# sem Python: os módulos experimentais da Epic só funcionam no editor e, no modo de jogo, enchem o registro de erros
+		$argumentos = @('/Game/Mind/Maps/L_Praca', '-game', '-DisablePython', '-RenderOffscreen', '-ResX=1280', '-ResY=720', '-ExecCmds=r.ScreenPercentage 100', "-MindFotos=$fotos")
+		if ($Vista) { $argumentos += "-MindVista=$Vista" }
+		Invoke-Editor $argumentos
+		"As fotos estão em $fotos"
 	}
 	'abrir' {
 		Start-Process "$motor\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$projeto`"", '-ModelContextProtocolStartServer'
