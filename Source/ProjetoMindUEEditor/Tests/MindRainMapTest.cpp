@@ -33,7 +33,7 @@ bool FMindRainMapTest::RunTest(const FString&)
 	// estes têm tampa plana e cheia: no meio dela, o mapa marca a altura da peça ou de algo que esteja por cima
 	const TSet<FString> Flat = { TEXT("SM_wooden_crate_01"), TEXT("SM_wooden_crate_02"), TEXT("SM_wine_barrel_01"), TEXT("SM_barrel_01"), TEXT("SM_utility_box_01"), TEXT("SM_pedestal"), TEXT("SM_water_manhole_cover") };
 	// a caixa destes abraça a praça inteira, mas eles só ocupam a volta dela ou passam por cima; os cabos não seguram a chuva
-	const TSet<FString> Around = { TEXT("SM_cables"), TEXT("SM_skyline"), TEXT("SM_walls"), TEXT("SM_sidewalk"), TEXT("Plane") };
+	const TSet<FString> Around = { TEXT("SM_cables"), TEXT("SM_skyline"), TEXT("SM_walls"), TEXT("SM_sidewalk"), TEXT("SM_ground_plane"), TEXT("Plane") };
 	TArray<FBox> Solid;
 	int32 NumFlat = 0;
 	double Tallest = 0.0;

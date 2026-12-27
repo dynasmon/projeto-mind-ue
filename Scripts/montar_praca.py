@@ -24,7 +24,7 @@ LUZ = dados("iluminacao.json")
 VISTA = dados("vistas.json")["largo"]
 PERFIS = {1: "Praca", 9: "PracaCamera", 25: "PracaParede"}
 # formas que a Godot gera por código: plano do chão, quadro da chama e tronco de cone dos feixes
-PRIMITIVAS = {"PlaneMesh": "/Engine/BasicShapes/Plane", "QuadMesh": "/Engine/BasicShapes/Plane", "CylinderMesh": f"{MALHAS}/SM_light_cone"}
+PRIMITIVAS = {"PlaneMesh": f"{MALHAS}/SM_ground_plane", "QuadMesh": "/Engine/BasicShapes/Plane", "CylinderMesh": f"{MALHAS}/SM_light_cone"}
 # grupos sem conteúdo próprio viram pastas; a chuva e os respingos são um ator só, feito em chuva()
 SEM_ATOR = {"Node3D", "StaticBody3D", "MultiMeshInstance3D"}
 # não seguram a chuva: cabos finos, o horizonte pintado, a chama e os feixes de luz
@@ -105,13 +105,17 @@ def luz(objeto):
     c = ator.light_component
     c.set_mobility(unreal.ComponentMobility.MOVABLE)
     ajustar(c, light_color=cor_de_luz(dado["cor"]), cast_shadows=dado["sombra"], use_temperature=False, lighting_channels=canais(1) if extra.get("light_cull_mask") == 2 else canais(0))
+    nome = {"@SpotLight3D": "FocoFachada", "@OmniLight3D": "BrilhoCampanario"}.get(objeto["nome"].split("/")[-1].rsplit("@", 1)[0], objeto["nome"].split("/")[-1])
+    # esta luz só tinge os prédios: não há nada no céu para o chão molhado refletir
+    ajustar(c, specular_scale=LUZ["brilho_no_molhado"].get(nome, 1.0))
     if tipo == "DirectionalLight3D":
         # a neblina recebe uma única luz direcional: a que tem névoa no original
         ajustar(c, intensity=praca.lux(dado["energia"]), volumetric_scattering_intensity=dado["nevoa"], forward_shading_priority=int(dado["nevoa"] > 0),
                 atmosphere_sun_light=False, light_source_angle=extra.get("light_angular_distance", 0.0))
         return ator
-    nome = {"@SpotLight3D": "FocoFachada", "@OmniLight3D": "BrilhoCampanario"}.get(objeto["nome"].split("/")[-1].rsplit("@", 1)[0], objeto["nome"].split("/")[-1])
-    ajustar(c, attenuation_radius=dado["alcance_m"] * CM, source_radius=extra.get("light_size", 0.0) * CM)
+    # o fogo e a rosácea fazem sombra aqui; no original, não
+    tamanho = LUZ["sombra_a_mais_e_tamanho_cm"].get(nome)
+    ajustar(c, attenuation_radius=dado["alcance_m"] * CM, source_radius=tamanho or extra.get("light_size", 0.0) * CM, cast_shadows=dado["sombra"] or tamanho is not None)
     expoente = LUZ["queda_suave"].get(nome)
     if expoente:
         ajustar(c, use_inverse_squared_falloff=False, light_falloff_exponent=expoente, volumetric_scattering_intensity=dado["nevoa"] * LUZ["reforco_na_neblina"][nome],

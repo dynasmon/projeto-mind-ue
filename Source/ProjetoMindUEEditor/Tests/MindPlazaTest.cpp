@@ -81,6 +81,8 @@ namespace
 			Reference = Lighting->GetObjectField(TEXT("referencia_m"));
 			Soft = Lighting->GetObjectField(TEXT("queda_suave"));
 			FogBoost = Lighting->GetObjectField(TEXT("reforco_na_neblina"));
+			Shades = Lighting->GetObjectField(TEXT("sombra_a_mais_e_tamanho_cm"));
+			Shine = Lighting->GetObjectField(TEXT("brilho_no_molhado"));
 		}
 
 		FMindLeaves DataOf(const FString& Key) const { return FMindLeaves(Objects.FindRef(Key)); }
@@ -172,6 +174,8 @@ namespace
 		TSharedPtr<FJsonObject> Reference;
 		TSharedPtr<FJsonObject> Soft;
 		TSharedPtr<FJsonObject> FogBoost;
+		TSharedPtr<FJsonObject> Shades;
+		TSharedPtr<FJsonObject> Shine;
 
 	private:
 		void Channels(const FLightingChannels& Actual, bool bFirst, bool bSecond)
@@ -323,7 +327,7 @@ namespace
 				return;
 			}
 			const FString Key = Data.Text(TEXT("malha"));
-			const TMap<FString, FString> Primitives = { { TEXT("PlaneMesh"), TEXT("Plane") }, { TEXT("QuadMesh"), TEXT("Plane") }, { TEXT("CylinderMesh"), TEXT("SM_light_cone") } };
+			const TMap<FString, FString> Primitives = { { TEXT("PlaneMesh"), TEXT("SM_ground_plane") }, { TEXT("QuadMesh"), TEXT("Plane") }, { TEXT("CylinderMesh"), TEXT("SM_light_cone") } };
 			const FString* Primitive = Primitives.Find(Key);
 			Same(TEXT("malha"), Asset->GetName(), Primitive ? *Primitive : TEXT("SM_") + Key);
 
@@ -418,16 +422,22 @@ namespace
 			Near(TEXT("azul"), Color.B, Data.Number(TEXT("luz.cor.b")) * 255.0, 0.501);
 			Near(TEXT("alfa"), Color.A, Data.Number(TEXT("luz.cor.a")) * 255.0, 0.501);
 			Same(TEXT("cor em hexadecimal"), Color.ToHex().ToLower(), Data.Text(TEXT("luz.cor.hex")));
-			True(TEXT("faz sombra"), bool(Component->CastShadows) == Data.Bool(TEXT("luz.sombra")));
 			const double Fog = Data.Number(TEXT("luz.nevoa"));
 			const int32 Mask = More.Has(TEXT("light_cull_mask")) ? More.Integer(TEXT("light_cull_mask")) : 1;
 			True(TEXT("máscara conhecida"), Mask == 1 || Mask == 2);
 			Channels(Component->LightingChannels, Mask == 1, Mask == 2);
 			True(TEXT("sem temperatura por cima da cor"), !Component->bUseTemperature);
 
+			// os nomes repetidos da Godot (@SpotLight3D@2) são outros focos do mesmo tipo
+			FString Kind = FPaths::GetCleanFilename(Name);
+			Kind = Kind.StartsWith(TEXT("@Spot")) ? TEXT("FocoFachada") : Kind.StartsWith(TEXT("@Omni")) ? TEXT("BrilhoCampanario") : Kind;
+			double Scale = 1.0;
+			Shine->TryGetNumberField(Kind, Scale);
+			Near(TEXT("brilho no molhado"), Component->SpecularScale, Scale, 1e-4);
 			const double Energy = Data.Number(TEXT("luz.energia"));
 			if (const UDirectionalLightComponent* Sun = Cast<UDirectionalLightComponent>(Component))
 			{
+				True(TEXT("faz sombra"), bool(Sun->CastShadows) == Data.Bool(TEXT("luz.sombra")));
 				Near(TEXT("intensidade em lux"), Sun->Intensity, MindUnits::Lux(Energy), 1e-4);
 				Near(TEXT("brilho na neblina"), Sun->VolumetricScatteringIntensity, Fog, 1e-5);
 				True(TEXT("a neblina recebe uma só luz direcional: a que tem névoa"), (Sun->ForwardShadingPriority > 0) == (Fog > 0.0));
@@ -436,9 +446,6 @@ namespace
 			}
 
 			const UPointLightComponent* Lamp = CastChecked<UPointLightComponent>(Component);
-			// os nomes repetidos da Godot (@SpotLight3D@2) são outros focos do mesmo tipo
-			FString Kind = FPaths::GetCleanFilename(Name);
-			Kind = Kind.StartsWith(TEXT("@Spot")) ? TEXT("FocoFachada") : Kind.StartsWith(TEXT("@Omni")) ? TEXT("BrilhoCampanario") : Kind;
 			double Distance = 0.0;
 			True(TEXT("distância de referência em iluminacao.json"), Reference->TryGetNumberField(Kind, Distance));
 			const double Range = Data.Number(TEXT("luz.alcance_m"));
@@ -455,7 +462,10 @@ namespace
 			True(TEXT("reforço na neblina em iluminacao.json"), FogBoost->TryGetNumberField(Kind, Boost) == bSoft);
 			Near(TEXT("brilho na neblina"), Lamp->VolumetricScatteringIntensity, Fog * (bSoft ? Boost : MindUnits::FogShare(Decay)), 1e-5);
 			Near(TEXT("alcance"), Lamp->AttenuationRadius, Range * MindUnits::CmPerMeter, 0.01);
-			Near(TEXT("tamanho da fonte"), Lamp->SourceRadius, More.Has(TEXT("light_size")) ? More.Number(TEXT("light_size")) * MindUnits::CmPerMeter : 0.0, 1e-3);
+			double Size = More.Has(TEXT("light_size")) ? More.Number(TEXT("light_size")) * MindUnits::CmPerMeter : 0.0;
+			const bool bMoreShade = Shades->TryGetNumberField(Kind, Size);
+			True(TEXT("faz sombra"), bool(Lamp->CastShadows) == (Data.Bool(TEXT("luz.sombra")) != bMoreShade));
+			Near(TEXT("tamanho da fonte"), Lamp->SourceRadius, Size, 1e-3);
 			if (const USpotLightComponent* Spot = Cast<USpotLightComponent>(Component))
 			{
 				const double Angle = Data.Number(TEXT("luz.angulo"));
@@ -539,7 +549,7 @@ bool FMindPlazaSensitivityTest::RunTest(const FString&)
 		Changed += Check.TryEachValue(*this, Object, More, [&](const FMindLeaves& Wrong) { Check.Check(Data, Wrong); }, [&](const FString& Key) { return HasNoPlace(Object, Key); });
 	}
 	// e as nossas escolhas para as luzes, em iluminacao.json
-	for (const TSharedPtr<FJsonObject>& Choices : { Check.Reference, Check.Soft, Check.FogBoost })
+	for (const TSharedPtr<FJsonObject>& Choices : { Check.Reference, Check.Soft, Check.FogBoost, Check.Shades, Check.Shine })
 	{
 		const TMap<FString, double> Intact = [&Choices]
 		{

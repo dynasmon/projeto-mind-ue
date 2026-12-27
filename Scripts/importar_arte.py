@@ -66,6 +66,17 @@ def criar_feixe():
     return arquivo
 
 
+def criar_chao():
+    """Um metro quadrado de chão, já em quadrados pequenos: é o Nanite que levanta o relevo das pedras, e ele só divide malhas dele."""
+    n = 24
+    posicoes = [(x / n - 0.5, 0.0, z / n - 0.5) for z in range(n + 1) for x in range(n + 1)]
+    arquivo = os.path.join(PROJETO, "Intermediate", "ground_plane.glb")
+    cantos = [z * (n + 1) + x for z in range(n) for x in range(n)]
+    Glb.malha("ground_plane", posicoes, [(0.0, 1.0, 0.0)] * len(posicoes), [[(x + 0.5, z + 0.5) for x, _, z in posicoes]],
+              [t for a in cantos for t in ((a, a + n + 1, a + 1), (a + 1, a + n + 1, a + n + 2))]).gravar(arquivo)
+    return arquivo
+
+
 def opcoes_de_malha():
     p = unreal.InterchangeGenericAssetsPipeline()
     p.material_pipeline.set_editor_property("import_materials", False)
@@ -96,10 +107,10 @@ def malhas():
         assinatura = marca(ler(arquivo), certos, nome in FINAS, 1)
         if not atual(f"{MALHAS}/SM_{nome}", assinatura):
             pedidos[nome] = (arquivo, dict(zip(RESUMOS[nome]["materiais"], certos)), assinatura)
-    feixe = criar_feixe()
-    assinatura = marca(ler(feixe), 1)
-    if not atual(f"{MALHAS}/SM_light_cone", assinatura):
-        pedidos["light_cone"] = (feixe, {"light_cone": "light_cone"}, assinatura)
+    for nome, arquivo, material in (("light_cone", criar_feixe(), "light_cone"), ("ground_plane", criar_chao(), "ground")):
+        assinatura = marca(ler(arquivo), 1)
+        if not atual(f"{MALHAS}/SM_{nome}", assinatura):
+            pedidos[nome] = (arquivo, {nome: material}, assinatura)
     importar([(arquivo, f"{MALHAS}/SM_{nome}") for nome, (arquivo, _, _) in pedidos.items()], opcoes_de_malha())
 
     for nome, (_, materiais, assinatura) in pedidos.items():
@@ -112,7 +123,7 @@ def malhas():
             nanite.shape_preservation = unreal.NaniteShapePreservation.PRESERVE_AREA
         malha.set_editor_property("nanite_settings", nanite)
         gravar(malha, assinatura)
-    aviso(f"{len(pedidas) + 1} malhas, {len(pedidos)} importadas")
+    aviso(f"{len(pedidas) + 2} malhas, {len(pedidos)} importadas")
 
 
 usados = materiais_da_praca()

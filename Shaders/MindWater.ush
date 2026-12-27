@@ -1,0 +1,26 @@
+#pragma once
+
+#include "/Project/MindCommon.ush"
+
+// Água parada: anéis das gotas de chuva e ondas de quem pisa nela. As contas devolvem a inclinação da superfície, em X e Z da Godot.
+
+/** Anel de uma gota: `Drop` traz intensidade, direção e atraso. */
+float2 MindRipple(float4 Drop, float Time, float Rain)
+{
+	const float Age = frac(Drop.w + Time);
+	const float Wave = Age - 1.0 + Drop.x;
+	const float Fade = saturate(0.2 + Rain * 0.8 - Age);
+	return (Drop.yz * 2.0 - 1.0) * Fade * Drop.x * sin(clamp(Wave * 9.0, 0.0, 3.0) * 3.14159265);
+}
+
+/** Onda de um passo ou pouso na água: um anel que se abre e morre. `Drop`: lugar em cm, nascimento e força. */
+float2 MindWake(float3 WorldPosition, float4 Drop, float Time)
+{
+	const float Life = 1.5;
+	const float Age = Time - Drop.z;
+	const float2 Away = (WorldPosition.xy - Drop.xy) * 0.01;
+	const float Distance = max(length(Away), 1e-3);
+	const float Front = Distance - Age * 1.05;
+	const float Ring = sin(Front * 40.0) * exp(-Front * Front * 45.0);
+	return Age > 0.0 && Age < Life ? Away / Distance * Ring * Drop.w * (1.0 - Age / Life) : 0.0;
+}

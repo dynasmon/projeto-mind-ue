@@ -1,5 +1,7 @@
 #include "Tools/MindRehearsal.h"
 
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindTarget.h"
 #include "Core/MindMath.h"
@@ -121,6 +123,23 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 		LookTime = 0.0;
 		Hero.View = LookTo;
 		CastChecked<AMindCameraManager>(GetWorld()->GetFirstPlayerController()->PlayerCameraManager)->Snap();
+	}
+	if (Step.HasField(TEXT("vista")))
+	{
+		// câmera livre: x, y, z, guinada, inclinação e campo de visão na horizontal; sem números, volta para a do herói
+		const TArray<double> At = Numbers(Step, TEXT("vista"));
+		APlayerController& Player = *GetWorld()->GetFirstPlayerController();
+		if (At.IsEmpty())
+		{
+			Player.SetViewTarget(&Hero);
+		}
+		else
+		{
+			ACameraActor* Camera = GetWorld()->SpawnActor<ACameraActor>(FVector(At[0], At[1], At[2]), FRotator(At[4], At[3], 0.0));
+			Camera->GetCameraComponent()->SetFieldOfView(At[5]);
+			Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+			Player.SetViewTarget(Camera);
+		}
 	}
 	if (Step.HasField(TEXT("olhar")))
 	{

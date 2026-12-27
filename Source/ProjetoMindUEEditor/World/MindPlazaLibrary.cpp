@@ -13,6 +13,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/Volume.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpression.h"
 #include "Math/Float16.h"
 #include "MeshDescription.h"
 #include "Misc/PackageName.h"
@@ -246,6 +248,17 @@ int32 UMindPlazaLibrary::BuildNavigation(UWorld* World)
 		NumPolys += Polys.Num();
 	}
 	return NumPolys;
+}
+
+bool UMindPlazaLibrary::ConnectDisplacement(UMaterialExpression* From)
+{
+	UMaterial* Material = From ? From->GetTypedOuter<UMaterial>() : nullptr;
+	FExpressionInput* Input = Material ? Material->GetExpressionInputForProperty(MP_Displacement) : nullptr;
+	if (Input)
+	{
+		Input->Connect(0, From);
+	}
+	return Input != nullptr;
 }
 
 void UMindPlazaLibrary::SetFirstView(UWorld* World, const FVector& Location, const FVector& Target)

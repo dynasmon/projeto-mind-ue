@@ -13,6 +13,7 @@ class FJsonObject;
  * `cena` é uma lista em ordem de tempo; `t` em segundos do jogo e lugares em cm:
  *   {"t": 0, "lugar": [x, y, z], "guinada": -90}   põe o herói num ponto
  *   {"t": 0, "olhar": [guinada, altura]}           vira a câmera; com "em": segundos, vira aos poucos
+ *   {"t": 0, "vista": [x, y, z, guinada, altura, campo]}   câmera livre; [] volta para a do herói
  *   {"t": 1, "andar": [frente, direita], "correr": true}
  *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, agachar, chamar, curar, relampago
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}

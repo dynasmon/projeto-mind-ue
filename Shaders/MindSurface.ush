@@ -1,8 +1,9 @@
 #pragma once
 
-#include "/Project/MindCommon.ush"
+#include "/Project/MindWater.ush"
 
 // env_pbr.gdshader: superfícies do cenário com variação ampla, sujeira, água escorrida e bordas gastas.
+// A água que escorre nas paredes e a que para no que está deitado não existem no original.
 
 /** UV das duas leituras do ruído: variação ampla em XY, água escorrida em ZW. */
 float4 MindSurfaceNoiseUv(float3 WorldPosition)
@@ -12,9 +13,18 @@ float4 MindSurfaceNoiseUv(float3 WorldPosition)
 	return float4(float2(Side, P.y) * 0.035 + P.z * 0.013, Side * 0.42, P.y * 0.028);
 }
 
+/** UV das duas leituras do ruído que mostram a água descendo: a diferença entre elas é a inclinação dos fios. */
+float4 MindRunUv(float3 WorldPosition, float Time)
+{
+	const float3 P = MindMeters(WorldPosition);
+	const float2 Uv = float2((P.x + P.z) * 0.9, P.y * 0.055 + Time * 0.075);
+	return float4(Uv, Uv + float2(0.014, 0.0));
+}
+
 float3 MindSurface(
 	float3 Albedo, float3 Arm, float3 NormalMap, float4 Macro, float Streak, float3 VertexColor, float3 VertexNormal, float3 WorldPosition,
 	float3 Tint, float Desaturate, float NormalStrength, float RoughMul, float MetalMul, float VertexAo, float EdgeWear, float Grime, float Porosity, float WetRough, float Wetness,
+	float2 PoolNoise, float RunA, float RunB, float4 DropA, float4 DropB, float3 CameraPosition, float Time, float Rain,
 	out float3 Normal, out float Metallic, out float Specular, out float Roughness, out float Occlusion)
 {
 	const float3 P = MindMeters(WorldPosition);
@@ -34,10 +44,22 @@ float3 MindSurface(
 	A *= lerp(1.0, 1.0 - Porosity, Wet) * lerp(1.0, Ao, 0.45);
 
 	const float R = clamp(Arm.g * RoughMul, 0.04, 1.0);
-	Normal = MindNormalStrength(NormalMap, NormalStrength * lerp(1.0, 0.8, Wet));
+	const float Near = Rain * smoothstep(26.0, 6.0, length(WorldPosition - CameraPosition) * 0.01);
+	// degraus, calçada e tampas: poças rasas, menos nas quinas gastas e no que absorve a água
+	const float Flat = smoothstep(0.90, 0.985, Up);
+	const float Pool = Flat * Wetness * smoothstep(0.44, 0.60, PoolNoise.x * 0.7 + PoolNoise.y * 0.3) * (1.0 - saturate(Weights.r * EdgeWear * 3.0));
+	const float2 Rings = Flat * Near * (MindRipple(DropA, Time * 0.95, Rain) + MindRipple(DropB, Time * 1.12 + 0.3, Rain));
+	// paredes: fios de água nos caminhos que já são mais úmidos
+	const float Run = Vertical * Vertical * Rain * Wetness * smoothstep(0.30, 0.70, Streak);
+
+	Normal = MindNormalStrength(NormalMap, NormalStrength * lerp(1.0, 0.8, Wet) * lerp(1.0, 0.08, Pool));
+	Normal = normalize(Normal + float3(Rings * lerp(0.10, 0.34, Pool) + float2((RunA - RunB) * 2.2 * Run, 0.0), 0.0));
 	Metallic = Arm.b * MetalMul;
 	Specular = MindSpecular(lerp(0.45, 0.6, Wet));
 	Roughness = lerp(R, min(R, WetRough + R * 0.25), Wet);
+	Roughness = lerp(Roughness, 0.04, Pool);
+	Roughness = lerp(Roughness, min(Roughness, 0.16), Run * smoothstep(0.45, 0.70, RunA));
+	A *= lerp(1.0, 0.55, Pool);
 
 	// na Godot a oclusão também escurece 35% da luz direta; na Unreal ela só vale para a indireta
 	const float Total = Arm.r * Ao;

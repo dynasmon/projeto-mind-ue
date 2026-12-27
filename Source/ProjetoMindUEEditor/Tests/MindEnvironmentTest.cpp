@@ -33,7 +33,7 @@ namespace
 	/** Partes de iluminacao.json que o teste dos objetos confere, luz por luz. */
 	bool IsAboutLights(const FString& Key)
 	{
-		return Key == TEXT("sobre") || Key.StartsWith(TEXT("referencia_m.")) || Key.StartsWith(TEXT("queda_suave.")) || Key.StartsWith(TEXT("reforco_na_neblina."));
+		return Key == TEXT("sobre") || Key.StartsWith(TEXT("referencia_m.")) || Key.StartsWith(TEXT("queda_suave.")) || Key.StartsWith(TEXT("reforco_na_neblina.")) || Key.StartsWith(TEXT("sombra_a_mais_e_tamanho_cm.")) || Key.StartsWith(TEXT("brilho_no_molhado."));
 	}
 
 	/** Compara o céu, a neblina e o tratamento da imagem com ambiente.json e iluminacao.json. */

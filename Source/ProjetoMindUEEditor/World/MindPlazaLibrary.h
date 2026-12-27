@@ -5,6 +5,7 @@
 #include "MindPlazaLibrary.generated.h"
 
 class AVolume;
+class UMaterialExpression;
 class UTexture2D;
 
 /** O que `Scripts/montar_praca.py` precisa e o Python do editor não alcança. Entradas nas unidades da Godot, saídas nas da Unreal. */
@@ -34,6 +35,10 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Mind|Praça")
 	static UTexture2D* BakeHeights(const TArray<AActor*>& Actors, const FString& Package, double SideM, int32 Texels);
+
+	/** Liga a primeira saída de um nó ao relevo (Displacement) do material dele, uma entrada que o Python do editor não enxerga. */
+	UFUNCTION(BlueprintCallable, Category = "Mind|Praça")
+	static bool ConnectDisplacement(UMaterialExpression* From);
 
 	/** De onde o editor mostra o nível ao abri-lo. Se alguém já gravou a sua vista, ela fica. */
 	UFUNCTION(BlueprintCallable, Category = "Mind|Praça")

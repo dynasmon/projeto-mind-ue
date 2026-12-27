@@ -569,8 +569,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaMeshesTest, "ProjetoMind.Praca.Malhas
 bool FMindPlazaMeshesTest::RunTest(const FString&)
 {
 	FArtCheck Check;
-	// o feixe falso dos postes nasce no script de importação; o teste dos objetos confere o tamanho dele
-	TSet<FString> Expected = { TEXT("SM_light_cone") };
+	// o feixe falso dos postes e o plano do chão nascem no script de importação; o teste dos objetos confere o tamanho deles
+	TSet<FString> Expected = { TEXT("SM_light_cone"), TEXT("SM_ground_plane") };
 	for (const FString& Key : KeysOf(*Check.Meshes))
 	{
 		Check.Mesh(Key, Check.MeshData(Key));
@@ -578,7 +578,7 @@ bool FMindPlazaMeshesTest::RunTest(const FString&)
 	}
 	Check.Leftovers(MeshFolder, TEXT("SM_"), Expected);
 	Check.Report(*this);
-	TestEqual(TEXT("malhas"), Expected.Num(), 37);
+	TestEqual(TEXT("malhas"), Expected.Num(), 38);
 	AddInfo(FString::Printf(TEXT("%d valores conferidos"), Check.NumValues));
 	return true;
 }

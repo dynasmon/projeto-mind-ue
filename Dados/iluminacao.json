@@ -12,6 +12,13 @@
  "queda_suave": {
   "LuzRosacea": 1.73
  },
+ "sombra_a_mais_e_tamanho_cm": {
+  "LuzChama": 9.0,
+  "LuzRosacea": 30.0
+ },
+ "brilho_no_molhado": {
+  "ContraluzRubra": 0.2
+ },
  "reforco_na_neblina": {
   "LuzRosacea": 1.25
  },

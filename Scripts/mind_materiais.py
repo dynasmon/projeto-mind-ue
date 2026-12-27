@@ -7,10 +7,17 @@ from mind_comum import dados, linear
 from mind_grafo import Grafo, shader_de
 
 
+def _plano(g, posicao, tempo, escala, x=0.0, y=0.0, por_segundo=0.0):
+    """UV em metros do mundo, igual aos `p * escala + deslocamento` do shader do chão."""
+    return g.no("Custom", {"WorldPosition": posicao, "Time": tempo}, description="UV no plano do chão", include_file_paths=["/Project/MindCommon.ush"], output_type=("tipo", 2),
+                code=f"return MindMeters(WorldPosition).xz * {escala} + float2({x}, {y}) + Time * {por_segundo};", inputs=("entradas", ("WorldPosition", "Time")))
+
+
 def cenario():
-    g = Grafo("M_Surface", "env_pbr", {"albedo_tex": ("stone_wall_diff", "COLOR"), "normal_tex": ("stone_wall_nor", "NORMAL"), "arm_tex": ("stone_wall_arm", "MASKS"), "noise_tex": ("noise", "LINEAR_COLOR")})
+    g = Grafo("M_Surface", "env_pbr", {"albedo_tex": ("stone_wall_diff", "COLOR"), "normal_tex": ("stone_wall_nor", "NORMAL"), "arm_tex": ("stone_wall_arm", "MASKS"), "noise_tex": ("noise", "LINEAR_COLOR"), "ripple_tex": ("ripples", "LINEAR_COLOR")})
     uv = g.no("Multiply", {"A": g.uv(), "B": g.parametro("uv_scale")})
-    posicao = g.posicao()
+    posicao, tempo = g.posicao(), g.tempo()
+    escorre = g.codigo("MindSurface.ush", "MindRunUv", 4, {"WorldPosition": posicao, "Time": tempo})
     ruido = g.codigo("MindSurface.ush", "MindSurfaceNoiseUv", 4, {"WorldPosition": posicao})
     s = g.codigo("MindSurface.ush", "MindSurface", 3, {
         "Albedo": g.amostra("albedo_tex", uv)["RGB"], "Arm": g.amostra("arm_tex", uv)["RGB"], "NormalMap": g.amostra("normal_tex", uv)["RGB"],
@@ -19,6 +26,9 @@ def cenario():
         "Tint": g.parametro("tint"), "Desaturate": g.parametro("desaturate"), "NormalStrength": g.parametro("normal_strength"), "RoughMul": g.parametro("rough_mul"),
         "MetalMul": g.parametro("metal_mul"), "VertexAo": g.parametro("vertex_ao"), "EdgeWear": g.parametro("edge_wear"), "Grime": g.parametro("grime"),
         "Porosity": g.parametro("porosity"), "WetRough": g.parametro("wet_rough"), "Wetness": g.global_("Wetness"),
+        "PoolNoise": g.canais(g.amostra("noise_tex", _plano(g, posicao, tempo, 0.055))["RGB"], "rg"), "RunA": g.amostra("noise_tex", g.canais(escorre, "rg"))["R"], "RunB": g.amostra("noise_tex", g.canais(escorre, "ba"))["R"],
+        "DropA": g.amostra("ripple_tex", _plano(g, posicao, tempo, 0.42))["RGBA"], "DropB": g.amostra("ripple_tex", _plano(g, posicao, tempo, 0.55, 0.55, 0.3))["RGBA"],
+        "CameraPosition": g.no("CameraPositionWS"), "Time": tempo, "Rain": g.global_("Rain"),
     }, {"Normal": 3, "Metallic": 1, "Specular": 1, "Roughness": 1, "Occlusion": 1})
     g.superficie(BaseColor=s["return"], Metallic=s["Metallic"], Specular=s["Specular"], Roughness=s["Roughness"], Normal=s["Normal"])
     g.liga(s["Occlusion"], "AMBIENT_OCCLUSION")
@@ -26,27 +36,33 @@ def cenario():
 
 
 def chao():
+    # relevo de verdade: 3 cm do fundo da junta à pedra mais alta, com a face média das pedras no nível em que se pisa
+    relevo = dict(enable_tessellation=True, displacement_scaling=("estrutura", ("DisplacementScaling", ("magnitude", 3.0), ("center", 0.7))))
     g = Grafo("M_Ground", "ground", {"albedo_tex": ("cobble_diff", "COLOR"), "normal_tex": ("cobble_nor", "NORMAL"), "arm_tex": ("cobble_arm", "MASKS"), "height_tex": ("cobble_disp", "LINEAR_COLOR"),
-                                     "noise_tex": ("noise", "LINEAR_COLOR"), "ripple_tex": ("ripples", "LINEAR_COLOR")}, tangent_space_normal=False)
+                                     "noise_tex": ("noise", "LINEAR_COLOR"), "ripple_tex": ("ripples", "LINEAR_COLOR")}, tangent_space_normal=False, **relevo)
     posicao, tempo, lado, mosaico, chuva = g.posicao(), g.tempo(), g.parametro("tile_m"), g.parametro("medallion"), g.global_("Rain")
 
-    def plano(escala, x=0.0, y=0.0, por_segundo=0.0):
-        """UV em metros do mundo, igual aos `p * escala + deslocamento` do shader."""
-        return g.no("Custom", {"WorldPosition": posicao, "Time": tempo}, description="UV no plano do chão", include_file_paths=["/Project/MindCommon.ush"], output_type=("tipo", 2),
-                    code=f"return MindMeters(WorldPosition).xz * {escala} + float2({x}, {y}) + Time * {por_segundo};", inputs=("entradas", ("WorldPosition", "Time")))
+    def plano(*lugar, **opcoes):
+        return _plano(g, posicao, tempo, *lugar, **opcoes)
 
     # a emenda do mosaico não pode mudar o nível de detalhe da textura: as derivadas vêm da UV reta
     uv = g.codigo("MindGround.ush", "MindGroundUv", 2, {"WorldPosition": posicao, "TileM": lado, "Medallion": mosaico})
     reta = g.no("Custom", {"WorldPosition": posicao, "TileM": lado}, description="UV reta", include_file_paths=["/Project/MindCommon.ush"], output_type=("tipo", 2),
                 code="return MindMeters(WorldPosition).xz / TileM;", inputs=("entradas", ("WorldPosition", "TileM")))
     derivadas = {"dx": g.no("DDX", {"Value": reta}), "dy": g.no("DDY", {"Value": reta})}
+    camera, poca, molhado = g.no("CameraPositionWS"), g.parametro("puddle_level"), g.global_("Wetness")
+    nivel = g.codigo("MindGround.ush", "MindReliefMip", 1, {"WorldPosition": posicao, "CameraPosition": camera, "TileM": lado, "Texels": g.valor(2048.0)})
+    zero = g.valor(0.0)
+    g.liga(g.codigo("MindGround.ush", "MindGroundRelief", 1, {
+        "Height": g.amostra("height_tex", uv, nivel=nivel)["R"], "Wide": g.amostra("noise_tex", plano(0.021), nivel=zero)["RGBA"], "Fine": g.amostra("noise_tex", plano(0.083, 0.37, 0.37), nivel=zero)["RGBA"],
+        "WorldPosition": posicao, "TileM": lado, "Medallion": mosaico, "PuddleLevel": poca, "Wetness": molhado}), "DISPLACEMENT")
     s = g.codigo("MindGround.ush", "MindGround", 3, {
         "Albedo": g.amostra("albedo_tex", uv, **derivadas)["RGB"], "Arm": g.amostra("arm_tex", uv, **derivadas)["RGB"], "Height": g.amostra("height_tex", uv, **derivadas)["R"],
         "NormalMap": g.amostra("normal_tex", uv, **derivadas)["RGB"],
         "Wide": g.amostra("noise_tex", plano(0.021))["RGBA"], "Fine": g.amostra("noise_tex", plano(0.083, 0.37, 0.37))["RGBA"], "Waves": g.amostra("noise_tex", plano(0.16, por_segundo=0.012))["RGBA"],
         "DropA": g.amostra("ripple_tex", plano(0.42))["RGBA"], "DropB": g.amostra("ripple_tex", plano(0.55, 0.55, 0.3))["RGBA"], "DropC": g.amostra("ripple_tex", plano(0.36, 0.23, 0.71))["RGBA"],
-        "WorldPosition": posicao, "CameraPosition": g.no("CameraPositionWS"), "Time": tempo, "Tint": g.parametro("tint"), "PuddleLevel": g.parametro("puddle_level"),
-        "NormalStrength": g.parametro("normal_strength"), "Medallion": mosaico, "Wetness": g.global_("Wetness"), "Rain": chuva, **{f"Ripple{i}": g.global_(f"Ripple{i}") for i in range(8)},
+        "WorldPosition": posicao, "CameraPosition": camera, "Time": tempo, "Tint": g.parametro("tint"), "PuddleLevel": poca,
+        "NormalStrength": g.parametro("normal_strength"), "TileM": lado, "Medallion": mosaico, "Wetness": molhado, "Rain": chuva, **{f"Ripple{i}": g.global_(f"Ripple{i}") for i in range(8)},
     }, {"Normal": 3, "Specular": 1, "Roughness": 1, "Occlusion": 1})
     g.superficie(BaseColor=s["return"], Metallic=g.valor(0.0), Specular=s["Specular"], Roughness=s["Roughness"], Normal=s["Normal"])
     g.liga(s["Occlusion"], "AMBIENT_OCCLUSION")

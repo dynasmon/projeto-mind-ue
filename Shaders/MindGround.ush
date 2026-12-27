@@ -1,10 +1,21 @@
 #pragma once
 
-#include "/Project/MindCommon.ush"
+#include "/Project/MindWater.ush"
 
 // ground.gdshader: paralelepípedos com poças onde a pedra é mais baixa, mosaico redondo no centro e gotas de chuva.
 
-static const float MindMosaicRing = 0.62;
+/**
+ * Anel do mosaico em que está este raio, em metros: número dele, distância até a borda mais perto e raio do meio.
+ * As bordas caem nas linhas de junta da textura das pedras: nenhuma pedra é cortada ao meio.
+ */
+float3 MindMosaic(float Radius, float TileM)
+{
+	const float Edges[5] = { 0.0, 0.281, 0.488, 0.775, 1.0 };
+	const float Turn = floor(Radius / TileM);
+	const float Share = Radius / TileM - Turn;
+	const int Which = Share < Edges[1] ? 0 : Share < Edges[2] ? 1 : Share < Edges[3] ? 2 : 3;
+	return float3(Turn * 4.0 + Which, min(Share - Edges[Which], Edges[Which + 1] - Share) * TileM, (Turn + 0.5 * (Edges[Which] + Edges[Which + 1])) * TileM);
+}
 
 /** UV das pedras: reta na praça, em anéis dentro do mosaico. `Medallion` traz x, z e raio, em metros da Godot. */
 float2 MindGroundUv(float3 WorldPosition, float TileM, float3 Medallion)
@@ -12,35 +23,54 @@ float2 MindGroundUv(float3 WorldPosition, float TileM, float3 Medallion)
 	const float2 P = MindMeters(WorldPosition).xz;
 	const float2 Q = P - Medallion.xy;
 	const float Radius = length(Q);
-	const float Ring = floor(Radius / MindMosaicRing);
-	const float2 Radial = float2(atan2(Q.y, Q.x) * (Ring + 0.5) * MindMosaicRing / TileM + Ring * 0.37, Radius / TileM);
+	const float3 Ring = MindMosaic(Radius, TileM);
+	// a volta inteira tem um número inteiro de repetições: o anel fecha sem emenda
+	const float Turns = max(round(2.0 * 3.14159265 * Ring.z / TileM), 1.0);
+	const float2 Radial = float2(atan2(Q.y, Q.x) / (2.0 * 3.14159265) * Turns + Ring.x * 0.37, Radius / TileM + 0.922);
 	return Radius < Medallion.z ? Radial : P / TileM;
 }
 
-/** Anel de uma gota: `Drop` traz intensidade, direção e atraso. */
-float2 MindRipple(float4 Drop, float Time, float Rain)
+/** Detalhe da textura de altura que cabe nos triângulos do relevo, que têm perto de dois pixels de lado. `Texels`: pontos da imagem. */
+float MindReliefMip(float3 WorldPosition, float3 CameraPosition, float TileM, float Texels)
 {
-	const float Age = frac(Drop.w + Time);
-	const float Wave = Age - 1.0 + Drop.x;
-	const float Fade = saturate(0.2 + Rain * 0.8 - Age);
-	return (Drop.yz * 2.0 - 1.0) * Fade * Drop.x * sin(clamp(Wave * 9.0, 0.0, 3.0) * 3.14159265);
+	const float Pixel = 2.0 * distance(WorldPosition, CameraPosition) * ResolvedView.ClipToView[0][0] * ResolvedView.ViewSizeAndInvSize.z;
+	return max(log2(2.0 * Pixel * Texels / (TileM * 100.0)), 0.0);
 }
 
-/** Onda de um passo ou pouso na água: um anel que se abre e morre. `Drop`: lugar em cm, nascimento e força. */
-float2 MindWake(float3 WorldPosition, float4 Drop, float Time)
+/** Distância em metros até a junta mais perto dos anéis do mosaico; fora dele, longe de todas. */
+float MindMosaicJoint(float3 WorldPosition, float TileM, float3 Medallion)
 {
-	const float Life = 1.5;
-	const float Age = Time - Drop.z;
-	const float2 Away = (WorldPosition.xy - Drop.xy) * 0.01;
-	const float Distance = max(length(Away), 1e-3);
-	const float Front = Distance - Age * 1.05;
-	const float Ring = sin(Front * 40.0) * exp(-Front * Front * 45.0);
-	return Age > 0.0 && Age < Life ? Away / Distance * Ring * Drop.w * (1.0 - Age / Life) : 0.0;
+	const float Radius = length(MindMeters(WorldPosition).xz - Medallion.xy);
+	return Radius < Medallion.z ? MindMosaic(Radius, TileM).y : 1.0;
+}
+
+/** Até onde a água sobe neste ponto, na escala da textura de altura: 0 é o fundo das juntas e 1, a pedra mais alta. */
+float MindWaterLevel(float4 Wide, float4 Fine, float PuddleLevel, float Wetness)
+{
+	const float Basin = Wide.r * 0.72 + Fine.g * 0.28;
+	return 0.5 + ((Basin - (0.72 - PuddleLevel * 0.34)) * 2.6 - (1.0 - Wetness) * 1.5) / 0.55;
+}
+
+/** A pedra, com as juntas entre os anéis do mosaico cavadas. */
+float MindStoneHeight(float Height, float3 WorldPosition, float TileM, float3 Medallion)
+{
+	return Height * lerp(0.25, 1.0, smoothstep(0.0, 0.035, MindMosaicJoint(WorldPosition, TileM, Medallion)));
+}
+
+/** Relevo do chão, de 0 a 1. Onde a água junta, o piso afunda: a poça fica plana e só as pedras mais altas saem dela. */
+float MindGroundRelief(float Height, float4 Wide, float4 Fine, float3 WorldPosition, float TileM, float3 Medallion, float PuddleLevel, float Wetness)
+{
+	const float Level = MindWaterLevel(Wide, Fine, PuddleLevel, Wetness);
+	const float Stone = MindStoneHeight(Height, WorldPosition, TileM, Medallion) - max(Level - 0.5, 0.0);
+	const float Water = min(Level, 0.5);
+	// a água sobe um pouco na beira da pedra
+	const float Edge = max(0.05 - abs(Stone - Water), 0.0) / 0.05;
+	return saturate(max(Stone, Water) + Edge * Edge * 0.05 * 0.25);
 }
 
 float3 MindGround(
 	float3 Albedo, float3 Arm, float Height, float3 NormalMap, float4 Wide, float4 Fine, float4 Waves, float4 DropA, float4 DropB, float4 DropC,
-	float3 WorldPosition, float3 CameraPosition, float Time, float3 Tint, float PuddleLevel, float NormalStrength, float3 Medallion, float Wetness, float Rain,
+	float3 WorldPosition, float3 CameraPosition, float Time, float3 Tint, float PuddleLevel, float NormalStrength, float TileM, float3 Medallion, float Wetness, float Rain,
 	float4 Ripple0, float4 Ripple1, float4 Ripple2, float4 Ripple3, float4 Ripple4, float4 Ripple5, float4 Ripple6, float4 Ripple7,
 	out float3 Normal, out float Specular, out float Roughness, out float Occlusion)
 {
@@ -52,16 +82,16 @@ float3 MindGround(
 	float3 A = Albedo;
 	if (bMosaic)
 	{
-		const float Ring = Radius / MindMosaicRing;
-		A = lerp(A, A * float3(0.52, 0.42, 0.44), step(0.5, frac(floor(Ring) * 0.5)) * 0.85);
-		A *= lerp(0.45, 1.0, smoothstep(0.0, 0.035, (0.5 - abs(frac(Ring) - 0.5)) * MindMosaicRing));
+		A = lerp(A, A * float3(0.52, 0.42, 0.44), step(0.5, frac(MindMosaic(Radius, TileM).x * 0.5)) * 0.85);
+		A *= lerp(0.45, 1.0, smoothstep(0.0, 0.035, MindMosaicJoint(WorldPosition, TileM, Medallion)));
 	}
 	A = lerp(A, float3(0.16, 0.15, 0.15), smoothstep(0.16, 0.10, abs(Radius - Medallion.z)) * 0.85);
 	A *= Tint * lerp(0.62, 1.25, Wide.g) * lerp(0.85, 1.1, Fine.r);
 
 	// a poça enche primeiro as juntas e as pedras baixas
 	const float Basin = Wide.r * 0.72 + Fine.g * 0.28;
-	const float Water = smoothstep(0.0, 0.16, (Basin - (0.72 - PuddleLevel * 0.34)) * 2.6 - (Height - 0.5) * 0.55 - (1.0 - Wetness) * 1.5);
+	const float Depth = MindWaterLevel(Wide, Fine, PuddleLevel, Wetness) - MindStoneHeight(Height, WorldPosition, TileM, Medallion);
+	const float Water = smoothstep(0.0, 0.29, Depth);
 	const float Wet = Wetness * lerp(0.72, 1.0, smoothstep(0.3, 0.7, Basin));
 
 	const float RainFade = Rain * smoothstep(26.0, 6.0, length(WorldPosition - CameraPosition) * 0.01);

@@ -107,14 +107,17 @@ class Grafo:
             return self.no("ScalarParameter", parameter_name=nome, default_value=float(padrao), **extra)
         return self.no("VectorParameter", parameter_name=nome, default_value=("cor", (tuple(padrao) + (0.0, 0.0, 0.0))[:4]), **extra)["RGBA"]
 
-    def amostra(self, chave, uv=None, dx=None, dy=None):
-        """Leitura de uma textura do material. A imagem padrão é só um exemplo; cada instância põe a sua."""
+    def amostra(self, chave, uv=None, dx=None, dy=None, nivel=None):
+        """Leitura de uma textura do material. A imagem padrão é só um exemplo; cada instância põe a sua. `nivel`: detalhe pedido à mão."""
         arquivo, amostrador = self.texturas[chave]
         liga = {"UVs": uv} if uv else {}
         extra = {}
         if dx:
             liga.update({"DDX(UVs)": dx, "DDY(UVs)": dy})
             extra["mip_value_mode"] = unreal.TextureMipValueMode.TMVM_DERIVATIVE
+        if nivel:
+            liga["Level"] = nivel
+            extra["mip_value_mode"] = unreal.TextureMipValueMode.TMVM_MIP_LEVEL
         return self.no("TextureSampleParameter2D", liga, parameter_name=pascal(chave), texture=("asset", textura(arquivo)),
                        sampler_type=getattr(unreal.MaterialSamplerType, "SAMPLERTYPE_" + amostrador), **extra)
 
@@ -156,6 +159,8 @@ class Grafo:
             return carregar(conteudo)
         if tipo == "tipo":
             return getattr(unreal.CustomMaterialOutputType, largura[conteudo])
+        if tipo == "estrutura":
+            return _estrutura(getattr(unreal, conteudo[0]), **dict(conteudo[1:]))
         if tipo == "entradas":
             return [_estrutura(unreal.CustomInput, input_name=nome) for nome in conteudo]
         return [_estrutura(unreal.CustomOutput, output_name=nome, output_type=getattr(unreal.CustomMaterialOutputType, largura[n])) for nome, n in conteudo]
@@ -180,7 +185,10 @@ class Grafo:
             if not mel.connect_material_expressions(nos[origem], saida.replace("return", ""), nos[destino], entrada):
                 raise RuntimeError(f"{self.nome}: não ligou {self.nos[origem][0]}.{saida} em {self.nos[destino][0]}.{entrada} {mel.get_material_expression_input_names(nos[destino])}")
         for origem, saida, propriedade in self.raiz:
-            if not mel.connect_material_property(nos[origem], saida.replace("return", ""), getattr(unreal.MaterialProperty, "MP_" + propriedade)):
+            if propriedade == "DISPLACEMENT":
+                if not unreal.MindPlazaLibrary.connect_displacement(nos[origem]):
+                    raise RuntimeError(f"{self.nome}: não ligou o relevo")
+            elif not mel.connect_material_property(nos[origem], saida.replace("return", ""), getattr(unreal.MaterialProperty, "MP_" + propriedade)):
                 raise RuntimeError(f"{self.nome}: não ligou {self.nos[origem][0]}.{saida} em {propriedade}")
         for uso in self.usos:
             mel.set_material_usage(material, getattr(unreal.MaterialUsage, "MATUSAGE_" + uso))

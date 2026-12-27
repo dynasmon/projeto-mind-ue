@@ -63,13 +63,20 @@ bool FMindSoundVoicesTest::RunTest(const FString&)
 		}
 		Arena.Check(Most == Bank[Hit].Voices, TEXT("limite de vozes"), FString::FromInt(Most));
 
-		// parar tudo libera as vozes na hora
+		// com as vozes cheias, o pedido é recusado; parar tudo libera todas na hora
 		for (int32 Round = 0; Round < 4; ++Round)
 		{
-			Arena.Run(0.1);
-			Arena.Check(Audio.PlayAt(Hit, FVector::ZeroVector), TEXT("um som interrompido não bloqueia o próximo"));
+			for (int32 Index = 0; Index < 60 && Audio.CountVoices(Hit) < Bank[Hit].Voices; ++Index)
+			{
+				Arena.Run(FMath::Max(1.0 / Rate, Bank[Hit].MinInterval));
+				Audio.PlayAt(Hit, FVector::ZeroVector);
+			}
+			Arena.Check(Audio.CountVoices(Hit) == Bank[Hit].Voices, TEXT("as vozes enchem"));
+			Arena.Run(Bank[Hit].MinInterval);
+			Arena.Check(Audio.CountVoices(Hit) < Bank[Hit].Voices || !Audio.PlayAt(Hit, FVector::ZeroVector), TEXT("com as vozes cheias, não toca"));
 			Audio.StopAll();
 			Arena.Check(Audio.CountVoices(Hit) == 0, TEXT("parado, não conta mais"));
+			Arena.Check(Audio.PlayAt(Hit, FVector::ZeroVector), TEXT("um som interrompido não bloqueia o próximo"));
 		}
 
 		// a mesma gravação não toca duas vezes seguidas
