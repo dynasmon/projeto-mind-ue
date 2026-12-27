@@ -9,19 +9,22 @@ import unreal
 from mind_comum import MATERIAIS, abrir_ou_criar, atual, carregar, dados, gravar, linear, marca, pascal, textura
 
 mel = unreal.MaterialEditingLibrary
-SHADERS = {caminho.split("/")[-1][: -len(".gdshader")]: valores for caminho, valores in dados("shaders.json").items()}
-# parâmetros do StandardMaterial3D usados na praça, com o valor padrão da Godot
-SHADERS["standard"] = {
-    "albedo_color": {"tipo": "vec4", "cor": True, "padrao": [1.0, 1.0, 1.0, 1.0]},
-    "albedo_texture": {"tipo": "sampler2D", "cor": True, "padrao": None},
-    "normal_texture": {"tipo": "sampler2D", "cor": False, "padrao": None},
-    "metallic": {"tipo": "float", "cor": False, "padrao": 0.0},
-    "metallic_specular": {"tipo": "float", "cor": False, "padrao": 0.5},
-    "roughness": {"tipo": "float", "cor": False, "padrao": 1.0},
-}
+
+
+def nome_curto(shader):
+    """`res://shaders/window.gdshader` vira `window`."""
+    return shader.split("/")[-1].removesuffix(".gdshader")
+
+
+def shader_de(material):
+    """Chave em SHADERS de uma entrada de materiais.json. O StandardMaterial3D não tem arquivo de shader."""
+    return nome_curto(material.get("shader") or material["tipo"])
+
+
+SHADERS = {nome_curto(caminho): valores for caminho, valores in dados("shaders.json").items()}
 COLECAO = f"{MATERIAIS}/MPC_World"
-# globais dos shaders (project.godot): água no chão, chuva, relâmpago e relógio das nuvens
-GLOBAIS = {"Wetness": 0.85, "Rain": 0.8, "Flash": 0.0, "SkyTime": 0.0}
+# água no chão, chuva, relâmpago e relógio das nuvens: g_sky_time vira SkyTime
+GLOBAIS = {pascal(chave.removeprefix("g_")): valor for chave, valor in dados("globais.json").items()}
 
 
 def _estrutura(classe, **campos):
@@ -336,14 +339,14 @@ def _especular(g):
 
 
 def liso():
-    g = Grafo("M_Plain", "standard")
+    g = Grafo("M_Plain", "StandardMaterial3D")
     g.superficie(BaseColor=g.parametro("albedo_color"), Metallic=g.parametro("metallic"), Specular=_especular(g), Roughness=g.parametro("roughness"))
     return g
 
 
 def recorte():
     aparelho = "pp_exterior_aircon_unit_rusted_02"
-    g = Grafo("M_Cutout", "standard", {"albedo_texture": (f"{aparelho}_diff", "COLOR"), "normal_texture": (f"{aparelho}_nor", "NORMAL")}, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, opacity_mask_clip_value=0.5)
+    g = Grafo("M_Cutout", "StandardMaterial3D", {"albedo_texture": (f"{aparelho}_diff", "COLOR"), "normal_texture": (f"{aparelho}_nor", "NORMAL")}, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, opacity_mask_clip_value=0.5)
     cor = g.amostra("albedo_texture", g.uv())
     g.superficie(BaseColor=g.no("Multiply", {"A": cor["RGB"], "B": g.parametro("albedo_color")}), Metallic=g.parametro("metallic"), Specular=_especular(g), Roughness=g.parametro("roughness"), Normal=g.amostra("normal_texture", g.uv())["RGB"])
     g.liga(cor["A"], "OPACITY_MASK")
@@ -363,14 +366,14 @@ MESTRES = {"env_pbr": cenario, "ground": chao, "stained_glass": vitral, "window"
 def mestre_de(material):
     """Nome do material-mestre de uma entrada de materiais.json."""
     if material["tipo"] == "ShaderMaterial":
-        return MESTRES[material["shader"].split("/")[-1][: -len(".gdshader")]]().nome
+        return MESTRES[shader_de(material)]().nome
     return "M_Cutout" if material["parametros"].get("transparency") == 2 else "M_Plain"
 
 
 def instancia(nome, material):
     """MI_<nome> com só os parâmetros que o original muda."""
     caminho, mestre = f"{MATERIAIS}/MI_{nome}", mestre_de(material)
-    uniforms = SHADERS["standard" if material["tipo"] == "StandardMaterial3D" else material["shader"].split("/")[-1][: -len(".gdshader")]]
+    uniforms = SHADERS[shader_de(material)]
     valores = {chave: valor for chave, valor in material["parametros"].items() if chave in uniforms}
     assinatura = marca(mestre, valores)
     if atual(caminho, assinatura):

@@ -19,7 +19,8 @@ float3 MindSurface(
 {
 	const float3 P = MindMeters(WorldPosition);
 	const float Up = VertexNormal.z;
-	const float3 Weights = saturate(MindVertexWeights(VertexColor));
+	// o importador de GLB já compensa a conversão para sRGB: aqui chega o valor linear do arquivo
+	const float3 Weights = saturate(VertexColor);
 
 	float3 A = lerp(Albedo, dot(Albedo, float3(0.299, 0.587, 0.114)), Desaturate) * Tint;
 	const float Vertical = 1.0 - abs(Up);

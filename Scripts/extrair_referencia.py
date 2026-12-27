@@ -3,6 +3,7 @@
     python Scripts/extrair_referencia.py <pasta ProjetoMind-Migracao>
 
   shaders.json       uniforms de cada shader usado na praça, com tipo e valor padrão
+  globais.json       valores que todos os shaders leem: água, chuva, relâmpago e relógio do céu (project.godot)
   ambiente.json      céu, neblina, exposição e brilho (scenes/env_night.tres)
   praca_extra.json   propriedades da cena que não estão em praca.json: camadas, sombras, cores das luminárias, sonda
   malhas.json        de cada GLB: triângulos, tamanho, materiais e cor média dos vértices
@@ -19,6 +20,17 @@ DADOS = Path(__file__).resolve().parent.parent / "Dados"
 # o que já está em praca.json, ou não muda o que se vê
 JA_NO_JSON = {"transform", "mesh", "shape", "light_color", "light_energy", "light_volumetric_fog_energy", "light_projector", "shadow_enabled",
               "omni_range", "omni_attenuation", "spot_range", "spot_attenuation", "spot_angle"}
+
+
+# o material comum da Godot não tem arquivo de shader: os parâmetros que a praça usa, com o valor padrão do manual
+MATERIAL_COMUM = {
+    "albedo_color": {"tipo": "vec4", "cor": True, "padrao": [1.0, 1.0, 1.0, 1.0]},
+    "albedo_texture": {"tipo": "sampler2D", "cor": True, "padrao": None},
+    "normal_texture": {"tipo": "sampler2D", "cor": False, "padrao": None},
+    "metallic": {"tipo": "float", "cor": False, "padrao": 0.0},
+    "metallic_specular": {"tipo": "float", "cor": False, "padrao": 0.5},
+    "roughness": {"tipo": "float", "cor": False, "padrao": 1.0},
+}
 
 
 def valor(texto):
@@ -59,7 +71,7 @@ def blocos(caminho):
 
 
 def shaders(raiz):
-    saida = {}
+    saida = {"StandardMaterial3D": MATERIAL_COMUM}
     for nome in ("coals", "env_pbr", "flame", "ground", "lamp_glass", "light_cone", "sky", "skyline", "stained_glass", "window"):
         texto = (raiz / f"godot/shaders/{nome}.gdshader").read_text(encoding="utf-8")
         uniforms = {}
@@ -67,6 +79,11 @@ def shaders(raiz):
             uniforms[chave] = {"tipo": tipo, "cor": "source_color" in dicas, "padrao": valor(padrao) if padrao else None}
         saida[f"res://shaders/{nome}.gdshader"] = uniforms
     return saida
+
+
+def globais(raiz):
+    texto = (raiz / "godot/project.godot").read_text(encoding="utf-8").split("[shader_globals]")[1].split("\n[")[0]
+    return {chave: json.loads(conteudo)["value"] for chave, conteudo in re.findall(r"^(\w+)=(\{.*?^\})", texto, re.M | re.S)}
 
 
 def ambiente(raiz):
@@ -142,6 +159,7 @@ def gravar(nome, dados):
 if __name__ == "__main__":
     pacote = Path(sys.argv[1])
     gravar("shaders.json", shaders(pacote))
+    gravar("globais.json", globais(pacote))
     gravar("ambiente.json", ambiente(pacote))
     gravar("praca_extra.json", praca_extra(pacote))
     gravar("malhas.json", {g.stem: malha(g) for g in sorted((pacote / "malhas_praca").glob("*.glb"))})

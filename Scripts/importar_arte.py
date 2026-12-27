@@ -43,8 +43,7 @@ def tipo_da_textura(material, chave):
         return "normal"
     if chave == "arm_tex":
         return "mascara"
-    shader = "standard" if material["tipo"] == "StandardMaterial3D" else material["shader"].split("/")[-1].removesuffix(".gdshader")
-    return "cor" if mind_materiais.SHADERS[shader][chave]["cor"] else "dados"
+    return "cor" if mind_materiais.SHADERS[mind_materiais.shader_de(material)][chave]["cor"] else "dados"
 
 
 def importar(arquivos, opcoes=None):

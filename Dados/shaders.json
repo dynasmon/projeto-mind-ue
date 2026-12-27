@@ -1,4 +1,41 @@
 {
+ "StandardMaterial3D": {
+  "albedo_color": {
+   "cor": true,
+   "padrao": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tipo": "vec4"
+  },
+  "albedo_texture": {
+   "cor": true,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "metallic": {
+   "cor": false,
+   "padrao": 0.0,
+   "tipo": "float"
+  },
+  "metallic_specular": {
+   "cor": false,
+   "padrao": 0.5,
+   "tipo": "float"
+  },
+  "normal_texture": {
+   "cor": false,
+   "padrao": null,
+   "tipo": "sampler2D"
+  },
+  "roughness": {
+   "cor": false,
+   "padrao": 1.0,
+   "tipo": "float"
+  }
+ },
  "res://shaders/coals.gdshader": {
   "noise_tex": {
    "cor": false,

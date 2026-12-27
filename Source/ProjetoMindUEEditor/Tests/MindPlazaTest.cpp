@@ -15,11 +15,10 @@
 #include "GameFramework/PlayerStart.h"
 #include "Import/MindJson.h"
 #include "Materials/MaterialInterface.h"
-#include "Misc/AutomationTest.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "StaticMeshAttributes.h"
 #include "Tests/AutomationEditorCommon.h"
-#include "Tests/MindLeaves.h"
+#include "Tests/MindCheck.h"
 #include "World/MindDummySpawn.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -66,7 +65,7 @@ namespace
 	}
 
 	/** Compara o nível com praca.json e praca_extra.json, um objeto por vez. */
-	class FPlazaCheck
+	class FPlazaCheck : public FMindCheck
 	{
 	public:
 		explicit FPlazaCheck(const UWorld* World)
@@ -171,67 +170,15 @@ namespace
 			{
 				NumSkipped += HasNoPlace(Name, Key) ? More.Drop(Key) : 0;
 			}
-			for (FMindLeaves* Leaves : { &Data, &More })
-			{
-				NumValues += Leaves->NumTaken();
-				for (const FString& Problem : Leaves->Problems())
-				{
-					Fail(Problem);
-				}
-			}
+			Finish(Data);
+			Finish(More);
 		}
 
 		TMap<FString, AActor*> Actors;
 		TMap<FString, TSharedPtr<FJsonValue>> Objects;
 		TSharedPtr<FJsonObject> Extra;
-		TArray<FString> Errors;
-		int32 NumValues = 0;
-		int32 NumSkipped = 0;
 
 	private:
-		void Fail(const FString& Reason) { Errors.Add(Name + TEXT(": ") + Reason); }
-
-		void True(const FString& What, bool bValue)
-		{
-			if (!bValue)
-			{
-				Fail(What);
-			}
-		}
-
-		void Same(const FString& What, const FString& Actual, const FString& Expected)
-		{
-			if (Actual != Expected)
-			{
-				Fail(FString::Printf(TEXT("%s: %s, esperado %s"), *What, *Actual, *Expected));
-			}
-		}
-
-		void Near(const FString& What, double Actual, double Expected, double Tolerance)
-		{
-			if (!(FMath::Abs(Actual - Expected) <= Tolerance))
-			{
-				Fail(FString::Printf(TEXT("%s: %.6g, esperado %.6g"), *What, Actual, Expected));
-			}
-		}
-
-		void Near(const FString& What, const FVector& Actual, const FVector& Expected, double Tolerance)
-		{
-			if (!Actual.Equals(Expected, Tolerance))
-			{
-				Fail(FString::Printf(TEXT("%s: %s, esperado %s"), *What, *Actual.ToString(), *Expected.ToString()));
-			}
-		}
-
-		/** Componente por componente: comparar só o ângulo deixaria passar um quaternion fora do tamanho. */
-		void Near(const FString& What, const FQuat& Actual, const FQuat& Expected, double Tolerance)
-		{
-			if (!Actual.Equals(Expected, Tolerance))
-			{
-				Fail(FString::Printf(TEXT("%s: %s, esperado %s"), *What, *Actual.ToString(), *Expected.ToString()));
-			}
-		}
-
 		void Channels(const FLightingChannels& Actual, bool bFirst, bool bSecond)
 		{
 			True(TEXT("canais de luz"), bool(Actual.bChannel0) == bFirst && bool(Actual.bChannel1) == bSecond && !Actual.bChannel2);
@@ -556,7 +503,6 @@ namespace
 		TSharedPtr<FJsonObject> Reference;
 		TSharedPtr<FJsonObject> Soft;
 		TSharedPtr<FJsonObject> FogBoost;
-		FString Name;
 	};
 
 	/** Se o nível já está aberto, confere como ele está: abrir de novo jogaria fora o que alguém ainda não gravou. */
@@ -594,10 +540,7 @@ bool FMindPlazaObjectsTest::RunTest(const FString&)
 	{
 		TestTrue(Pair.Key + TEXT(" veio de praca.json ou do ambiente"), Check.Objects.Contains(Pair.Key) || Pair.Key.StartsWith(TEXT("Ambiente/")));
 	}
-	for (const FString& Error : Check.Errors)
-	{
-		AddError(Error);
-	}
+	Check.Report(*this);
 	AddInfo(FString::Printf(TEXT("%d valores conferidos, %d sem lugar no nível"), Check.NumValues, Check.NumSkipped));
 	return true;
 }
@@ -608,30 +551,12 @@ bool FMindPlazaSensitivityTest::RunTest(const FString&)
 {
 	FPlazaCheck Check(OpenPlaza(*this));
 	int32 Changed = 0;
-	const auto Try = [&](const FString& Object, bool bExtra)
-	{
-		const FMindLeaves Intact = bExtra ? Check.ExtraOf(Object) : Check.DataOf(Object);
-		for (const FString& Key : Intact.Keys())
-		{
-			if (bExtra && HasNoPlace(Object, Key))
-			{
-				continue;
-			}
-			FMindLeaves Wrong = Intact;
-			Wrong.Corrupt(Key);
-			Check.Errors.Reset();
-			Check.Check(bExtra ? Check.DataOf(Object) : Wrong, bExtra ? Wrong : Check.ExtraOf(Object));
-			if (Check.Errors.IsEmpty())
-			{
-				AddError(FString::Printf(TEXT("%s: trocar %s não foi percebido"), *Object, *Key));
-			}
-			++Changed;
-		}
-	};
 	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Check.Objects)
 	{
-		Try(Pair.Key, false);
-		Try(Pair.Key, true);
+		const FString& Object = Pair.Key;
+		const FMindLeaves Data = Check.DataOf(Object), More = Check.ExtraOf(Object);
+		Changed += Check.TryEachValue(*this, Object, Data, [&](const FMindLeaves& Wrong) { Check.Check(Wrong, More); }, [](const FString&) { return false; });
+		Changed += Check.TryEachValue(*this, Object, More, [&](const FMindLeaves& Wrong) { Check.Check(Data, Wrong); }, [&](const FString& Key) { return HasNoPlace(Object, Key); });
 	}
 	TestTrue(TEXT("trocou valores"), Changed > 6700);
 	AddInfo(FString::Printf(TEXT("%d valores trocados, um por vez"), Changed));
