@@ -27,22 +27,41 @@ namespace MindEffects
 	void Impact(UMindFx& Fx, const FVector& At, const FVector& Direction, EMindHitKind Kind, bool bStraw)
 	{
 		const bool bStrong = Kind == EMindHitKind::Heavy || Kind == EMindHitKind::Starter;
+		const bool bGun = Kind == EMindHitKind::Gun;
 		const TMap<EMindHitKind, FLinearColor>& Colors = MindData::Rules().Fx.Colors;
 		const FLinearColor* Own = Colors.Find(Kind);
 		const FLinearColor Tint = Own ? *Own : Colors[EMindHitKind::Normal];
-		Fx.Sprite({ TEXT("impact"), At, Tint, 35.0, bStrong ? 190.0 : 125.0, bStrong ? 0.16 : 0.12 });
-		Fx.Sprite({ TEXT("flare"), At, Tint, bStrong ? 90.0 : 50.0, bStrong ? 240.0 : 150.0, 0.14 });
-		Fx.Sprite({ TEXT("ring"), At, Tint, 20.0, bStrong ? 210.0 : 130.0, 0.24, 1.4 });
-		Fx.Burst(TEXT("sparks"), At, Lifted(Direction, 0.45), FLinearColor::White, bStrong ? 1.0 : 0.6);
+		Fx.Sprite({ TEXT("impact"), At, Tint, 35.0, bStrong ? 190.0 : bGun ? 75.0 : 125.0, bStrong ? 0.16 : 0.12 });
+		Fx.Sprite({ TEXT("flare"), At, Tint, bStrong ? 90.0 : 50.0, bStrong ? 240.0 : bGun ? 80.0 : 150.0, 0.14 });
+		if (!bGun)
+		{
+			Fx.Sprite({ TEXT("ring"), At, Tint, 20.0, bStrong ? 210.0 : 130.0, 0.24, 1.4 });
+		}
+		Fx.Burst(TEXT("sparks"), At, Lifted(Direction, 0.45), FLinearColor::White, bStrong ? 1.0 : bGun ? 0.35 : 0.6);
 		if (bStraw)
 		{
-			Fx.Burst(TEXT("straw"), At, Lifted(Direction, 0.7), Color(0.62, 0.47, 0.22), bStrong ? 1.0 : 0.55);
+			Fx.Burst(TEXT("straw"), At, Lifted(Direction, 0.7), Color(0.62, 0.47, 0.22), bStrong ? 1.0 : bGun ? 0.3 : 0.55);
 			if (bStrong)
 			{
 				Fx.Burst(TEXT("smoke"), At, Up, Color(0.75, 0.68, 0.58), 0.7);
 			}
 		}
 		Fx.Flash(At - Direction * 30.0, Tint, bStrong ? 5.0 : 2.5, bStrong ? 600.0 : 400.0, 0.16);
+	}
+
+	void Shot(UMindFx& Fx, const FVector& From, const FVector& To, const FVector* Normal)
+	{
+		const FLinearColor Trace = Hex(TEXT("ffe2a0"));
+		Fx.Beam(From, To, Trace, 1.8, 0.085);
+		Fx.Sprite({ TEXT("flare"), From, Hex(TEXT("ffc46a")), 35.0, 85.0, 0.055 });
+		Fx.Sprite({ TEXT("impact"), From, Hex(TEXT("ffb050")), 18.0, 50.0, 0.050 });
+		Fx.Flash(From, Hex(TEXT("ffb765")), 3.2, 550.0, 0.07);
+		if (Normal)
+		{
+			const FVector At = To + *Normal * 3.0;
+			Fx.Sprite({ TEXT("flare"), At, Trace, 20.0, 55.0, 0.09 });
+			Fx.Burst(TEXT("sparks"), At, Lifted(*Normal, 0.2), Hex(TEXT("ffcf80")), 0.4);
+		}
 	}
 
 	void Wound(UMindFx& Fx, const FVector& At, const FVector& Direction, const FVector& Ground, bool bStrong, double Amount)

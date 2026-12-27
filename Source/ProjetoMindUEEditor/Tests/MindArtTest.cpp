@@ -52,7 +52,7 @@ namespace
 	const TMap<FString, FString> Special = {
 		{ TEXT("eye"), TEXT("M_Eye") }, { TEXT("brow"), TEXT("M_HairCard") }, { TEXT("lash"), TEXT("M_HairCard") }, { TEXT("metal_dark"), TEXT("M_Metal") },
 		{ TEXT("casual"), TEXT("M_Cloth") }, { TEXT("suit"), TEXT("M_Cloth") }, { TEXT("coat"), TEXT("M_Cloth") },
-		{ TEXT("mon_gear"), TEXT("M_MonsterGear") }, { TEXT("dm_pal"), TEXT("M_DummyPalette") },
+		{ TEXT("mon_gear"), TEXT("M_MonsterGear") }, { TEXT("dm_pal"), TEXT("M_DummyPalette") }, { TEXT("portal_stone"), TEXT("M_PortalStone") },
 	};
 
 	/** Uniforms que não viram parâmetro: um escolhe o mestre, outro só serve ao antisserrilhado da Godot e o brilho alongado do cabelo já vem do modelo de luz. */
@@ -122,7 +122,11 @@ namespace
 				{
 					for (const TSharedPtr<FJsonValue>& Material : Part.Value->AsObject()->GetArrayField(TEXT("materiais")))
 					{
-						Worn.Add(Material->AsString());
+						// as formas das magias recebem o material só na hora
+						if (Material->AsString() != TEXT("fx_mesh"))
+						{
+							Worn.Add(Material->AsString());
+						}
 					}
 				}
 			}
@@ -297,6 +301,45 @@ namespace
 			Finish(Data);
 		}
 
+		/** As cores de uma classe de inimigo: pele tingida e pintada, olhos acesos. `Data` é a entrada dela em inimigos.json. */
+		void EnemyClass(const FString& Key, FMindLeaves Data)
+		{
+			const FString Model = Data.Text(TEXT("model"));
+			const FValue Tint = Read(Data, TEXT("tint"), TEXT("vec4"), false);
+			const FValue PaintColor = Read(Data, TEXT("paint_color"), TEXT("vec4"), true);
+			const FValue Eyes = Read(Data, TEXT("eye_color"), TEXT("vec4"), true);
+			const double Paint = Data.Number(TEXT("paint"));
+			for (const TCHAR* Slot : { Model.StartsWith(TEXT("ork")) ? TEXT("mon_orc") : TEXT("mon_goblin"), TEXT("mon_eye"), TEXT("mon_gear") })
+			{
+				Name = FString::Printf(TEXT("MI_%s_%s"), *Model, Slot);
+				const UMaterialInstanceConstant* Asset = FindMaterial<UMaterialInstanceConstant>(Name);
+				if (!Asset)
+				{
+					Fail(TEXT("não existe"));
+					continue;
+				}
+				Classes.Add(Name);
+				Same(TEXT("material de que ele parte"), GetNameSafe(Asset->Parent), FString(TEXT("MI_")) + Slot);
+				float Painted = 0.0f;
+				if (!Asset->GetScalarParameterValue(FName(TEXT("Paint")), Painted) || FString(Slot) == TEXT("mon_gear"))
+				{
+					FLinearColor Glow;
+					True(TEXT("tem a cor dos olhos"), Asset->GetVectorParameterValue(FName(TEXT("GlowColor")), Glow));
+					Near(TEXT("cor dos olhos"), Glow, Eyes.Vector, 1e-5);
+					continue;
+				}
+				// a cor da classe é multiplicada pela do material antes de virar linear, como no original
+				FMindLeaves Base = MaterialData(Slot);
+				FValue Skin = Read(Base, TEXT("parametros.tint"), TEXT("vec4"), false);
+				Near(TEXT("pintura"), Painted, Paint, 1e-5);
+				FLinearColor Actual;
+				Asset->GetVectorParameterValue(FName(TEXT("Tint")), Actual);
+				Near(TEXT("cor da pele"), Actual, MindUnits::Color(Skin.Vector * Tint.Vector), 1e-4);
+				Asset->GetVectorParameterValue(FName(TEXT("PaintColor")), Actual);
+				Near(TEXT("cor da pintura"), Actual, PaintColor.Vector, 1e-5);
+			}
+		}
+
 		/** Asset gerado que nenhum JSON pede mais. */
 		void Leftovers(const FString& Folder, const FString& Prefix, const TSet<FString>& Expected)
 		{
@@ -311,11 +354,14 @@ namespace
 		TSharedPtr<FJsonObject> Shaders = FMindJson::Load(TEXT("shaders.json"));
 		TSharedPtr<FJsonObject> Materials = FMindJson::Load(TEXT("materiais.json"));
 		TSharedPtr<FJsonObject> Globals = FMindJson::Load(TEXT("globais.json"));
+		TSharedPtr<FJsonObject> Enemies = FMindJson::Load(TEXT("inimigos.json"));
 		/** Materiais de praca.json, pelo nome curto. */
 		TSet<FString> Used;
 		/** Materiais dos personagens, das armas e dos bonecos. */
 		TSet<FString> Worn;
 		TSet<FString> Images;
+		/** Materiais das classes de inimigo já conferidos. */
+		TSet<FString> Classes;
 
 	private:
 		/** O que interessa de uma malha. Ler os vértices é lento, e o teste do teste confere cada malha dezenas de vezes. */
@@ -619,7 +665,7 @@ bool FMindPlazaMaterialsTest::RunTest(const FString&)
 	return true;
 }
 
-/** Os 23 materiais dos personagens, das armas e dos bonecos. */
+/** Os materiais dos personagens, das armas, dos bonecos e do portão, e os de cada classe de inimigo. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindCharacterMaterialsTest, "ProjetoMind.Personagens.Materiais", MindArtFlags)
 bool FMindCharacterMaterialsTest::RunTest(const FString&)
 {
@@ -630,10 +676,15 @@ bool FMindCharacterMaterialsTest::RunTest(const FString&)
 		Check.Material(Key, Check.MaterialData(Key));
 		Expected.Add(TEXT("MI_") + Key);
 	}
-	Check.Leftovers(CharacterFolder / TEXT("Materials"), TEXT("MI_"), Expected);
+	for (const FString& Key : KeysOf(*Check.Enemies))
+	{
+		Check.EnemyClass(Key, FMindLeaves(Check.Enemies->TryGetField(Key)));
+	}
+	TestEqual(TEXT("materiais das classes"), Check.Classes.Num(), 18);
+	Check.Leftovers(CharacterFolder / TEXT("Materials"), TEXT("MI_"), Expected.Union(Check.Classes));
 	Check.Leftovers(CharacterFolder / TEXT("Textures"), TEXT("T_"), Check.Images);
 	Check.Report(*this);
-	TestEqual(TEXT("materiais"), Expected.Num(), 23);
+	TestEqual(TEXT("materiais"), Expected.Num(), 25);
 	AddInfo(FString::Printf(TEXT("%d valores conferidos em %d texturas"), Check.NumValues, Check.Images.Num()));
 	return true;
 }

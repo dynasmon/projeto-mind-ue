@@ -3,15 +3,19 @@
 #include "Audio/MindAudio.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindDummy.h"
+#include "Combat/MindGuns.h"
+#include "Combat/MindRequiem.h"
 #include "Combat/MindTarget.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MindHitStop.h"
 #include "Core/MindMath.h"
+#include "Core/MindStage.h"
 #include "Data/MindEnemyData.h"
 #include "Data/MindWeaponData.h"
 #include "Enemies/MindEnemy.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Fx/MindCasings.h"
 #include "Fx/MindEffects.h"
 #include "Fx/MindFx.h"
 #include "GameFramework/PlayerController.h"
@@ -51,6 +55,15 @@ AMindCameraManager* UMindPresentation::Camera() const
 	return Player ? Cast<AMindCameraManager>(Player->PlayerCameraManager) : nullptr;
 }
 
+void UMindPresentation::Shake(double Trauma, double FovKick) const
+{
+	if (AMindCameraManager* View = Camera())
+	{
+		View->AddTrauma(Trauma);
+		View->KickFov(FovKick);
+	}
+}
+
 void UMindPresentation::Later(double Seconds, TFunction<void()> Do)
 {
 	FTimerHandle Unused;
@@ -70,6 +83,7 @@ void UMindPresentation::Follow(AMindHero& InHero)
 	Hero = &InHero;
 	FollowMovement();
 	FollowCombat();
+	FollowSpecial();
 	FollowLife();
 }
 
@@ -93,10 +107,8 @@ void UMindPresentation::FollowMovement()
 	{
 		Audio().PlayAt(TEXT("dash"), Hero->GetChest());
 		Wet(Hero->GetFeet(), 0.8);
-		if (AMindCameraManager* View = Camera())
-		{
-			View->KickFov(5.0);
-		}
+		UMindStage::Get(*GetWorld()).Rush();
+		Shake(0.0, 5.0);
 	});
 	Hero->OnAfterimage.AddWeakLambda(this, [this] { Fx().Ghost(Hero->Parts, MindEffects::Hex(TEXT("6ea8ff")), 0.26); });
 	Hero->OnLatched.AddWeakLambda(this, [this](const FVector&)
@@ -164,80 +176,153 @@ void UMindPresentation::FollowCombat()
 {
 	UMindCombat& Combat = Hero->Combat();
 	Combat.OnHit.AddUObject(this, &UMindPresentation::HandleHit);
+	Combat.OnAttackStarted.AddUObject(this, &UMindPresentation::HandleSwing);
+	Combat.OnAttackImpact.AddUObject(this, &UMindPresentation::HandleSwingImpact);
 	Combat.OnSkillDenied.AddWeakLambda(this, [this](EMindSkill) { Audio().Play(TEXT("denied")); });
+	Combat.OnSkillUsed.AddWeakLambda(this, [this](EMindSkill Skill) { Shake(0.0, Skill == EMindSkill::Barrage ? -3.0 : 0.0); });
 	Combat.OnWeaponDrawn.AddWeakLambda(this, [this](bool bOut) { Audio().PlayAt(bOut ? TEXT("draw") : TEXT("sheathe"), Hero->GetChest()); });
-	Combat.OnAttackStarted.AddWeakLambda(this, [this](const FMindAttack& Attack)
+	Hero->OnEquipped.AddWeakLambda(this, [this](const UMindWeaponData&) { Audio().Play(TEXT("ui_equip")); });
+	Hero->Guns().OnShot.AddUObject(this, &UMindPresentation::HandleShot);
+	GetWorld()->GetSubsystem<UMindCasings>()->OnLanded.AddWeakLambda(this, [this](const FVector& At) { Audio().PlayAt(TEXT("casing"), At); });
+}
+
+void UMindPresentation::HandleSwing(const FMindAttack& Attack)
+{
+	const FVector Chest = Hero->GetChest();
+	Audio().PlayAt(Hero->GetWeapon().SwingSfx, Chest, 0.0, Attack.Kind == EMindHitKind::Heavy ? 0.92 : 1.0);
+	if (Attack.Id == TEXT("starter") || Attack.Id == TEXT("spin") || Attack.Id == TEXT("launcher"))
 	{
-		const FVector Chest = Hero->GetChest();
-		Audio().PlayAt(Hero->GetWeapon().SwingSfx, Chest, 0.0, Attack.Kind == EMindHitKind::Heavy ? 0.92 : 1.0);
-		if (Attack.Id == TEXT("starter") || Attack.Id == TEXT("spin") || Attack.Id == TEXT("launcher"))
-		{
-			Audio().PlayAt(Attack.Id, Chest);
-		}
-		AMindCameraManager* View = Camera();
-		if (View && Attack.Id == TEXT("starter"))
-		{
-			View->KickFov(3.0);
-		}
-	});
-	Combat.OnAttackImpact.AddWeakLambda(this, [this](const FMindAttack& Attack)
+		Audio().PlayAt(Attack.Id, Chest);
+	}
+	if (Attack.Id == TEXT("starter"))
 	{
-		const FVector Feet = Hero->GetFeet();
-		const FVector Forward = Hero->GetActorForwardVector();
-		const FVector At = Feet + FVector(0.0, 0.0, SwingHeight);
-		const double Yaw = Hero->GetActorRotation().Yaw;
-		const double Radius = Hero->GetWeapon().ArcRadius * Attack.CrescentScale;
-		if (Attack.Id == TEXT("spin"))
-		{
-			// meia volta na inclinação: os arcos correm no sentido da lâmina
-			Fx().Crescent(At, Yaw, 185.7, Radius, MindEffects::Hex(TEXT("9ec5ff")), 0.30);
-			Fx().Crescent(At, Yaw + 180.0, 174.3, Radius * 1.08, MindEffects::Hex(TEXT("ff5a6f")), 0.34);
-			MindEffects::GroundSlam(Fx(), Feet, MindEffects::Hex(TEXT("7aa6ff")), 0.8);
-			if (AMindCameraManager* View = Camera())
-			{
-				View->AddTrauma(0.16);
-			}
-		}
-		else if (Attack.bCrescent || Attack.Id == TEXT("launcher"))
-		{
-			Fx().Crescent(At + Forward * (Attack.Id == TEXT("launcher") ? 30.0 : 25.0), Yaw, Attack.CrescentTilt, Radius, Attack.Color, Attack.Id == TEXT("launcher") ? 0.28 : 0.26);
-		}
-		if (Attack.Id == TEXT("launcher"))
-		{
-			Wet(Feet + Forward * 120.0, 1.0);
-		}
-		if (Attack.Id == TEXT("slash3") && Hero->Movement().IsMovingOnGround())
-		{
-			MindEffects::GroundSlam(Fx(), Feet + Forward * FMath::Min(Hero->GetWeapon().AttackRange * 0.62, 220.0), MindEffects::Color(0.75, 0.80, 1.0, 0.5), 0.45);
-		}
-	});
+		Shake(0.0, 3.0);
+	}
+}
+
+void UMindPresentation::HandleSwingImpact(const FMindAttack& Attack)
+{
+	const FVector Feet = Hero->GetFeet();
+	const FVector Forward = Hero->GetActorForwardVector();
+	const FVector At = Feet + FVector(0.0, 0.0, SwingHeight);
+	const double Yaw = Hero->GetActorRotation().Yaw;
+	const double Radius = Hero->GetWeapon().ArcRadius * Attack.CrescentScale;
+	if (Attack.Id == TEXT("wave"))
+	{
+		Audio().PlayAt(TEXT("wave"), At);
+		Shake(0.14);
+	}
+	else if (Attack.Id == TEXT("spin"))
+	{
+		// meia volta na inclinação: os arcos correm no sentido da lâmina
+		Fx().Crescent(At, Yaw, 185.7, Radius, MindEffects::Hex(TEXT("9ec5ff")), 0.30);
+		Fx().Crescent(At, Yaw + 180.0, 174.3, Radius * 1.08, MindEffects::Hex(TEXT("ff5a6f")), 0.34);
+		MindEffects::GroundSlam(Fx(), Feet, MindEffects::Hex(TEXT("7aa6ff")), 0.8);
+		Shake(0.16);
+	}
+	else if (Attack.Id == TEXT("launcher"))
+	{
+		Fx().Crescent(At + Forward * 30.0, Yaw, Attack.CrescentTilt, Radius, Attack.Color, 0.28);
+		Wet(Feet + Forward * 120.0, 1.0);
+	}
+	else if (Attack.bCrescent)
+	{
+		Fx().Crescent(At + Forward * 25.0, Yaw, Attack.CrescentTilt, Radius, Attack.Color, 0.26);
+	}
+	if (Attack.Id == TEXT("slash3") && Hero->Movement().IsMovingOnGround())
+	{
+		MindEffects::GroundSlam(Fx(), Feet + Forward * FMath::Min(Hero->GetWeapon().AttackRange * 0.62, 220.0), MindEffects::Color(0.75, 0.80, 1.0, 0.5), 0.45);
+	}
+}
+
+void UMindPresentation::HandleShot(int32 Side, const FVector& Muzzle, const FMindAim& Aim)
+{
+	MindEffects::Shot(Fx(), Muzzle, Aim.Point, Aim.bScenery ? &Aim.Normal : nullptr);
+	Audio().PlayAt(TEXT("shot"), Muzzle, 0.0, Side == 0 ? 1.0 : 1.06);
+	if (Aim.bScenery)
+	{
+		Audio().PlayAt(TEXT("ricochet"), Aim.Point);
+	}
+	const FVector Outward = Hero->GetActorRightVector() * (Side == 0 ? -1.0 : 1.0);
+	GetWorld()->GetSubsystem<UMindCasings>()->Drop(Muzzle - Hero->GetActorForwardVector() * 18.0,
+		Outward * FMath::FRandRange(120.0, 220.0) + FVector(0.0, 0.0, FMath::FRandRange(180.0, 280.0)) + Hero->GetVelocity() * 0.5);
+	Shake(0.055);
 }
 
 void UMindPresentation::HandleHit(const FMindHit& Hit)
 {
 	const AMindEnemy* Enemy = Cast<AMindEnemy>(Hit.Target->GetOwner());
 	const bool bStrong = Hit.Kind == EMindHitKind::Heavy || Hit.Kind == EMindHitKind::Starter;
-	MindEffects::Impact(Fx(), Hit.Point, Hit.Direction, Hit.Kind, !Enemy);
+	const bool bTick = Hit.Kind == EMindHitKind::Tick;
+	const bool bGun = Hit.Kind == EMindHitKind::Gun;
+	if (!bTick)
+	{
+		MindEffects::Impact(Fx(), Hit.Point, Hit.Direction, Hit.Kind, !Enemy);
+	}
+	else if (FMath::RandBool())
+	{
+		Fx().Sprite({ TEXT("flare"), Hit.Point, MindEffects::Hex(TEXT("ff5a6f")), 30.0, 90.0, 0.09 });
+	}
+	if (bStrong)
+	{
+		UMindStage::Get(*GetWorld()).Punch(1.0, MindEffects::Hex(Hit.Kind == EMindHitKind::Starter ? TEXT("7aa2ff") : TEXT("ff2f42")));
+	}
 	if (Enemy)
 	{
-		MindEffects::Wound(Fx(), Hit.Point, Hit.Direction, Enemy->GetFeet(), bStrong, 1.0);
-		Audio().PlayAt(bStrong ? TEXT("flesh_heavy") : TEXT("flesh_blade"), Hit.Point);
-		if (!Hit.bKilled && FMath::FRand() < 0.55)
+		MindEffects::Wound(Fx(), Hit.Point, Hit.Direction, Enemy->GetFeet(), bStrong, bTick || bGun ? 0.35 : 1.0);
+		Audio().PlayAt(bGun ? TEXT("flesh_gun") : bTick ? TEXT("flesh_light") : bStrong || Hero->GetWeapon().bHeavy ? TEXT("flesh_heavy") : TEXT("flesh_blade"), Hit.Point, bTick ? -5.0 : 0.0);
+		if (!Hit.bKilled && !bTick && FMath::FRand() < 0.55)
 		{
 			Audio().PlayAt(Voice(*Enemy, TEXT("hurt")), Hit.Target->GetTop());
 		}
 	}
-	else
+	else if (!bTick)
 	{
-		Audio().PlayAt(bStrong ? FName(TEXT("hit_heavy")) : Hero->GetWeapon().HitSfx, Hit.Point);
-		Audio().PlayAt(TEXT("straw"), Hit.Point, bStrong ? 0.0 : -3.0);
+		Audio().PlayAt(bGun ? FName(TEXT("hit_gun")) : bStrong ? FName(TEXT("hit_heavy")) : Hero->GetWeapon().HitSfx, Hit.Point);
+		if (!bGun)
+		{
+			Audio().PlayAt(TEXT("straw"), Hit.Point, bStrong ? 0.0 : -3.0);
+		}
 	}
-	GetWorld()->GetSubsystem<UMindHitStop>()->Stop(Hit.Hitstop);
-	if (AMindCameraManager* View = Camera())
+	// a queda de um chefe para o tempo por mais que um golpe
+	GetWorld()->GetSubsystem<UMindHitStop>()->Stop(Hit.bKilled && Enemy && Enemy->GetData().Threat >= 3 ? 0.15 : Hit.Hitstop);
+	Shake(FMath::Clamp(Hit.Shake * 2.1, 0.04, 0.5), Hit.bKilled ? -3.0 : 0.0);
+}
+
+void UMindPresentation::FollowSpecial()
+{
+	Hero->Combat().OnSpecialReady.AddWeakLambda(this, [this]
 	{
-		View->AddTrauma(FMath::Clamp(Hit.Shake * 2.1, 0.04, 0.5));
-		View->KickFov(Hit.bKilled ? -3.0 : 0.0);
-	}
+		Audio().Play(TEXT("special_ready"));
+		Fx().Burst(TEXT("mote"), Hero->GetChest(), FVector::UpVector, MindEffects::Hex(TEXT("ff2a40")), 1.0, 60.0);
+	});
+	Hero->Requiem().OnBeat.AddWeakLambda(this, [this](EMindRequiemBeat Beat, const FVector& From, const FVector& To)
+	{
+		Requiem.Handle(Fx(), *Hero, Beat, From, To);
+		switch (Beat)
+		{
+		case EMindRequiemBeat::Started:
+			Audio().Play(TEXT("requiem_start"));
+			Shake(0.0, 8.0);
+			break;
+		case EMindRequiemBeat::Vanished:
+			Audio().PlayAt(TEXT("requiem_vanish"), From);
+			break;
+		case EMindRequiemBeat::Cut:
+			Audio().PlayAt(TEXT("requiem_cut"), (From + To) / 2.0, 0.0, FMath::FRandRange(0.9, 1.15));
+			Shake(0.10);
+			break;
+		case EMindRequiemBeat::Sheathing:
+			Audio().Play(TEXT("requiem_end"));
+			break;
+		case EMindRequiemBeat::Click:
+			UMindStage::Get(*GetWorld()).Break();
+			Shake(0.8);
+			break;
+		default:
+			break;
+		}
+	});
 }
 
 void UMindPresentation::FollowLife()
@@ -247,9 +332,13 @@ void UMindPresentation::FollowLife()
 	{
 		Audio().Play(TEXT("evade"));
 		Fx().Shock({ Hero->GetChest(), 160.0, Hero->GetWeapon().Color, 1.6, 0.3 });
-		if (AMindCameraManager* View = Camera())
+		Shake(0.0, 4.0);
+	});
+	Hero->OnHealed.AddWeakLambda(this, [this](double Amount)
+	{
+		if (Amount >= 8.0)
 		{
-			View->KickFov(4.0);
+			Fx().Burst(TEXT("mote"), Hero->GetChest(), FVector::UpVector, MindEffects::Color(1.0, 0.25, 0.3), 0.7, 40.0);
 		}
 	});
 	Hero->OnDied.AddWeakLambda(this, [this]
@@ -257,10 +346,7 @@ void UMindPresentation::FollowLife()
 		Audio().PlayAt(TEXT("hero_death"), Hero->GetChest());
 		Audio().PlayAt(TEXT("player_hit_heavy"), Hero->GetChest());
 		Fx().Mark(EMindMark::Blood, Hero->GetFeet(), 160.0, MindEffects::Color(0.30, 0.01, 0.02), 14.0, 1.6);
-		if (AMindCameraManager* View = Camera())
-		{
-			View->AddTrauma(0.8);
-		}
+		Shake(0.8);
 	});
 }
 
@@ -276,10 +362,7 @@ void UMindPresentation::HandleHurt(const FMindHurt& Hurt)
 	{
 		GetWorld()->GetSubsystem<UMindHitStop>()->Stop(0.07);
 	}
-	if (AMindCameraManager* View = Camera())
-	{
-		View->AddTrauma(bStrong ? 0.62 : 0.30);
-	}
+	Shake(bStrong ? 0.62 : 0.30);
 }
 
 // --- alvos --------------------------------------------------------------------------------------
@@ -402,6 +485,8 @@ void UMindPresentation::Tick(float DeltaTime)
 	{
 		WetHero();
 		ScrapeStone();
+		Spells.Update(Fx(), *Hero);
+		Requiem.Update(Fx(), GetWorld()->GetTimeSeconds());
 	}
 }
 

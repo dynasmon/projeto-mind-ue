@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Fx/MindRequiemView.h"
+#include "Fx/MindSpellView.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "MindPresentation.generated.h"
 
@@ -9,6 +11,8 @@ class AMindEnemy;
 class AMindHero;
 class UMindAudio;
 class UMindFx;
+struct FMindAim;
+struct FMindAttack;
 struct FMindHit;
 struct FMindHurt;
 
@@ -35,11 +39,15 @@ public:
 private:
 	void FollowMovement();
 	void FollowCombat();
+	void FollowSpecial();
 	void FollowLife();
 
 	void HandleStep(const FVector& At);
 	void HandleLanding(double Impact);
+	void HandleSwing(const FMindAttack& Attack);
+	void HandleSwingImpact(const FMindAttack& Attack);
 	void HandleHit(const FMindHit& Hit);
+	void HandleShot(int32 Side, const FVector& Muzzle, const FMindAim& Aim);
 	void HandleHurt(const FMindHurt& Hurt);
 	/** Pé, corpo ou lâmina na água: respingo e ondas nas poças. */
 	void Wet(const FVector& At, double Strength);
@@ -51,11 +59,16 @@ private:
 	UMindFx& Fx() const;
 	UMindAudio& Audio() const;
 	AMindCameraManager* Camera() const;
+	/** Tremor e soco no campo de visão, se houver câmera. */
+	void Shake(double Trauma, double FovKick = 0.0) const;
 	/** Daqui a tantos segundos do jogo, se este mundo ainda existir. */
 	void Later(double Seconds, TFunction<void()> Do);
 
 	UPROPERTY(Transient)
 	TObjectPtr<AMindHero> Hero;
+
+	FMindSpellView Spells;
+	FMindRequiemView Requiem;
 
 	/** Ponta da lâmina no quadro anterior. */
 	FVector LastTip = FVector::ZeroVector;

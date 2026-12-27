@@ -15,7 +15,8 @@ class FJsonObject;
  *   {"t": 0, "olhar": [guinada, altura]}           vira a câmera; com "em": segundos, vira aos poucos
  *   {"t": 0, "vista": [x, y, z, guinada, altura, campo]}   câmera livre; [] volta para a do herói
  *   {"t": 1, "andar": [frente, direita], "correr": true}
- *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, agachar, chamar, curar, relampago
+ *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, rajada, onda, requiem (já com os pontos), atirar e parar
+ *                                                  (o gatilho fica preso), trocar (de espada), agachar, chamar, curar, relampago
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}
  *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro
  *   {"t": 2, "eixos": {"Gamepad_LeftY": 1}}        direcionais e gatilhos do controle; ficam assim até mudar

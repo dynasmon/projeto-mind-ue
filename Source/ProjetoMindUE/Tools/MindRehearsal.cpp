@@ -4,6 +4,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/MindCombat.h"
+#include "Combat/MindGuns.h"
 #include "Combat/MindTarget.h"
 #include "Core/MindLoading.h"
 #include "Core/MindMath.h"
@@ -107,6 +108,12 @@ void UMindRehearsal::Do(const FString& What)
 		{ TEXT("atacar"), [&] { Hero.Combat().PressAttack(); } },
 		{ TEXT("lancar"), [&] { Hero.Combat().PressSkill(EMindSkill::Launcher); } },
 		{ TEXT("girar"), [&] { Hero.Combat().PressSkill(EMindSkill::Spin); } },
+		{ TEXT("rajada"), [&] { Hero.Combat().PressSkill(EMindSkill::Barrage); } },
+		{ TEXT("onda"), [&] { Hero.Combat().PressSkill(EMindSkill::Wave); } },
+		{ TEXT("requiem"), [&] { Hero.Combat().AddPoints(1000.0); Hero.Combat().PressSkill(EMindSkill::Special); } },
+		{ TEXT("atirar"), [&] { Hero.Guns().bTrigger = true; } },
+		{ TEXT("parar"), [&] { Hero.Guns().bTrigger = false; } },
+		{ TEXT("trocar"), [&] { Hero.CycleWeapon(1); } },
 		{ TEXT("agachar"), [&] { Hero.Movement().ToggleCrouch(); } },
 		{ TEXT("curar"), [&] { Hero.Heal(1000.0); } },
 		{ TEXT("relampago"), [&] { GetWorld()->GetSubsystem<UMindWeather>()->Strike(); } },

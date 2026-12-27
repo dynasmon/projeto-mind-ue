@@ -13,6 +13,8 @@ namespace MindEffects
 
 	/** A lâmina acerta. `bStraw`: o alvo é um boneco de palha, e não carne. */
 	void Impact(UMindFx& Fx, const FVector& At, const FVector& Direction, EMindHitKind Kind, bool bStraw);
+	/** Um tiro, do cano até onde ele para. `Normal`: a da pedra atingida; nula se acertou um corpo ou nada. */
+	void Shot(UMindFx& Fx, const FVector& From, const FVector& To, const FVector* Normal);
 	/** Sangue que voa e, nos golpes fortes, mancha o chão. */
 	void Wound(UMindFx& Fx, const FVector& At, const FVector& Direction, const FVector& Ground, bool bStrong, double Amount);
 	void GroundSlam(UMindFx& Fx, const FVector& At, const FLinearColor& Tint, double Power);

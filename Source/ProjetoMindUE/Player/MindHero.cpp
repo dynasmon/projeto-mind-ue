@@ -237,13 +237,13 @@ FTransform AMindHero::GetBlade() const
 void AMindHero::GetAim(FVector& Origin, FVector& Direction) const
 {
 	const APlayerController* Player = Cast<APlayerController>(GetController());
-	if (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->GetCameraCacheTime() > 0.0f)
+	if (Player && Player->PlayerCameraManager && Player->GetViewTarget() == this && Player->PlayerCameraManager->GetCameraCacheTime() > 0.0f)
 	{
 		Origin = Player->PlayerCameraManager->GetCameraLocation();
 		Direction = Player->PlayerCameraManager->GetCameraRotation().Vector();
 		return;
 	}
-	// sem câmera, como nos testes: o lugar em que ela estaria
+	// sem a câmera dele, como nos testes: o lugar em que ela estaria
 	Direction = View.Vector();
 	Origin = GetFeet() + FVector(0.0, 0.0, 172.0) + FRotator(0.0, View.Yaw, 0.0).RotateVector(FVector(0.0, 55.0, 0.0)) - Direction * 430.0;
 }

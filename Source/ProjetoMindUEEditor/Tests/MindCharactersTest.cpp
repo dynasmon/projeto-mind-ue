@@ -29,10 +29,21 @@ namespace
 		{ TEXT("hero"), TEXT("Hero/Meshes"), TEXT("SK_"), TEXT("Hero") },
 		{ TEXT("hero_anims"), TEXT("Hero/Animations"), TEXT("A_"), TEXT("Hero") },
 		{ TEXT("goblin_ladino"), TEXT("Goblin/Meshes"), TEXT("SK_"), TEXT("Goblin") },
+		{ TEXT("goblin_lanceiro"), TEXT("Goblin/Meshes"), TEXT("SK_"), TEXT("Goblin") },
+		{ TEXT("goblin_xama"), TEXT("Goblin/Meshes"), TEXT("SK_"), TEXT("Goblin") },
 		{ TEXT("goblin_anims"), TEXT("Goblin/Animations"), TEXT("A_"), TEXT("Goblin") },
+		{ TEXT("ork_berserker"), TEXT("Ork/Meshes"), TEXT("SK_"), TEXT("Ork") },
+		{ TEXT("ork_bruto"), TEXT("Ork/Meshes"), TEXT("SK_"), TEXT("Ork") },
+		{ TEXT("ork_chefe"), TEXT("Ork/Meshes"), TEXT("SK_"), TEXT("Ork") },
+		{ TEXT("orc_anims"), TEXT("Ork/Animations"), TEXT("A_"), TEXT("Ork") },
 		{ TEXT("weapons"), TEXT("Weapons"), TEXT("SM_"), TEXT("Weapons") },
 		{ TEXT("dummies"), TEXT("Dummies"), TEXT("SM_"), TEXT("Dummies") },
+		{ TEXT("portal"), TEXT("Portal"), TEXT("SM_"), TEXT("Portal") },
+		{ TEXT("shapes"), TEXT("Shapes"), TEXT("SM_"), TEXT("Shapes") },
 	};
+
+	/** As formas das magias recebem o material de cada magia só na hora. */
+	const FString Bare = TEXT("fx_mesh");
 
 	/** Compara as malhas, os ossos e os clipes importados com personagens.json, medido nos arquivos originais. */
 	class FCharacterCheck : public FMindCheck
@@ -76,7 +87,9 @@ namespace
 				for (; Data.Has(FString::Printf(TEXT("%s.materiais.%d"), *Path, Count)); ++Count)
 				{
 					const FString Material = Data.Text(FString::Printf(TEXT("%s.materiais.%d"), *Path, Count));
-					True(TEXT("material ") + Material, Actual->Materials.Contains(TEXT("MI_") + Material));
+					// cada classe de inimigo tem as cores dela
+					const FString Asset = Enemies->HasField(Model.Key) ? FString::Printf(TEXT("MI_%s_%s"), Model.Key, *Material) : TEXT("MI_") + Material;
+					True(TEXT("material ") + Material, Material == Bare || Actual->Materials.Contains(Asset));
 				}
 				Near(TEXT("quantidade de materiais"), Actual->Materials.Num(), Count, 0.0);
 			}
@@ -128,20 +141,41 @@ namespace
 		}
 
 		/** Asset que nenhum arquivo do original pede. */
-		void Leftovers(const FModel& Model)
+		void Leftovers()
 		{
-			Name = Model.Folder;
-			const FJsonObject& Source = *Json->GetObjectField(Model.Key);
-			const bool bClips = !Source.GetObjectField(TEXT("clipes"))->Values.IsEmpty();
-			const TSharedPtr<FJsonObject> Known = Source.GetObjectField(bClips ? TEXT("clipes") : TEXT("partes"));
-			for (const FString& Asset : MindAssets::NamesIn(FString(TEXT("/Game/Mind/Characters/")) + Model.Folder))
+			// a guarda de duas mãos nasce no script de importação, como nascia em godot/tools/post_import.gd
+			TSet<FString> Known = { TEXT("A_idle_two_hand") };
+			TSet<FString> Folders;
+			for (const FModel& Model : Models)
 			{
-				// a guarda de duas mãos nasce no script de importação, como nascia em godot/tools/post_import.gd
-				True(TEXT("sobra ") + Asset, Asset == TEXT("A_idle_two_hand") || Known->HasField(Asset.RightChop(FCString::Strlen(Model.Prefix))));
+				Folders.Add(Model.Folder);
+				const FJsonObject& Source = *Json->GetObjectField(Model.Key);
+				for (const TCHAR* Field : { TEXT("clipes"), TEXT("partes") })
+				{
+					for (const auto& Item : Source.GetObjectField(Field)->Values)
+					{
+						const FString Asset = Model.Prefix + FString(*Item.Key);
+						Known.Add(Asset);
+						if (Enemies->HasField(Model.Key))
+						{
+							// o corpo de quem cai: Enemies/MindRagdoll
+							Known.Add(Asset + TEXT("_PhysicsAsset"));
+						}
+					}
+				}
+			}
+			for (const FString& Folder : Folders)
+			{
+				Name = Folder;
+				for (const FString& Asset : MindAssets::NamesIn(TEXT("/Game/Mind/Characters/") + Folder))
+				{
+					True(TEXT("sobra ") + Asset, Known.Contains(Asset));
+				}
 			}
 		}
 
 		TSharedPtr<FJsonObject> Json = FMindJson::Load(TEXT("personagens.json"));
+		TSharedPtr<FJsonObject> Enemies = FMindJson::Load(TEXT("inimigos.json"));
 
 	private:
 		struct FFacts
@@ -192,7 +226,7 @@ namespace
 	};
 }
 
-/** Herói, goblin, armas e bonecos: partes, ossos na pose de descanso e clipes. */
+/** Herói, inimigos, armas, bonecos e portão: partes, ossos na pose de descanso e clipes. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindCharacterModelsTest, "ProjetoMind.Personagens.Modelos", MindCharacterFlags)
 bool FMindCharacterModelsTest::RunTest(const FString&)
 {
@@ -200,8 +234,8 @@ bool FMindCharacterModelsTest::RunTest(const FString&)
 	for (const FModel& Model : Models)
 	{
 		Check.Check(Model, Check.ModelData(Model));
-		Check.Leftovers(Model);
 	}
+	Check.Leftovers();
 	Check.Report(*this);
 	AddInfo(FString::Printf(TEXT("%d valores conferidos"), Check.NumValues));
 	return true;

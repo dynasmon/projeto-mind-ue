@@ -7,7 +7,12 @@
 namespace MindLighting
 {
 	/** Recebe as luzes da praça e as dos personagens. */
-	inline void MarkCharacter(UPrimitiveComponent& Part) { Part.SetLightingChannels(true, false, true); }
+	inline void MarkCharacter(UPrimitiveComponent& Part)
+	{
+		Part.SetLightingChannels(true, false, true);
+		// selos e rachaduras são do chão: sem isto, pintariam listras em quem está sobre eles
+		Part.SetReceivesDecals(false);
+	}
 
 	/** Só ilumina personagens. */
 	inline void MarkCharacterLight(ULightComponent& Light)
