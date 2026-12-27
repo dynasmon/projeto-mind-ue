@@ -1,6 +1,7 @@
 #include "Core/MindGameMode.h"
 
 #include "Combat/MindDummy.h"
+#include "Core/MindLoading.h"
 #include "Core/MindPresentation.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -46,7 +47,9 @@ void AMindGameMode::StartPlay()
 		Hero->OnDied.AddUObject(this, &AMindGameMode::HandleHeroDied);
 		Start = Hero->GetFeet();
 	}
-	Presentation.StartAmbience();
+	UMindLoading& Loading = *GetWorld()->GetSubsystem<UMindLoading>();
+	Loading.OnOver.AddUObject(&Presentation, &UMindPresentation::StartAmbience);
+	Loading.Begin();
 }
 
 /** Sem a tela de resultado, que é da Fase 7: a luta termina e o herói volta ao começo. */

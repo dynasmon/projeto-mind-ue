@@ -1,9 +1,11 @@
 #include "Tools/MindRehearsal.h"
 
+#include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindTarget.h"
+#include "Core/MindLoading.h"
 #include "Core/MindMath.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
@@ -11,10 +13,13 @@
 #include "Dom/JsonValue.h"
 #include "DynamicRHI.h"
 #include "Enemies/MindEnemy.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "Horde/MindSkirmish.h"
+#include "InputKeyEventArgs.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -71,6 +76,11 @@ void UMindRehearsal::OnWorldBeginPlay(UWorld& World)
 		FPlatformMisc::RequestExit(false);
 		return;
 	}
+	Json->TryGetBoolField(TEXT("teclado"), bKeyboard);
+	if (Json->HasField(TEXT("abertura")))
+	{
+		Openings = Numbers(*Json, TEXT("abertura"));
+	}
 	Folder = FPaths::ConvertRelativePathToFull(Json->HasField(TEXT("saida")) ? Json->GetStringField(TEXT("saida")) : FPaths::ProjectSavedDir() / TEXT("Ensaios"));
 	for (const TSharedPtr<FJsonValue>& Step : Json->GetArrayField(TEXT("cena")))
 	{
@@ -109,6 +119,12 @@ void UMindRehearsal::Do(const FString& What)
 	{
 		UE_LOGF(LogMind, Error, "Ensaio: não sei fazer '%ls'", *What);
 	}
+}
+
+void UMindRehearsal::Press(const FString& Key, EInputEvent Event) const
+{
+	UGameViewportClient& View = *GetWorld()->GetGameViewport();
+	View.InputKey(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), FKey(*Key), Event, FPlatformTime::Cycles64()));
 }
 
 void UMindRehearsal::Play(const FJsonObject& Step)
@@ -158,6 +174,24 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 	if (Step.HasField(TEXT("faz")))
 	{
 		Do(Step.GetStringField(TEXT("faz")));
+	}
+	if (Step.HasField(TEXT("aperta")))
+	{
+		Press(Step.GetStringField(TEXT("aperta")), IE_Pressed);
+	}
+	if (Step.HasField(TEXT("solta")))
+	{
+		Press(Step.GetStringField(TEXT("solta")), IE_Released);
+	}
+	if (Step.HasField(TEXT("mouse")))
+	{
+		const TArray<double> Way = Numbers(Step, TEXT("mouse"));
+		Mouse = FVector2D(Way[0], Way[1]);
+	}
+	if (Step.HasField(TEXT("gravar")))
+	{
+		bRecording = true;
+		UAudioMixerBlueprintLibrary::StartRecordingOutput(this, 60.0f);
 	}
 	if (Step.HasField(TEXT("goblins")))
 	{
@@ -215,9 +249,22 @@ void UMindRehearsal::Finish()
 	{
 		Table += FString::Printf(TEXT("%.4f;%s;%.3f;%.3f;%.3f;%.3f;%.1f;%.1f;%.1f;%.0f\n"), F.Time, *F.Part, F.Frame, F.Game, F.Render, F.Gpu, F.Hero.X, F.Hero.Y, F.Hero.Z, F.Nearest);
 	}
+	if (bRecording)
+	{
+		UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, TEXT("som"), Folder);
+	}
 	FFileHelper::SaveStringToFile(Table, *(Folder / TEXT("quadros.csv")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	Steps.Reset();
 	FPlatformMisc::RequestExit(false);
+}
+
+void UMindRehearsal::WatchOpening()
+{
+	OpeningTime += FApp::GetDeltaTime();
+	if (Openings.IsValidIndex(Opened) && Openings[Opened] <= OpeningTime)
+	{
+		FScreenshotRequest::RequestScreenshot(Folder / FString::Printf(TEXT("abertura_%d.png"), Opened++), true, false);
+	}
 }
 
 void UMindRehearsal::Tick(float DeltaTime)
@@ -226,6 +273,11 @@ void UMindRehearsal::Tick(float DeltaTime)
 	AMindHero* Hero = GetHero();
 	if (Steps.IsEmpty() || !Hero)
 	{
+		return;
+	}
+	if (!GetWorld()->GetSubsystem<UMindLoading>()->IsOver())
+	{
+		WatchOpening();
 		return;
 	}
 #if WITH_EDITOR
@@ -242,7 +294,7 @@ void UMindRehearsal::Tick(float DeltaTime)
 		if (Wait-- == SettleFrames && Steps[0]->HasField(TEXT("lugar")))
 		{
 			Play(*Steps[0]);
-			GetWorld()->GetFirstPlayerController()->SetActorTickEnabled(false);
+			GetWorld()->GetFirstPlayerController()->SetActorTickEnabled(bKeyboard);
 		}
 		return;
 	}
@@ -254,12 +306,27 @@ void UMindRehearsal::Tick(float DeltaTime)
 	{
 		return;
 	}
-	const double K = LookTime > 0.0 ? MindMath::SmoothStep(0.0, LookTime, Clock - LookStart) : 1.0;
-	Hero->View = LookTime > 0.0 ? LookFrom + (LookTo - LookFrom).GetNormalized() * K : LookTo;
-	Hero->Movement().WishDir = FRotator(0.0, Hero->View.Yaw, 0.0).RotateVector(FVector(Walk.X, Walk.Y, 0.0));
-	Hero->Movement().bWishRun = bRun;
+	if (bKeyboard)
+	{
+		UGameViewportClient& View = *GetWorld()->GetGameViewport();
+		for (const auto& [Axis, Amount] : { TTuple<FKey, double>(EKeys::MouseX, Mouse.X), TTuple<FKey, double>(EKeys::MouseY, Mouse.Y) })
+		{
+			if (Amount != 0.0)
+			{
+				View.InputAxis(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, Amount, DeltaTime, 1, FPlatformTime::Cycles64()));
+			}
+		}
+	}
+	else
+	{
+		const double K = LookTime > 0.0 ? MindMath::SmoothStep(0.0, LookTime, Clock - LookStart) : 1.0;
+		Hero->View = LookTime > 0.0 ? LookFrom + (LookTo - LookFrom).GetNormalized() * K : LookTo;
+		Hero->Movement().WishDir = FRotator(0.0, Hero->View.Yaw, 0.0).RotateVector(FVector(Walk.X, Walk.Y, 0.0));
+		Hero->Movement().bWishRun = bRun;
+	}
 	Record();
-	Clock += DeltaTime;
+	// na pausa o tempo do jogo para, mas o roteiro continua
+	Clock += GetWorld()->IsPaused() ? FApp::GetDeltaTime() : DeltaTime;
 }
 
 TStatId UMindRehearsal::GetStatId() const

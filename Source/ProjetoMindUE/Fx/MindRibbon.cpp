@@ -1,9 +1,11 @@
 #include "Fx/MindRibbon.h"
 
 #include "Engine/Engine.h"
+#include "LocalVertexFactory.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialRelevance.h"
 #include "Materials/MaterialRenderProxy.h"
+#include "PSOPrecacheMaterial.h"
 #include "PrimitiveSceneProxy.h"
 #include "SceneManagement.h"
 #include "SceneInterface.h"
@@ -102,6 +104,18 @@ FPrimitiveSceneProxy* UMindRibbon::CreateSceneProxy()
 FBoxSphereBounds UMindRibbon::CalcBounds(const FTransform& LocalToWorld) const
 {
 	return Box.IsValid ? FBoxSphereBounds(Box) : FBoxSphereBounds(ForceInit);
+}
+
+void UMindRibbon::CollectPSOPrecacheData(const FPSOPrecacheParams& Base, FMaterialInterfacePSOPrecacheParamsList& Out)
+{
+	if (Material)
+	{
+		FMaterialInterfacePSOPrecacheParams& Request = Out.AddDefaulted_GetRef();
+		Request.PSOPrecacheParams = Base;
+		Request.MaterialInterface = Material;
+		// a mesma fábrica de vértices que o FDynamicMeshBuilder usa
+		Request.VertexFactoryDataList.Add(&FLocalVertexFactory::StaticType);
+	}
 }
 
 void UMindRibbon::GetUsedMaterials(TArray<UMaterialInterface*>& Out, bool bGetDebugMaterials) const

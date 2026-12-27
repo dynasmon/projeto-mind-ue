@@ -2,6 +2,8 @@
 
 #include "Combat/MindCombat.h"
 #include "Core/MindHitStop.h"
+#include "Core/MindLoading.h"
+#include "Core/MindVideo.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
 #include "Engine/LocalPlayer.h"
@@ -9,7 +11,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
-#include "GameFramework/GameUserSettings.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Horde/MindSkirmish.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -17,6 +19,7 @@
 #include "Player/MindHero.h"
 #include "Player/MindHeroAnim.h"
 #include "Player/MindHeroMovement.h"
+#include "Tools/MindRehearsal.h"
 
 namespace
 {
@@ -46,6 +49,20 @@ void AMindPlayerController::BeginPlay()
 	}
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
+	MindVideo::Start();
+	// no editor e nos ensaios a janela perde o foco a toda hora
+	if (FSlateApplication::IsInitialized() && !GetWorld()->IsPlayInEditor() && !GetWorld()->GetSubsystem<UMindRehearsal>())
+	{
+		FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(this, &AMindPlayerController::HandleFocus);
+	}
+}
+
+void AMindPlayerController::HandleFocus(bool bActive)
+{
+	if (!bActive && !IsPaused())
+	{
+		TogglePause();
+	}
 }
 
 void AMindPlayerController::SetupInputComponent()
@@ -67,13 +84,14 @@ void AMindPlayerController::SetupInputComponent()
 	Press(TEXT("Attack"), WithHero([](AMindHero& Hero) { Hero.Combat().PressAttack(); }));
 	Press(TEXT("Skill1"), WithHero([](AMindHero& Hero) { Hero.Combat().PressSkill(EMindSkill::Launcher); }));
 	Press(TEXT("Skill2"), WithHero([](AMindHero& Hero) { Hero.Combat().PressSkill(EMindSkill::Spin); }));
-	Press(TEXT("CrouchToggle"), WithHero([](AMindHero& Hero) { Hero.Movement().ToggleCrouch(); }));
+	Press(TEXT("CrouchToggle"), WithHero([](AMindHero& Hero) { if (Hero.bControlEnabled) { Hero.Movement().ToggleCrouch(); } }));
 	Press(TEXT("FootIk"), WithHero([](AMindHero& Hero) { Hero.Anim()->bFootIk = !Hero.Anim()->bFootIk; }));
 	Press(TEXT("ToggleFps"), [this] { bShowFps = !bShowFps; }, true);
 	Press(TEXT("ToggleHud"), [this] { bShowHud = !bShowHud; }, true);
-	Press(TEXT("ToggleFullscreen"), [this] { ToggleFullscreen(); }, true);
+	Press(TEXT("ToggleFullscreen"), [] { MindVideo::ToggleFullscreen(); }, true);
 	Press(TEXT("Pause"), [this] { TogglePause(); }, true);
 	InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &AMindPlayerController::ToggleHelp);
+	InputComponent->BindKey(EKeys::F4, IE_Pressed, this, &AMindPlayerController::ToggleLightImage);
 	// provisório: as ondas e os portais entram na Fase 4
 	InputComponent->BindKey(EKeys::G, IE_Pressed, this, &AMindPlayerController::CallGoblins);
 }
@@ -124,7 +142,7 @@ void AMindPlayerController::Move(AMindHero& Hero)
 void AMindPlayerController::CallGoblins()
 {
 	const AMindHero* Hero = GetHero();
-	if (Hero && Hero->IsAlive())
+	if (Hero && Hero->IsAlive() && Hero->bControlEnabled)
 	{
 		GetWorld()->GetSubsystem<UMindSkirmish>()->Toggle();
 	}
@@ -132,6 +150,10 @@ void AMindPlayerController::CallGoblins()
 
 void AMindPlayerController::TogglePause()
 {
+	if (!GetWorld()->GetSubsystem<UMindLoading>()->IsOver())
+	{
+		return;
+	}
 	SetPause(!IsPaused());
 	const bool bPaused = IsPaused();
 	SetShowMouseCursor(bPaused);
@@ -145,14 +167,7 @@ void AMindPlayerController::TogglePause()
 	}
 }
 
-void AMindPlayerController::ToggleFullscreen()
+void AMindPlayerController::ToggleLightImage()
 {
-	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
-	{
-		const bool bWindowed = Settings->GetFullscreenMode() == EWindowMode::Windowed;
-		Settings->SetFullscreenMode(bWindowed ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
-		Settings->SetScreenResolution(bWindowed ? Settings->GetDesktopResolution() : FIntPoint(1600, 900));
-		Settings->ApplyResolutionSettings(false);
-		Settings->SaveSettings();
-	}
+	MindVideo::ToggleLightImage();
 }

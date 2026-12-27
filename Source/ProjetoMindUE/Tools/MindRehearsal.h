@@ -17,7 +17,13 @@ class FJsonObject;
  *   {"t": 1, "andar": [frente, direita], "correr": true}
  *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, agachar, chamar, curar, relampago
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}
+ *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro
+ *   {"t": 0, "gravar": true}                       grava em som.wav o que sai nas caixas, até o fim
  *   {"t": 3, "foto": "nome"}   {"t": 3, "comando": "stat gpu"}   {"t": 4, "medir": "trecho"}   {"t": 9, "fim": true}
+ *
+ * Ao lado de `cena`:
+ *   "teclado": true                                quem manda no herói é a entrada (`aperta`, `solta` e `mouse`), como numa partida
+ *   "abertura": [0.5, 3]                           fotografa a tela de carregamento nestes segundos: abertura_0.png, abertura_1.png
  */
 UCLASS()
 class UMindRehearsal : public UTickableWorldSubsystem
@@ -28,6 +34,8 @@ public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void OnWorldBeginPlay(UWorld& World) override;
 	virtual void Tick(float DeltaTime) override;
+	/** O roteiro também aperta a pausa, e precisa sair dela. */
+	virtual bool IsTickableWhenPaused() const override { return true; }
 	virtual TStatId GetStatId() const override;
 
 private:
@@ -35,6 +43,9 @@ private:
 	void Do(const FString& What);
 	void Record();
 	void Finish();
+	/** A tela de carregamento ainda cobre tudo: o tempo do roteiro não começou. */
+	void WatchOpening();
+	void Press(const FString& Key, EInputEvent Event) const;
 	AMindHero* GetHero() const;
 
 	struct FFrame
@@ -52,9 +63,17 @@ private:
 
 	TArray<TSharedPtr<FJsonObject>> Steps;
 	TArray<FFrame> Frames;
+	/** Segundos em que a tela de carregamento é fotografada, e quantas fotos já saíram. */
+	TArray<double> Openings;
+	int32 Opened = 0;
+	double OpeningTime = 0.0;
 	FString Folder;
 	FString Part;
 	int32 Next = 0;
+	bool bKeyboard = false;
+	bool bRecording = false;
+	/** Quanto o mouse anda por quadro. */
+	FVector2D Mouse = FVector2D::ZeroVector;
 	double Clock = 0.0;
 	/** Quadros até a cena estar pronta: materiais compilados e luz assentada. */
 	int32 Wait = 0;

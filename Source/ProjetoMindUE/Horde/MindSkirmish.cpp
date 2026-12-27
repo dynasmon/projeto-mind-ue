@@ -46,6 +46,46 @@ AMindHero* UMindSkirmish::GetHero() const
 	return First ? *First : nullptr;
 }
 
+AMindEnemy* UMindSkirmish::Make(const UMindEnemyData& Data, const FVector& Feet)
+{
+	const FTransform Place(FVector(Feet.X, Feet.Y, Feet.Z + Data.Tall / 2.0));
+	AMindEnemy* Enemy = GetWorld()->SpawnActorDeferred<AMindEnemy>(AMindEnemy::StaticClass(), Place, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	Enemy->Setup(Data);
+	Enemy->FinishSpawning(Place);
+	Enemy->OnDied.AddLambda([this](AMindEnemy& Fallen) { Living.RemoveSingleSwap(&Fallen); });
+	Enemy->OnVanished.AddLambda([this](AMindEnemy& Gone) { Resting.AddUnique(&Gone); });
+	OnJoined.Broadcast(*Enemy);
+	return Enemy;
+}
+
+void UMindSkirmish::Prepare()
+{
+	while (Resting.Num() < GroupSize)
+	{
+		Resting.Add(Make(MindData::Enemy(Raider), GetHero()->GetFeet()));
+	}
+}
+
+void UMindSkirmish::Parade(const FVector& Middle, double Yaw)
+{
+	const FVector Side = FRotator(0.0, Yaw + 90.0, 0.0).Vector();
+	for (int32 Index = 0; Index < Resting.Num(); ++Index)
+	{
+		AMindEnemy& Enemy = *Resting[Index];
+		const FVector Feet = Middle + Side * (Index - (Resting.Num() - 1) / 2.0) * 110.0;
+		Enemy.SetActorLocationAndRotation(Feet + Enemy.GetActorLocation() - Enemy.GetFeet(), FRotator(0.0, Yaw + 180.0, 0.0), false, nullptr, ETeleportType::ResetPhysics);
+		Enemy.SetActorHiddenInGame(false);
+	}
+}
+
+void UMindSkirmish::EndParade()
+{
+	for (AMindEnemy* Enemy : Resting)
+	{
+		Enemy->SetActorHiddenInGame(true);
+	}
+}
+
 AMindEnemy* UMindSkirmish::Spawn(FName Id, const FVector& Feet, const FVector& Direction)
 {
 	const UMindEnemyData& Data = MindData::Enemy(Id);
@@ -60,13 +100,7 @@ AMindEnemy* UMindSkirmish::Spawn(FName Id, const FVector& Feet, const FVector& D
 	}
 	if (!Enemy)
 	{
-		const FTransform Place(FVector(Feet.X, Feet.Y, Feet.Z + Data.Tall / 2.0));
-		Enemy = GetWorld()->SpawnActorDeferred<AMindEnemy>(AMindEnemy::StaticClass(), Place, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-		Enemy->Setup(Data);
-		Enemy->FinishSpawning(Place);
-		Enemy->OnDied.AddLambda([this](AMindEnemy& Fallen) { Living.RemoveSingleSwap(&Fallen); });
-		Enemy->OnVanished.AddLambda([this](AMindEnemy& Gone) { Resting.AddUnique(&Gone); });
-		OnJoined.Broadcast(*Enemy);
+		Enemy = Make(Data, Feet);
 	}
 	Living.Add(Enemy);
 	Enemy->Appear(Feet, Direction, GetRank());

@@ -37,6 +37,13 @@ UMindBladeTrail::UMindBladeTrail()
 	TranslucencySortPriority = 1;
 }
 
+void UMindBladeTrail::OnRegister()
+{
+	Material = MindData::Catalog(TEXT("Fx")).Find<UMaterialInterface>(TEXT("blade_trail"));
+	Super::OnRegister();
+	PrecachePSOs();
+}
+
 void UMindBladeTrail::Begin(const FLinearColor& Tint, double Width, double From, double To, double Windup)
 {
 	Open(Tint, Width);
@@ -48,11 +55,6 @@ void UMindBladeTrail::Begin(const FLinearColor& Tint, double Width, double From,
 
 void UMindBladeTrail::Open(const FLinearColor& Tint, double Width)
 {
-	if (!Material)
-	{
-		Material = MindData::Catalog(TEXT("Fx")).Find<UMaterialInterface>(TEXT("blade_trail"));
-		MarkRenderStateDirty();
-	}
 	Samples.Reset();
 	Color = Tint;
 	WidthScale = Width;

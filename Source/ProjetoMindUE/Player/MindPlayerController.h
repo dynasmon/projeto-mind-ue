@@ -32,9 +32,11 @@ private:
 	void Look(AMindHero& Hero, double Real);
 	void Move(AMindHero& Hero);
 	void TogglePause();
+	/** Perder o foco pausa a partida: o mouse não fica preso e ninguém apanha sem ver. */
+	void HandleFocus(bool bActive);
 	void ToggleHelp() { bShowHelp = !bShowHelp; }
 	void CallGoblins();
-	void ToggleFullscreen();
+	void ToggleLightImage();
 
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UInputAction>> Actions;

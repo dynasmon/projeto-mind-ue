@@ -5,6 +5,7 @@
 
 class AMindEnemy;
 class AMindHero;
+class UMindEnemyData;
 struct FMindDifficulty;
 
 /**
@@ -24,6 +25,10 @@ public:
 	/** Um grupo novo em volta do herói; se já houver um em campo, ele se desfaz. */
 	void Toggle(int32 Count = 3);
 	void Dismiss();
+	/** Atrás da tela de carregamento: cria o primeiro grupo, mostra-o lado a lado de frente para quem olha para `Yaw` e o esconde. */
+	void Prepare();
+	void Parade(const FVector& Middle, double Yaw);
+	void EndParade();
 	AMindEnemy* Spawn(FName Id, const FVector& Feet, const FVector& Direction);
 	/** Traz de volta quem saiu do mapa. */
 	void Rescue(AMindEnemy& Lost);
@@ -47,6 +52,8 @@ public:
 	virtual TStatId GetStatId() const override;
 
 private:
+	/** Um corpo novo, ainda escondido. */
+	AMindEnemy* Make(const UMindEnemyData& Data, const FVector& Feet);
 	void CallGroup();
 	/** Um ponto livre do chão mais ou menos a esta distância do herói, à vista dele e perto desta direção. */
 	bool FindPlace(double Yaw, double Distance, FVector& Feet) const;

@@ -3,7 +3,9 @@
 #include "CanvasItem.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindTarget.h"
+#include "Core/MindLoading.h"
 #include "Core/MindMath.h"
+#include "Core/MindVideo.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Data/MindEnemyData.h"
@@ -32,26 +34,38 @@ namespace
 	const FLinearColor Gold = MindEffects::Hex(TEXT("d3a75d"));
 	const FLinearColor Panel(0.004f, 0.0025f, 0.003f, 0.72f);
 	constexpr double LifeWidth = 400.0;
+	/** Altura da parte cheia das barras. */
+	constexpr double BarTall = 18.0;
 
 	/** Tecla e o que ela faz. */
 	const TCHAR* const Help[][2] = {
 		{ TEXT("W A S D"), TEXT("andar") }, { TEXT("Shift"), TEXT("correr") }, { TEXT("Espaço"), TEXT("pular, duas vezes no ar") }, { TEXT("E"), TEXT("esquivar") },
 		{ TEXT("Mouse esq."), TEXT("combo de três golpes") }, { TEXT("E + mouse"), TEXT("golpe de entrada") }, { TEXT("1"), TEXT("lançar para o alto") }, { TEXT("2"), TEXT("giro") },
-		{ TEXT("Ctrl ou C"), TEXT("agachar") }, { TEXT("G"), TEXT("chamar ou dispensar goblins") }, { TEXT("L"), TEXT("pés no relevo") }, { TEXT("F3"), TEXT("quadros por segundo") },
+		{ TEXT("Ctrl ou C"), TEXT("agachar") }, { TEXT("G"), TEXT("chamar ou dispensar goblins") }, { TEXT("L"), TEXT("pés no relevo") }, { TEXT("F3"), TEXT("quadros por segundo") }, { TEXT("F4"), TEXT("imagem cheia ou leve") },
 		{ TEXT("F11"), TEXT("tela cheia") }, { TEXT("Esc"), TEXT("pausa") }, { TEXT("Alt + F4"), TEXT("sair") }, { TEXT("F1"), TEXT("esconder esta lista") } };
+
+	/** As dicas do original que já valem nesta fase. */
+	const TCHAR* const Tips[] = {
+		TEXT("Esquiva seguida de golpe dispara o Iniciador, que lança o alvo e já conta como primeiro passo do combo."),
+		TEXT("Um golpe forte derrubou você? A esquiva levanta o personagem mais cedo."),
+		TEXT("Esquivar no último instante atravessa o golpe.") };
 }
 
 void AMindHud::BeginPlay()
 {
 	Super::BeginPlay();
-	for (const TCHAR* File : { TEXT("NewRocker"), TEXT("Grenze"), TEXT("GrenzeGotisch") })
+	for (const TCHAR* File : { TEXT("NewRocker"), TEXT("Grenze"), TEXT("GrenzeGotisch"), TEXT("UnifrakturCook") })
 	{
 		UFont* Font = NewObject<UFont>(this);
 		Font->FontCacheType = EFontCacheType::Runtime;
 		Font->GetMutableInternalCompositeFont().DefaultTypeface.AppendFont(NAME_None, FPaths::ProjectContentDir() / TEXT("Mind/UI/Fonts") / File + TEXT(".ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
 		Fonts.Add(Font);
 	}
-	Bar = MindData::Catalog(TEXT("Ui")).Find<UTexture2D>(TEXT("bar"));
+	const UMindCatalog& Art = MindData::Catalog(TEXT("Ui"));
+	Bar = Art.Find<UTexture2D>(TEXT("bar"));
+	Rule = Art.Find<UTexture2D>(TEXT("rule"));
+	Plaza = Art.Find<UTexture2D>(TEXT("plaza"));
+	Tip = FMath::RandHelper(UE_ARRAY_COUNT(Tips));
 }
 
 FSlateFontInfo AMindHud::MakeFont(EFont Font, double Size) const
@@ -81,13 +95,57 @@ void AMindHud::Fill(FVector2D At, FVector2D Size, const FLinearColor& Color)
 	Canvas->DrawItem(Item);
 }
 
+void AMindHud::Picture(const UTexture2D& Texture, FVector2D At, FVector2D Size, const FLinearColor& Color, double FromU, double ToU)
+{
+	FCanvasTileItem Item(At * Scale, Texture.GetResource(), Size * Scale, FVector2D(FromU, 0.0), FVector2D(ToU, 1.0), Color);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Item);
+}
+
+void AMindHud::Shade(double Top, double Bottom, const FLinearColor& Color)
+{
+	const FVector2D Corners[] = { FVector2D(0.0, Top) * Scale, FVector2D(GetWide(), Top) * Scale, FVector2D(GetWide(), Bottom) * Scale, FVector2D(0.0, Bottom) * Scale };
+	TArray<FCanvasUVTri> Triangles;
+	for (const auto& [A, B, C] : { TTuple<int32, int32, int32>(0, 1, 2), TTuple<int32, int32, int32>(0, 2, 3) })
+	{
+		FCanvasUVTri& Triangle = Triangles.AddDefaulted_GetRef();
+		Triangle.V0_Pos = Corners[A];
+		Triangle.V1_Pos = Corners[B];
+		Triangle.V2_Pos = Corners[C];
+		Triangle.V0_Color = A < 2 ? Color.CopyWithNewOpacity(0.0f) : Color;
+		Triangle.V1_Color = B < 2 ? Color.CopyWithNewOpacity(0.0f) : Color;
+		Triangle.V2_Color = C < 2 ? Color.CopyWithNewOpacity(0.0f) : Color;
+	}
+	FCanvasTriangleItem Item(Triangles, GWhiteTexture);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Item);
+}
+
+void AMindHud::Metal(FVector2D At, double Width, float Alpha)
+{
+	constexpr double Edge = 42.0;
+	const double Tall = Bar->GetSizeY();
+	const double U = Edge / Bar->GetSizeX();
+	const double Y = At.Y - (Tall - BarTall) / 2.0;
+	const FLinearColor Color(1.0f, 1.0f, 1.0f, Alpha);
+	Picture(*Bar, { At.X - Edge + 5.0, Y }, { Edge, Tall }, Color, 0.0, U);
+	Picture(*Bar, { At.X + 5.0, Y }, { Width - 10.0, Tall }, Color, U, 1.0 - U);
+	Picture(*Bar, { At.X + Width - 5.0, Y }, { Edge, Tall }, Color, 1.0 - U, 1.0);
+}
+
 void AMindHud::DrawHUD()
 {
 	Super::DrawHUD();
+	const UMindLoading& Loading = *GetWorld()->GetSubsystem<UMindLoading>();
 	const AMindPlayerController* Player = Cast<AMindPlayerController>(PlayerOwner);
 	const AMindHero* Hero = Player ? Player->GetHero() : nullptr;
 	Scale = Canvas->SizeY / 1080.0;
 	const double Real = FApp::GetDeltaTime();
+	if (!Loading.IsOver())
+	{
+		DrawLoading(Loading);
+		return;
+	}
 	if (Hero && Player->bShowHud)
 	{
 		DrawBlood(*Hero, Real);
@@ -105,13 +163,46 @@ void AMindHud::DrawHUD()
 	CountFrames(Real);
 	if (Player && Player->bShowFps)
 	{
-		Write(FString::Printf(TEXT("%.0f quadros por segundo    %.1f ms    pior %.1f ms"), Fps, Fps > 0.0 ? 1000.0 / Fps : 0.0, SlowestShown * 1000.0), { GetWide() - 28.0, 1044.0 }, EFont::Body, 22.0, Ivory.CopyWithNewOpacity(0.7f), 1.0);
+		Write(FString::Printf(TEXT("imagem em %.0f%%    %.0f quadros por segundo    %.1f ms    pior %.1f ms"), MindVideo::GetImageScale() * 100.0, Fps, Fps > 0.0 ? 1000.0 / Fps : 0.0, SlowestShown * 1000.0), { GetWide() - 28.0, 1044.0 }, EFont::Body, 22.0, Ivory.CopyWithNewOpacity(0.7f), 1.0);
 	}
 	if (Player && Player->IsPaused())
 	{
 		Fill({ 0.0, 0.0 }, { GetWide(), 1080.0 }, FLinearColor(0.0f, 0.0f, 0.0f, 0.55f));
 		Write(TEXT("Pausa"), { GetWide() / 2.0, 440.0 }, EFont::Title, 110.0, Ivory, 0.5);
 		Write(TEXT("Esc continua"), { GetWide() / 2.0, 570.0 }, EFont::Body, 30.0, Muted, 0.5);
+	}
+	if (Loading.GetCover() > 0.0)
+	{
+		DrawLoading(Loading);
+	}
+}
+
+void AMindHud::DrawLoading(const UMindLoading& Loading)
+{
+	const float Alpha = Loading.GetCover();
+	const double Wide = GetWide();
+	const double Middle = Wide / 2.0;
+	Fill({ 0.0, 0.0 }, { Wide, 1080.0 }, MindEffects::Hex(TEXT("080406")).CopyWithNewOpacity(Alpha));
+	// a imagem cobre a tela inteira, sem deformar
+	const FVector2D Size(Plaza->GetSizeX(), Plaza->GetSizeY());
+	const FVector2D Grown = Size * FMath::Max(Wide / Size.X, 1080.0 / Size.Y);
+	Picture(*Plaza, (FVector2D(Wide, 1080.0) - Grown) / 2.0, Grown, MindEffects::Hex(TEXT("7c6a70")).CopyWithNewOpacity(Alpha));
+	Shade(380.0, 1080.0, FLinearColor(0.0015f, 0.0f, 0.0004f, 0.94f * Alpha));
+
+	Write(TEXT("Mind"), { Middle, 470.0 }, EFont::Logo, 190.0, Ivory.CopyWithNewOpacity(Alpha), 0.5);
+	Picture(*Rule, { Middle - 105.0, 690.0 }, { 210.0, 90.0 }, FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
+
+	constexpr double Width = 620.0;
+	const FVector2D At(Middle - Width / 2.0, 822.0);
+	Fill(At - FVector2D(2.0, 2.0), { Width + 4.0, BarTall + 4.0 }, Panel.CopyWithNewOpacity(0.8f * Alpha));
+	Fill(At, { Width * Loading.GetProgress(), BarTall }, Crimson.CopyWithNewOpacity(Alpha));
+	Fill(At, { Width * Loading.GetProgress(), BarTall * 0.45 }, CrimsonHot.CopyWithNewOpacity(0.55f * Alpha));
+	Metal(At, Width, Alpha);
+
+	Write(Tips[Tip], { Middle, 884.0 }, EFont::Body, 30.0, MindEffects::Hex(TEXT("dacfbb")).CopyWithNewOpacity(Alpha), 0.5);
+	if (Loading.IsFirstTime())
+	{
+		Write(TEXT("Preparando os efeitos para a sua placa de vídeo. Só demora na primeira vez."), { Middle, 1010.0 }, EFont::Body, 24.0, Muted.CopyWithNewOpacity(Alpha), 0.5);
 	}
 }
 
@@ -129,27 +220,12 @@ void AMindHud::DrawLife(const AMindHero& Hero, double Real)
 
 	const double Left = 62.0 + FMath::Sin(Shaken * 40.0) * 5.0 * Shaken;
 	constexpr double Top = 92.0;
-	constexpr double Tall = 18.0;
 	Write(TEXT("Guerreiro"), { Left + 2.0, Top - 58.0 }, EFont::Title, 34.0, Ivory);
-	Fill({ Left - 2.0, Top - 2.0 }, { LifeWidth + 4.0, Tall + 4.0 }, Panel);
-	Fill({ Left, Top }, { LifeWidth * Chip, Tall }, FLinearColor(1.0f, 0.60f, 0.26f, 0.85f));
-	Fill({ Left, Top }, { LifeWidth * Life, Tall }, FMath::Lerp(Crimson, FLinearColor::White, Shaken * 0.6));
-	Fill({ Left, Top }, { LifeWidth * Life, Tall * 0.45 }, CrimsonHot.CopyWithNewOpacity(0.55f));
-
-	// moldura: as pontas de metal inteiras e o meio esticado
-	constexpr double Edge = 42.0;
-	const FVector2D Texture(Bar->GetSizeX(), Bar->GetSizeY());
-	const double Rise = (Texture.Y - Tall) / 2.0;
-	const auto Metal = [&](double X, double Width, double FromU, double ToU)
-	{
-		FCanvasTileItem Item(FVector2D(X, Top - Rise) * Scale, Bar->GetResource(), FVector2D(Width, Texture.Y) * Scale, FVector2D(FromU, 0.0), FVector2D(ToU, 1.0), FLinearColor::White);
-		Item.BlendMode = SE_BLEND_Translucent;
-		Canvas->DrawItem(Item);
-	};
-	const double U = Edge / Texture.X;
-	Metal(Left - Edge + 5.0, Edge, 0.0, U);
-	Metal(Left + 5.0, LifeWidth - 10.0, U, 1.0 - U);
-	Metal(Left + LifeWidth - 5.0, Edge, 1.0 - U, 1.0);
+	Fill({ Left - 2.0, Top - 2.0 }, { LifeWidth + 4.0, BarTall + 4.0 }, Panel);
+	Fill({ Left, Top }, { LifeWidth * Chip, BarTall }, FLinearColor(1.0f, 0.60f, 0.26f, 0.85f));
+	Fill({ Left, Top }, { LifeWidth * Life, BarTall }, FMath::Lerp(Crimson, FLinearColor::White, Shaken * 0.6));
+	Fill({ Left, Top }, { LifeWidth * Life, BarTall * 0.45 }, CrimsonHot.CopyWithNewOpacity(0.55f));
+	Metal({ Left, Top }, LifeWidth);
 }
 
 void AMindHud::DrawSkills(const AMindHero& Hero)

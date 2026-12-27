@@ -1,6 +1,9 @@
 # Gerado pela Unreal e pelo compilador
 Binaries/
-Build/
+Build/*
+!Build/Windows/
+Build/Windows/*
+!Build/Windows/Application.ico
 Builds/
 DerivedDataCache/
 Intermediate/

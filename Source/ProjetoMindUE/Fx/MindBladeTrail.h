@@ -16,6 +16,8 @@ class PROJETOMINDUE_API UMindBladeTrail : public UMindRibbon
 public:
 	UMindBladeTrail();
 
+	virtual void OnRegister() override;
+
 	/** Rastro de um golpe do herói. `From` e `To`: trecho da lâmina, a partir do punho; `Windup`: segundos até acertar. */
 	void Begin(const FLinearColor& Tint, double Width, double From, double To, double Windup);
 	/** Começa agora e só para com `Close`. */

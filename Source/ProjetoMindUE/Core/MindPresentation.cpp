@@ -71,7 +71,6 @@ void UMindPresentation::Follow(AMindHero& InHero)
 	FollowMovement();
 	FollowCombat();
 	FollowLife();
-	Fx().WarmUp(Hero->GetFeet() - FVector(0.0, 0.0, 300.0), Hero->Parts);
 }
 
 void UMindPresentation::FollowMovement()

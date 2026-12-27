@@ -255,22 +255,42 @@ void UMindFx::Ghost(TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts, 
 	}
 }
 
-void UMindFx::WarmUp(const FVector& Hidden, TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts)
+void UMindFx::WarmUp(const FVector& At, TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts)
 {
 	for (const TCHAR* Key : { TEXT("sparks"), TEXT("embers"), TEXT("straw"), TEXT("smoke"), TEXT("drops"), TEXT("mote"), TEXT("shade"), TEXT("miasma"), TEXT("blood") })
 	{
-		Burst(Key, Hidden, FVector::UpVector);
+		Burst(Key, At, FVector::UpVector);
 	}
 	for (const TCHAR* Key : { TEXT("flare"), TEXT("impact"), TEXT("ring"), TEXT("glow") })
 	{
-		Sprite({ Key, Hidden });
+		Sprite({ Key, At });
 	}
-	Crescent(Hidden, 0.0, 0.0, 100.0, FLinearColor::White, 0.2);
-	Shock(Hidden, 100.0, FLinearColor::White, 1.0, 0.2);
-	Flash(Hidden, FLinearColor::White, 1.0, 100.0, 0.2);
-	Mark(EMindMark::Blood, Hidden, 50.0, FLinearColor::Red, 0.2, 0.1);
-	Mark(EMindMark::Cracks, Hidden, 50.0, FLinearColor::Red, 0.2, 0.1);
+	Crescent(At, 0.0, 0.0, 100.0, FLinearColor::White, 0.2);
+	Shock(At, 100.0, FLinearColor::White, 1.0, 0.2);
+	Flash(At, FLinearColor::White, 1.0, 100.0, 0.2);
+	Mark(EMindMark::Blood, At, 50.0, FLinearColor::Red, 0.2, 0.1);
+	Mark(EMindMark::Cracks, At, 50.0, FLinearColor::Red, 0.2, 0.1);
 	Ghost(Parts, FLinearColor::White, 0.2);
+}
+
+void UMindFx::Clear()
+{
+	for (FPiece& Piece : Pieces)
+	{
+		Piece.Until = 0.0;
+	}
+	for (FLamp& Lamp : Lamps)
+	{
+		Lamp.Born = -UE_BIG_NUMBER;
+	}
+	for (FStain& Stain : Stains)
+	{
+		Stain.Until = 0.0;
+	}
+	for (FGhost& Ghost : Ghosts)
+	{
+		Ghost.Until = 0.0;
+	}
 }
 
 void UMindFx::Tick(float DeltaTime)

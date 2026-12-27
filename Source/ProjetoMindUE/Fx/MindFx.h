@@ -59,8 +59,10 @@ public:
 	/** Pós-imagem: cópia parada da pose, que se desfaz em fumaça. */
 	void Ghost(TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts, const FLinearColor& Color, double Time);
 
-	/** Usa uma vez cada efeito, longe dos olhos: a placa de vídeo prepara tudo antes da luta, e o primeiro golpe não engasga. */
-	void WarmUp(const FVector& Hidden, TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts);
+	/** Usa uma vez cada efeito, atrás da tela de carregamento. `At` tem de estar diante da câmera: o que não é desenhado não fica pronto. */
+	void WarmUp(const FVector& At, TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts);
+	/** Apaga tudo no próximo quadro. */
+	void Clear();
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
