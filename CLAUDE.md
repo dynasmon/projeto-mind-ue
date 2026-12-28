@@ -103,6 +103,8 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 ## Ver o jogo sem jogar
 `-MindEnsaio=<roteiro.json>` joga um roteiro sozinho, fotografa, grava o som e o tempo de cada quadro em `quadros.csv` (`Tools/MindRehearsal.h` explica o formato). No editor, rodar com `-game -RenderOffscreen -DisablePython` e, para sair sempre igual, `-UseFixedTimeStep -FPS=60`. Funciona também no jogo empacotado, inclusive em `Shipping`: é assim que se mede.
 
+Antes de anotar um desempenho, conferir numa foto se a tela diz `imagem 100%`: o `F4` fica gravado em `GameUserSettings.ini`, e uma medida com a imagem em 70% parece ótima. No ensaio, as teclas só valem com `"teclado": true`.
+
 A média de quadros por segundo sai certa sem janela (`-RenderOffscreen`), mas o pior quadro não: sem a fila da tela o processador corre à frente da placa e trava em seguida, com quadros de 200 ms que ninguém veria. Ritmo e engasgos se medem com a janela de verdade.
 
 O ensaio põe o herói e a câmera onde o roteiro manda. O que depende da abertura de verdade (primeira vista, tela cheia, foco) só aparece abrindo o executável sem parâmetros.
