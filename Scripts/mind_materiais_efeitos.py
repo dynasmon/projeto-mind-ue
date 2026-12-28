@@ -222,6 +222,13 @@ def onda():
     return g
 
 
+def _decalque(g, cobertura, luz, **superficie):
+    """Fecha um decalque. O motor pesa a luz dele duas vezes pela cobertura (medido: metade da cobertura dava um quarto da luz), então aqui ela já sai dividida uma vez."""
+    luz = g.no("Divide", {"A": luz, "B": g.no("Max", {"A": cobertura, "B": g.valor(0.01)})})
+    material = g.no("SubstrateShadingModels", {"Metallic": g.valor(0.0), "Specular": g.valor(0.5), "Emissive Color": luz, **superficie})
+    g.liga(g.no("SubstrateConvertToDecal", {"DecalMaterial": material, "Coverage": cobertura}), "FRONT_MATERIAL")
+
+
 def marca_no_chao():
     g = _material("M_Mark", RUIDO, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
     uv, raio, relogio = g.uv(), g.ajuste("Radius", 1.0), g.ajuste("Clock", (0.0, 1.0, 0.0, 0.2))
@@ -233,8 +240,7 @@ def marca_no_chao():
     s = g.codigo("MindFx.ush", "MindMark", 3, {
         "Uv": uv, "Radius": raio, "NoiseWide": ler(0, "R"), "NoiseFine": ler(1, "A"), "Jag": g.no("AppendVector", {"A": ler(2, "R", g.valor(1.0)), "B": ler(3, "A", g.valor(1.0))}), "Pool": agua,
         "Tint": g.canais(g.ajuste("Tint", (0.3, 0.01, 0.02)), "rgb"), "Mode": g.ajuste("Mode", 1.0), "Time": g.tempo(), "Clock": relogio}, {"Opacity": 1, "Glow": 3})
-    material = g.no("SubstrateShadingModels", {"BaseColor": s["return"], "Metallic": g.valor(0.0), "Specular": g.valor(0.5), "Roughness": g.no("LinearInterpolate", {"A": g.ajuste("Roughness", 0.12), "B": g.valor(0.04), "Alpha": agua}), "Emissive Color": s["Glow"]})
-    g.liga(g.no("SubstrateConvertToDecal", {"DecalMaterial": material, "Coverage": s["Opacity"]}), "FRONT_MATERIAL")
+    _decalque(g, s["Opacity"], s["Glow"], BaseColor=s["return"], Roughness=g.no("LinearInterpolate", {"A": g.ajuste("Roughness", 0.12), "B": g.valor(0.04), "Alpha": agua}))
     return g
 
 
@@ -337,9 +343,8 @@ def selo():
     s = g.codigo("MindSpell.ush", "MindSigil", 3, {
         "WorldPosition": lugar, "Center": centro, "CameraPosition": _camera(g), "Runes": g.canais(runas["RGB"], "rg"), "Noise": ruido, "Tint": g.canais(g.ajuste("Tint", (1.0, 0.1, 0.15)), "rgb"), "Style": estilo,
         "Open": g.canais(andamento, "r"), "Life": g.canais(andamento, "b"), "Turn": g.canais(andamento, "g"), "Pure": g.ajuste("Pure", 0.0), "Time": tempo, "Energy": g.ajuste("Energy", 3.0)}, {"Opacity": 1})
-    preto = g.no("SubstrateShadingModels", {"BaseColor": g.valor((0.0, 0.0, 0.0)), "Metallic": g.valor(0.0), "Specular": g.valor(0.5), "Roughness": g.valor(0.6), "Emissive Color": s["return"]})
     # a corrosão segue a vida do selo; `Alpha` só enfraquece o que sobrou
-    g.liga(g.no("SubstrateConvertToDecal", {"DecalMaterial": preto, "Coverage": g.no("Multiply", {"A": s["Opacity"], "B": g.ajuste("Alpha", 1.0)})}), "FRONT_MATERIAL")
+    _decalque(g, g.no("Multiply", {"A": s["Opacity"], "B": g.ajuste("Alpha", 1.0)}), s["return"], BaseColor=g.valor((0.0, 0.0, 0.0)), Roughness=g.valor(0.6))
     return g
 
 

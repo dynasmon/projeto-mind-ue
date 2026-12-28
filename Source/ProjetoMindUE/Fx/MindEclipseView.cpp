@@ -26,8 +26,7 @@ namespace
 	/** As luzes daqui ficam no alto, e a força das outras é acertada para 1,5 m: estas valem o mesmo que no original quando chegam ao chão. */
 	constexpr double LampForce = 6.6;
 	constexpr double FallForce = 19.0;
-	/** Mais forte que no original: aqui o chão é molhado e tem relevo, e um selo fraco se perde nele. */
-	constexpr double SealForce = 0.6;
+	constexpr double SealForce = 0.34;
 	constexpr double SuckHeight = 650.0;
 	/** Quando brota o primeiro pináculo e em quanto tempo cresce o grupo todo. */
 	constexpr double SpireFrom = 0.80;
