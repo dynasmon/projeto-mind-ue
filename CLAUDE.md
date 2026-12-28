@@ -3,7 +3,7 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 a 4 fechadas e aprovadas pelo usuário. Fase 5 (Mago, 23 magias e os dois especiais) **em andamento**, parada a pedido dele em 27/12/2026: modelos, animações e regras estão prontos e com testes; faltam os efeitos, a luz e o som das magias, o Eclipse na tela, a escolha de classe, o robô do Mago, o pacote e as medidas. O que falta, em ordem, está em `C:\Users\natha\Project-Mind\migracao-ue\FASE5.md`, e as notas dos efeitos, em `migracao-ue\ferramentas\fase5\notas-efeitos.md`. Atualizar esta linha ao fechar cada fase.
+Fases 0 a 4 fechadas e aprovadas pelo usuário. Fase 5 (Mago, 23 magias e os dois especiais) **pronta em 28/12/2026**, à espera de o usuário jogar e aprovar: ver `C:\Users\natha\Project-Mind\migracao-ue\FASE5.md`. Depois vem a Fase 6, a arte definitiva.
 
 ## Onde está cada coisa
 - **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
@@ -22,7 +22,7 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 | `importar` | Leva os números de `Dados\` para os Data Assets e os controles. Com `-Referencia <pasta ProjetoMind-Migracao>`, traz também texturas, malhas e materiais |
 | `montar` | Refaz a praça em `/Game/Mind/Maps/L_Praca` |
 | `testar` | Roda os testes. `-Filtro ProjetoMind.Praca` roda uma parte |
-| `equilibrar` | O robô joga as hordas na praça, sem placa de vídeo, e dá tempo, dano e nota. `-Robo "sword_1m,sword_2m:0,1:2:0.6"` são armas, dificuldades, partidas e reflexo |
+| `equilibrar` | O robô joga as hordas na praça, sem placa de vídeo, e dá tempo, dano e nota. `-Robo "sword_1m,sword_2m:0,1:2:0.6"` são armas (`sword_1m`, `sword_2m`, `sword_heavy`, `staff`, `ring`, `glove`), dificuldades, partidas e reflexo |
 | `acaso` | O robô aleatório procura falhas. `-Robo "7:120"` são a semente e os segundos |
 | `cercar` | Procura lugares da praça em que um inimigo não alcança o herói parado. `-Robo "ork_bruto:0/6"` é a classe e a parte do trabalho |
 | `fotografar` | Grava em `Saved\Fotos` a praça vista de cada ponto de `Dados\vistas.json`. `-Vista menu` tira uma só |
@@ -68,6 +68,14 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - As letras são de peso fixo, geradas por `Scripts/mind_fontes.py` a partir das duas fontes variáveis: o motor não muda o peso delas.
 - O menu pode mudar entre a lógica e o desenho do mesmo quadro: quem desenha não guarda índice de item do quadro anterior.
 
+## Efeitos e magias
+- As regras do Mago estão em `Combat/MindMage` e `Combat/MindEclipse`; o que se vê, em `Fx/MindMageView` e `Fx/MindEclipseView`, que só ouvem os avisos delas.
+- **O que uma magia acende, ela apaga**, também quando é interrompida por morte, menu ou troca de classe. O teste `ProjetoMind.Mago.Efeitos` cobra isso de cada uma.
+- **Decalque:** o motor pesa a luz dele duas vezes pela cobertura. Usar `_decalque`, em `mind_materiais_efeitos.py`, que já desconta uma.
+- **Efeito deitado no chão** fica 10 cm acima dele: rente, o relevo das pedras o cobre.
+- **Efeito que pode passar rente à câmera** se apaga perto dela, senão tapa a luta.
+- O herói tem as peças das duas classes (`Hero->Wardrobe`). O que copia o corpo dele, como as pós-imagens, precisa das duas.
+
 ## Corpos de quem morre
 - `Scripts/mind_corpos.py` diz que partes o corpo tem, quanto pesam e até onde cada junta vai; as medidas das cápsulas saem da malha. `Enemies/MindRagdoll` solta o corpo e o segura quando o tempo dos inimigos para (a física não obedece ao tempo de cada ator).
 - As regras não sabem do corpo: a cápsula do inimigo fica onde ele morreu.
@@ -96,7 +104,7 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - **Desfoque atrás dos menus:** o filtro padrão da 5.8 (Kawase) não desfoca nada. `UI.SlatePostBlurUseDualKawaseFilter=0`.
 - **Brilho em material recortado:** a luz indireta enxerga também a parte recortada. Brilho que cresce sem limite na borda clareia a cena inteira.
 - **Física em menos de 60 quadros por segundo:** anda em passos menores (`bSubstepping`); num passo só, as juntas esticam.
-- **Janela sem foco:** o motor corta o som. Para gravar som num ensaio, usar `-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0`.
+- **Janela sem foco:** o motor corta o som. Para gravar som num ensaio, usar `-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0`. A versão `Shipping` ignora isso: pôr o mesmo ajuste em `Engine.ini`, ao lado do `GameUserSettings.ini` dela, antes de cada abertura, porque o jogo apaga o arquivo ao fechar.
 - **Frente dos modelos:** personagens importados olham para +Y e o ator, para +X. Nos bonecos de treino, o modelo olha para as costas do marcador.
 - **14 erros `Condition failed` na partida do editor:** são testes do próprio motor que esperam textos em inglês, e o editor está em português. Ignorar.
 
@@ -104,6 +112,8 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 `-MindEnsaio=<roteiro.json>` joga um roteiro sozinho, fotografa, grava o som e o tempo de cada quadro em `quadros.csv` (`Tools/MindRehearsal.h` explica o formato). No editor, rodar com `-game -RenderOffscreen -DisablePython` e, para sair sempre igual, `-UseFixedTimeStep -FPS=60`. Funciona também no jogo empacotado, inclusive em `Shipping`: é assim que se mede.
 
 Antes de anotar um desempenho, conferir numa foto se a tela diz `imagem 100%`: o `F4` fica gravado em `GameUserSettings.ini`, e uma medida com a imagem em 70% parece ótima. No ensaio, as teclas só valem com `"teclado": true`.
+
+Outro programa que use a placa de vídeo dobra o tempo de alguns quadros. Medir duas vezes e olhar se os lentos aparecem também antes de começar a luta.
 
 A média de quadros por segundo sai certa sem janela (`-RenderOffscreen`), mas o pior quadro não: sem a fila da tela o processador corre à frente da placa e trava em seguida, com quadros de 200 ms que ninguém veria. Ritmo e engasgos se medem com a janela de verdade.
 
