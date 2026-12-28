@@ -166,6 +166,9 @@ void AMindHud::Choose(EMindChoice Choice, int32 Value)
 	case EMindChoice::Fight:
 		Cover([&Match, Value] { Match.Fight(Value); });
 		break;
+	case EMindChoice::Class:
+		GetHero()->SetHeroClass(GetHero()->IsMage() ? EMindHeroClass::Warrior : EMindHeroClass::Mage);
+		break;
 	case EMindChoice::Weapon:
 		GetHero()->SwapWeapon(Value);
 		break;

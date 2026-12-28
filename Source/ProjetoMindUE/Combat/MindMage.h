@@ -21,7 +21,7 @@ enum class EMindSpellBeat : uint8
 {
 	/** Saiu do foco (`From`) para o chão escolhido (`To`). */
 	Cast,
-	/** Caiu em `To` mais um da série: coluna, caco, descarga do passo, pulso da gaiola. */
+	/** Caiu em `To` mais um da série: coluna, caco, descarga do passo (`From` é o meio do caminho), pulso da gaiola (`From` é o alto dela). */
 	Fall,
 	/** O mago vai atravessar a praça num instante, de `From` a `To`. */
 	Step,

@@ -4,6 +4,7 @@
 #include "Combat/MindCombat.h"
 #include "Combat/MindDummy.h"
 #include "Combat/MindGuns.h"
+#include "Combat/MindMage.h"
 #include "Combat/MindRequiem.h"
 #include "Combat/MindTarget.h"
 #include "Components/AudioComponent.h"
@@ -12,7 +13,9 @@
 #include "Core/MindMatch.h"
 #include "Core/MindMath.h"
 #include "Core/MindStage.h"
+#include "Data/MindData.h"
 #include "Data/MindEnemyData.h"
+#include "Data/MindRules.h"
 #include "Data/MindWeaponData.h"
 #include "Enemies/MindEnemy.h"
 #include "Enemies/MindHexes.h"
@@ -195,7 +198,11 @@ void UMindPresentation::FollowCombat()
 	Combat.OnAttackImpact.AddUObject(this, &UMindPresentation::HandleSwingImpact);
 	Combat.OnSkillDenied.AddWeakLambda(this, [this](EMindSkill) { Audio().Play(TEXT("denied")); });
 	Combat.OnSkillUsed.AddWeakLambda(this, [this](EMindSkill Skill) { Shake(0.0, Skill == EMindSkill::Barrage ? -3.0 : 0.0); });
-	Combat.OnWeaponDrawn.AddWeakLambda(this, [this](bool bOut) { Audio().PlayAt(bOut ? TEXT("draw") : TEXT("sheathe"), Hero->GetChest()); });
+	Combat.OnWeaponDrawn.AddWeakLambda(this, [this](bool bOut)
+	{
+		Audio().PlayAt(Hero->IsMage() ? (bOut ? TEXT("focus_draw") : TEXT("focus_rest")) : (bOut ? TEXT("draw") : TEXT("sheathe")), Hero->GetChest());
+	});
+	Hero->Mage().OnBeat.AddUObject(this, &UMindPresentation::HandleSpell);
 	Hero->OnEquipped.AddWeakLambda(this, [this](const UMindWeaponData&) { Audio().Play(TEXT("ui_equip")); });
 	Hero->Guns().OnShot.AddUObject(this, &UMindPresentation::HandleShot);
 	GetWorld()->GetSubsystem<UMindCasings>()->OnLanded.AddWeakLambda(this, [this](const FVector& At) { Audio().PlayAt(TEXT("casing"), At); });
@@ -204,10 +211,18 @@ void UMindPresentation::FollowCombat()
 void UMindPresentation::HandleSwing(const FMindAttack& Attack)
 {
 	const FVector Chest = Hero->GetChest();
-	Audio().PlayAt(Hero->GetWeapon().SwingSfx, Chest, 0.0, Attack.Kind == EMindHitKind::Heavy ? 0.92 : 1.0);
-	if (Attack.Id == TEXT("starter") || Attack.Id == TEXT("spin") || Attack.Id == TEXT("launcher"))
+	if (Hero->IsMage())
 	{
-		Audio().PlayAt(Attack.Id, Chest);
+		Audio().PlayAt(TEXT("cast"), Chest, Attack.Cooldown > 0.0f ? 0.0 : -4.0);
+		Magic.WindUp(Fx(), *Hero, Attack);
+	}
+	else
+	{
+		Audio().PlayAt(Hero->GetWeapon().SwingSfx, Chest, 0.0, Attack.Kind == EMindHitKind::Heavy ? 0.92 : 1.0);
+		if (Attack.Id == TEXT("starter") || Attack.Id == TEXT("spin") || Attack.Id == TEXT("launcher"))
+		{
+			Audio().PlayAt(Attack.Id, Chest);
+		}
 	}
 	if (Attack.Id == TEXT("starter"))
 	{
@@ -217,6 +232,11 @@ void UMindPresentation::HandleSwing(const FMindAttack& Attack)
 
 void UMindPresentation::HandleSwingImpact(const FMindAttack& Attack)
 {
+	if (Hero->IsMage())
+	{
+		// a magia conta o que faz por HandleSpell
+		return;
+	}
 	const FVector Feet = Hero->GetFeet();
 	const FVector Forward = Hero->GetActorForwardVector();
 	const FVector At = Feet + FVector(0.0, 0.0, SwingHeight);
@@ -230,8 +250,8 @@ void UMindPresentation::HandleSwingImpact(const FMindAttack& Attack)
 	else if (Attack.Id == TEXT("spin"))
 	{
 		// meia volta na inclinação: os arcos correm no sentido da lâmina
-		Fx().Crescent(At, Yaw, 185.7, Radius, MindEffects::Hex(TEXT("9ec5ff")), 0.30);
-		Fx().Crescent(At, Yaw + 180.0, 174.3, Radius * 1.08, MindEffects::Hex(TEXT("ff5a6f")), 0.34);
+		Fx().Crescent(At, Yaw, 174.3, Radius, MindEffects::Hex(TEXT("9ec5ff")), 0.30);
+		Fx().Crescent(At, Yaw + 180.0, 185.7, Radius * 1.08, MindEffects::Hex(TEXT("ff5a6f")), 0.34);
 		MindEffects::GroundSlam(Fx(), Feet, MindEffects::Hex(TEXT("7aa6ff")), 0.8);
 		Shake(0.16);
 	}
@@ -247,6 +267,54 @@ void UMindPresentation::HandleSwingImpact(const FMindAttack& Attack)
 	if (Attack.Id == TEXT("slash3") && Hero->Movement().IsMovingOnGround())
 	{
 		MindEffects::GroundSlam(Fx(), Feet + Forward * FMath::Min(Hero->GetWeapon().AttackRange * 0.62, 220.0), MindEffects::Color(0.75, 0.80, 1.0, 0.5), 0.45);
+	}
+}
+
+void UMindPresentation::HandleSpell(EMindSpellBeat Beat, const FMindAttack& Attack, const FVector& From, const FVector& To)
+{
+	Magic.Handle(Fx(), *Hero, Beat, Attack, From, To);
+	const FName Spell = Attack.Spell;
+	if (Beat == EMindSpellBeat::Cast)
+	{
+		// as que caem longe soam onde caem
+		static const TSet<FName> Distant = { TEXT("plenilunio"), TEXT("colunas"), TEXT("vitrais"), TEXT("empalar"), TEXT("correntes"), TEXT("raio"), TEXT("abismo") };
+		const FMindPresentationRules& Rules = MindData::Rules().Presentation;
+		if (const FName* Sound = Rules.SpellSfx.Find(Spell))
+		{
+			Audio().PlayAt(*Sound, Distant.Contains(Spell) ? To : Hero->GetChest());
+		}
+		if (const float* Force = Rules.SpellShake.Find(Spell))
+		{
+			Shake(*Force);
+		}
+	}
+	else if (Beat == EMindSpellBeat::Pulse)
+	{
+		Audio().PlayAt(Spell == TEXT("luar") ? TEXT("moon_ray") : Spell == TEXT("arco") ? TEXT("arc") : TEXT("needle"), Hero->GetChest());
+	}
+	else if (Beat == EMindSpellBeat::Hold)
+	{
+		Audio().PlayAt(TEXT("eclipse_pull"), To);
+	}
+	else if (Beat == EMindSpellBeat::Burst)
+	{
+		Audio().PlayAt(Spell == TEXT("eclipse") ? TEXT("eclipse_burst") : Spell == TEXT("lanca") ? TEXT("blood_burst") : TEXT("abyss_crush"), To);
+	}
+	else if (Beat == EMindSpellBeat::Fall)
+	{
+		if (Spell == TEXT("vitrais"))
+		{
+			Audio().PlayAt(TEXT("glass_hit"), To);
+		}
+		else if (Spell == TEXT("gaiola"))
+		{
+			Audio().PlayAt(TEXT("arc"), To + FVector(0.0, 0.0, 100.0));
+		}
+		else if (Spell == TEXT("passo") && To.Equals(From, 1.0))
+		{
+			// as três descargas são um trovão só
+			Audio().PlayAt(TEXT("thunder_near"), To, -3.0);
+		}
 	}
 }
 
@@ -270,22 +338,24 @@ void UMindPresentation::HandleHit(const FMindHit& Hit)
 	const bool bStrong = Hit.Kind == EMindHitKind::Heavy || Hit.Kind == EMindHitKind::Starter;
 	const bool bTick = Hit.Kind == EMindHitKind::Tick;
 	const bool bGun = Hit.Kind == EMindHitKind::Gun;
+	// tudo o que o Mago acerta brilha na cor do foco dele
+	const FLinearColor* Focus = Hero->IsMage() ? &Hero->GetWeapon().Color : nullptr;
 	if (!bTick)
 	{
-		MindEffects::Impact(Fx(), Hit.Point, Hit.Direction, Hit.Kind, !Enemy);
+		MindEffects::Impact(Fx(), Hit.Point, Hit.Direction, Hit.Kind, !Enemy, Focus);
 	}
 	else if (FMath::RandBool())
 	{
-		Fx().Sprite({ TEXT("flare"), Hit.Point, MindEffects::Hex(TEXT("ff5a6f")), 30.0, 90.0, 0.09 });
+		Fx().Sprite({ TEXT("flare"), Hit.Point, Focus ? *Focus : MindEffects::Hex(TEXT("ff5a6f")), 30.0, 90.0, 0.09 });
 	}
 	if (bStrong)
 	{
-		UMindStage::Get(*GetWorld()).Punch(1.0, MindEffects::Hex(Hit.Kind == EMindHitKind::Starter ? TEXT("7aa2ff") : TEXT("ff2f42")));
+		UMindStage::Get(*GetWorld()).Punch(1.0, Focus ? *Focus : MindEffects::Hex(Hit.Kind == EMindHitKind::Starter ? TEXT("7aa2ff") : TEXT("ff2f42")));
 	}
 	if (Enemy)
 	{
 		MindEffects::Wound(Fx(), Hit.Point, Hit.Direction, Enemy->GetFeet(), bStrong, bTick || bGun ? 0.35 : 1.0);
-		Audio().PlayAt(bGun ? TEXT("flesh_gun") : bTick ? TEXT("flesh_light") : bStrong || Hero->GetWeapon().bHeavy ? TEXT("flesh_heavy") : TEXT("flesh_blade"), Hit.Point, bTick ? -5.0 : 0.0);
+		Audio().PlayAt(bGun ? TEXT("flesh_gun") : bTick ? TEXT("flesh_light") : Focus ? TEXT("flesh_magic") : bStrong || Hero->GetWeapon().bHeavy ? TEXT("flesh_heavy") : TEXT("flesh_blade"), Hit.Point, bTick ? -5.0 : 0.0);
 		if (!Hit.bKilled && !bTick && FMath::FRand() < 0.55)
 		{
 			Audio().PlayAt(Voice(*Enemy, TEXT("hurt")), Hit.Target->GetTop());
@@ -309,7 +379,7 @@ void UMindPresentation::FollowSpecial()
 	Hero->Combat().OnSpecialReady.AddWeakLambda(this, [this]
 	{
 		Audio().Play(TEXT("special_ready"));
-		Fx().Burst(TEXT("mote"), Hero->GetChest(), FVector::UpVector, MindEffects::Hex(TEXT("ff2a40")), 1.0, 60.0);
+		Fx().Burst(TEXT("mote"), Hero->GetChest(), FVector::UpVector, Hero->IsMage() ? Hero->GetWeapon().Color : MindEffects::Hex(TEXT("ff2a40")), 1.0, 60.0);
 	});
 	Hero->Requiem().OnBeat.AddWeakLambda(this, [this](EMindRequiemBeat Beat, const FVector& From, const FVector& To)
 	{
@@ -373,6 +443,11 @@ void UMindPresentation::HandleHurt(const FMindHurt& Hurt)
 	Audio().PlayAt(TEXT("hero_pain"), Chest);
 	MindEffects::Wound(Fx(), Chest, Hurt.Away, Hero->GetFeet(), false, 0.7);
 	MindEffects::Flare(Fx(), Chest, MindEffects::Color(1.0, 0.25, 0.2), bStrong ? 160.0 : 100.0, 0.12);
+	if (Hurt.Absorbed > 0.0)
+	{
+		// a manopla ou as luas seguraram parte
+		Fx().Shock({ Chest, 130.0, Hero->GetWeapon().Color, 1.3, 0.24 });
+	}
 	if (bStrong)
 	{
 		GetWorld()->GetSubsystem<UMindHitStop>()->Stop(0.07);
@@ -598,7 +673,7 @@ void UMindPresentation::ScrapeStone()
 	const FTransform Blade = Hero->GetBlade();
 	const FVector Hilt = Blade.GetTranslation();
 	const FVector Tip = Hilt + Blade.GetUnitAxis(EAxis::Z) * Hero->GetBladeReach();
-	const bool bSwinging = Hero->IsAttacking() && Hero->Combat().IsWeaponOut();
+	const bool bSwinging = Hero->IsAttacking() && Hero->Combat().IsWeaponOut() && !Hero->IsMage();
 	const FVector Swept = Tip - LastTip;
 	const bool bKnown = bBladeWasOut;
 	bBladeWasOut = bSwinging;
@@ -626,6 +701,7 @@ void UMindPresentation::Tick(float DeltaTime)
 		ScrapeStone();
 		Hum();
 		Spells.Update(Fx(), *Hero);
+		Magic.Update(Fx(), *Hero);
 		Requiem.Update(Fx(), GetWorld()->GetTimeSeconds());
 	}
 }

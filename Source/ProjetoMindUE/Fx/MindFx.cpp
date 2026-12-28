@@ -1,9 +1,12 @@
 #include "Fx/MindFx.h"
 
+#include "Algo/Compare.h"
 #include "Algo/Count.h"
 #include "Algo/MinElement.h"
+#include "Algo/Transform.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -14,6 +17,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Fx/MindHand.h"
 #include "Fx/MindTail.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -30,7 +34,10 @@ namespace
 
 	constexpr int32 MaxLamps = 14;
 	constexpr int32 MaxStains = 32;
+	/** Pós-imagens ao mesmo tempo, em cada roupa. */
 	constexpr int32 MaxGhosts = 8;
+	/** Segundos que a mão do abismo espera por outro pedido antes de sumir. */
+	constexpr double PalmPatience = 0.05;
 	/** A que distância as luzes de clarão valem o mesmo que na Godot, em metros. */
 	constexpr double LampReference = 1.5;
 	constexpr double MarkDepth = 25.0;
@@ -189,7 +196,7 @@ void UMindFx::Shock(const FMindShock& Shock)
 void UMindFx::Crescent(const FVector& At, double Yaw, double Tilt, double Radius, const FLinearColor& Color, double Time)
 {
 	// o arco da malha abre para -Y
-	const FQuat Turn = FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Yaw + 90.0)) * FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-Tilt));
+	const FQuat Turn = FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Yaw + 90.0)) * FQuat(FVector::YAxisVector, FMath::DegreesToRadians(Tilt));
 	Place(TEXT("mesh_crescent"), Paint(TEXT("crescent")), FTransform(Turn, At, FVector(Radius / 100.0)), { Color, FVector4f(Now(), Time, Seed(), 1.0f), FVector4f(0.0f, 1.0f, 0.0f, 0.0f) }, Time);
 }
 
@@ -219,6 +226,16 @@ FMindFxHandle UMindFx::HoldCut(const FVector& From, const FVector& To, const FLi
 	return Place(TEXT("mesh_strip"), Paint(TEXT("bolt")), FTransform(From), { Color, FVector4f(Now(), Endless, Seed(), 1.0f), FVector4f(HalfWidth, 0.0f, 1.0f, 1.0f), Span(From, To) }, UE_BIG_NUMBER);
 }
 
+FMindFxHandle UMindFx::HoldBeam(const FVector& From, const FVector& To, const FLinearColor& Color, double HalfWidth)
+{
+	return Place(TEXT("mesh_line"), Paint(TEXT("beam")), FTransform(From), { Color, FVector4f(Now(), Endless, 0.0f, 1.0f), FVector4f(HalfWidth, 0.0f, 0.0f, 0.0f), Span(From, To) }, UE_BIG_NUMBER);
+}
+
+FMindFxHandle UMindFx::HoldBolt(const FVector& From, const FVector& To, const FLinearColor& Color, double HalfWidth, double Jag)
+{
+	return Place(TEXT("mesh_strip"), Paint(TEXT("bolt")), FTransform(From), { Color, FVector4f(Now(), Endless, Seed(), 1.0f), FVector4f(HalfWidth, Jag, 0.0f, 1.0f), Span(From, To) }, UE_BIG_NUMBER);
+}
+
 FMindFxHandle UMindFx::HoldMesh(FName Mesh, FName Material, const FTransform& At, const FLinearColor& Color, const FVector4f& Shape)
 {
 	return Place(Mesh, Paint(Material), At, { Color, FVector4f(Now(), Endless, Seed(), 1.0f), Shape }, UE_BIG_NUMBER);
@@ -229,6 +246,77 @@ void UMindFx::Haunt(const FVector& At, double Yaw, double Size, const FLinearCol
 	// a malha olha para +Y; a testa pende um pouco para trás
 	const FQuat Turn = FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Yaw - 90.0)) * FQuat(FVector::XAxisVector, 0.12);
 	Place(TEXT("mesh_skull"), Paint(TEXT("haunt")), FTransform(Turn, At + FVector(0.0, 0.0, HauntStart), FVector(Size)), { Color, FVector4f(Now(), Time, Seed(), 1.0f), FVector4f(HauntRise, 0.0f, 0.0f, 0.0f) }, Time);
+}
+
+// --- grupos de corpos iguais --------------------------------------------------------------------
+
+FMindFxHandle UMindFx::Group(FName Mesh, FName Material, TArrayView<const FMindCopy> Copies, const FLook& Look, double Seconds)
+{
+	UStaticMesh* Shape = Art().Find<UStaticMesh>(Mesh);
+	FSwarm* Free = Swarms.FindByPredicate([&](const FSwarm& Swarm) { return Swarm.Until <= Now() && Swarm.Component.IsValid() && Swarm.Component->GetStaticMesh() == Shape; });
+	if (!Free)
+	{
+		UInstancedStaticMeshComponent* Body = Attach<UInstancedStaticMeshComponent>(GetHolder());
+		Plain(*Body);
+		Body->SetStaticMesh(Shape);
+		Body->SetNumCustomDataFloats(2);
+		Body->SetVisibility(false);
+		Body->RegisterComponent();
+		Free = &Swarms.AddDefaulted_GetRef();
+		Free->Component = Body;
+	}
+	UInstancedStaticMeshComponent& Body = *Free->Component;
+	TArray<FTransform> Places;
+	Algo::Transform(Copies, Places, &FMindCopy::At);
+	Body.ClearInstances();
+	Body.SetMaterial(0, Paint(Material));
+	Body.AddInstances(Places, false, true);
+	for (int32 Index = 0; Index < Copies.Num(); ++Index)
+	{
+		const float Own[] = { Copies[Index].Delay, Copies[Index].Seed };
+		Body.SetCustomData(Index, Own);
+	}
+	Send(Body, Look);
+	Body.SetVisibility(true);
+	++Free->Serial;
+	Free->Until = Now() + Seconds;
+	Free->Look = Look;
+	return Give(Swarms, *Free, EPool::Swarm);
+}
+
+void UMindFx::Sprout(FName Mesh, FName Material, TArrayView<const FMindCopy> Copies, const FLinearColor& Color, double Grow, double Stay, double Fade)
+{
+	const double Seconds = Grow + Stay + Fade;
+	Group(Mesh, Material, Copies, { Color, FVector4f(Now(), Seconds, 0.0f, 1.0f), FVector4f(Grow, Stay, Fade, 0.0f) }, Seconds);
+}
+
+FMindFxHandle UMindFx::HoldSwarm(FName Mesh, FName Material, TArrayView<const FMindCopy> Copies, const FLinearColor& Color, double Wait, double Grow)
+{
+	return Group(Mesh, Material, Copies, { Color, FVector4f(Now() + Wait, Endless, 0.0f, 1.0f), FVector4f(Grow, Endless, 1.0f, 0.0f) }, UE_BIG_NUMBER);
+}
+
+void UMindFx::MoveSwarm(const FMindFxHandle& Handle, TArrayView<const FTransform> Places)
+{
+	if (const FSwarm* Swarm = Find(Swarms, Handle, EPool::Swarm); Swarm && Swarm->Component.IsValid())
+	{
+		Swarm->Component->BatchUpdateInstancesTransforms(0, Places, true, true, true);
+	}
+}
+
+void UMindFx::Hand(const FVector& At, double Yaw, const FLinearColor& Color, double Rise, double Grip, double Life)
+{
+	if (!Palm.IsValid())
+	{
+		UMindHand* Made = Attach<UMindHand>(GetHolder());
+		Plain(*Made);
+		Made->SetVisibility(false);
+		Made->RegisterComponent();
+		Palm = Made;
+	}
+	Palm->Pose(At, Yaw, Rise, Grip, Now());
+	Send(*Palm, { Color, FVector4f(Now(), Endless, 0.0f, 1.0f), FVector4f(Life, 0.0f, 0.0f, 0.0f) });
+	Palm->SetVisibility(true);
+	PalmUntil = Now() + PalmPatience;
 }
 
 // --- luzes --------------------------------------------------------------------------------------
@@ -312,7 +400,7 @@ void UMindFx::Mark(EMindMark Kind, const FVector& At, double Radius, const FLine
 {
 	UMaterialInstanceDynamic& Material = *Stamp(false, At, Radius, Time).Mark;
 	Material.SetVectorParameterValue(TEXT("Tint"), Color);
-	Material.SetScalarParameterValue(TEXT("Mode"), Kind == EMindMark::Blood ? 1.0f : 0.0f);
+	Material.SetScalarParameterValue(TEXT("Mode"), static_cast<float>(Kind));
 	Material.SetScalarParameterValue(TEXT("Radius"), Radius / 100.0);
 	Material.SetScalarParameterValue(TEXT("Roughness"), Kind == EMindMark::Blood ? 0.12f : 0.85f);
 	Material.SetVectorParameterValue(TEXT("Clock"), FLinearColor(Now(), Time, Seed(), Open));
@@ -330,12 +418,19 @@ UMindFx::FStain& UMindFx::Seal(const FMindSigil& Sigil)
 	Material.SetScalarParameterValue(TEXT("Fill"), -1.0f);
 	Material.SetVectorParameterValue(TEXT("Fade"), FLinearColor(1e9f, 1.0f, 0.0f, 0.0f));
 	Material.SetScalarParameterValue(TEXT("Pure"), Sigil.bPure ? 1.0f : 0.0f);
+	Material.SetScalarParameterValue(TEXT("Alpha"), Sigil.Alpha);
 	return Stain;
 }
 
 void UMindFx::Sigil(const FMindSigil& Sigil)
 {
 	Seal(Sigil);
+}
+
+FMindFxHandle UMindFx::HoldSigil(FMindSigil Sigil)
+{
+	Sigil.Time = Endless;
+	return Give(Stains, Seal(Sigil), EPool::Stain);
 }
 
 FMindFxHandle UMindFx::HoldDanger(const FVector& At, double Radius, const FLinearColor& Color)
@@ -398,10 +493,24 @@ void UMindFx::Ghost(TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts, 
 	{
 		return;
 	}
-	FGhost* Free = Ghosts.FindByPredicate([&](const FGhost& Ghost) { return Ghost.Until <= Now(); });
-	if (!Free)
+	// cada classe tem a sua roupa: uma pós-imagem só serve a quem veste as mesmas partes
+	const auto Fits = [&](const FGhost& Ghost)
 	{
-		Free = Ghosts.Num() < MaxGhosts ? &Ghosts.Add_GetRef(MakeGhost(Parts)) : Algo::MinElementBy(Ghosts, [](const FGhost& Ghost) { return Ghost.Until; });
+		return Algo::CompareBy(Ghost.Parts, Parts, [](const auto& Part) -> const USkinnedAsset* { const USkinnedMeshComponent* Body = Cast<USkinnedMeshComponent>(Part.Get()); return Body ? Body->GetSkinnedAsset() : nullptr; });
+	};
+	FGhost* Free = nullptr;
+	int32 Same = 0;
+	for (FGhost& Ghost : Ghosts)
+	{
+		if (Fits(Ghost))
+		{
+			++Same;
+			Free = !Free || Ghost.Until < Free->Until ? &Ghost : Free;
+		}
+	}
+	if (!Free || (Free->Until > Now() && Same < MaxGhosts))
+	{
+		Free = &Ghosts.Add_GetRef(MakeGhost(Parts));
 	}
 	Free->Until = Now() + Time;
 	const FTransform Place = At.Get(Parts[0]->GetComponentTransform());
@@ -458,6 +567,25 @@ void UMindFx::Move(const FMindFxHandle& Handle, const FTransform& At)
 	}
 }
 
+void UMindFx::Stretch(const FMindFxHandle& Handle, const FVector& From, const FVector& To)
+{
+	if (FPiece* Piece = Find(Pieces, Handle, EPool::Piece); Piece && Piece->Component.IsValid())
+	{
+		Piece->Look.Reach = Span(From, To);
+		Piece->Component->SetWorldLocation(From);
+		Piece->Component->SetCustomPrimitiveDataVector4(ReachSlot, FVector4(Piece->Look.Reach));
+	}
+}
+
+void UMindFx::Form(const FMindFxHandle& Handle, const FVector4f& Shape)
+{
+	if (FPiece* Piece = Find(Pieces, Handle, EPool::Piece); Piece && Piece->Component.IsValid())
+	{
+		Piece->Look.Shape = Shape;
+		Piece->Component->SetCustomPrimitiveDataVector4(ShapeSlot, FVector4(Shape));
+	}
+}
+
 void UMindFx::Fill(const FMindFxHandle& Handle, double Share)
 {
 	if (const FStain* Stain = Find(Stains, Handle, EPool::Stain); Stain && Stain->Sigil.IsValid())
@@ -472,15 +600,17 @@ void UMindFx::Dim(const FMindFxHandle& Handle, double Force)
 	{
 		Lamp->Light->SetIntensity(Lamp->Peak * Force);
 	}
+	else if (const FStain* Stain = Find(Stains, Handle, EPool::Stain); Stain && Stain->Sigil.IsValid())
+	{
+		Stain->Sigil->SetScalarParameterValue(TEXT("Alpha"), Force);
+	}
 }
 
 void UMindFx::Tune(const FMindFxHandle& Handle, double Force, double HalfWidth)
 {
 	if (FPiece* Piece = Find(Pieces, Handle, EPool::Piece); Piece && Piece->Component.IsValid())
 	{
-		Piece->Look.Shape.X = HalfWidth;
-		Piece->Look.Shape.W = Force;
-		Piece->Component->SetCustomPrimitiveDataVector4(ShapeSlot, FVector4(Piece->Look.Shape));
+		Form(Handle, FVector4f(HalfWidth, Piece->Look.Shape.Y, Piece->Look.Shape.Z, Force));
 	}
 }
 
@@ -503,6 +633,14 @@ void UMindFx::Release(FMindFxHandle& Handle, double Fade)
 		}
 		Piece->Until = Now() + Fade;
 	}
+	else if (FSwarm* Swarm = Find(Swarms, Handle, EPool::Swarm); Swarm && Swarm->Component.IsValid())
+	{
+		// daqui em diante só contam os segundos até sumir
+		Swarm->Look.Clock = FVector4f(Now(), FMath::Max(Fade, 0.01), 0.0f, 1.0f);
+		Swarm->Look.Shape = FVector4f(ForceInitToZero);
+		Send(*Swarm->Component, Swarm->Look);
+		Swarm->Until = Now() + Fade;
+	}
 	else if (FLamp* Lamp = Find(Lamps, Handle, EPool::Lamp); Lamp && Lamp->Light.IsValid())
 	{
 		Lamp->Peak = Lamp->Light->Intensity;
@@ -524,9 +662,9 @@ void UMindFx::Release(FMindFxHandle& Handle, double Fade)
 
 // --- a cada quadro ------------------------------------------------------------------------------
 
-void UMindFx::WarmUp(const FVector& At, TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts)
+void UMindFx::WarmUp(const FVector& At)
 {
-	for (const TCHAR* Key : { TEXT("sparks"), TEXT("embers"), TEXT("straw"), TEXT("smoke"), TEXT("drops"), TEXT("mote"), TEXT("shade"), TEXT("miasma"), TEXT("blood"), TEXT("wake"), TEXT("lick"), TEXT("bolt_spark"), TEXT("petal"), TEXT("feather"), TEXT("debris") })
+	for (const TCHAR* Key : { TEXT("sparks"), TEXT("embers"), TEXT("straw"), TEXT("smoke"), TEXT("drops"), TEXT("mote"), TEXT("shade"), TEXT("miasma"), TEXT("blood"), TEXT("wake"), TEXT("lick"), TEXT("bolt_spark"), TEXT("petal"), TEXT("feather"), TEXT("debris"), TEXT("flame"), TEXT("suck"), TEXT("glass"), TEXT("raven") })
 	{
 		Burst(Key, At, FVector::UpVector);
 	}
@@ -548,13 +686,23 @@ void UMindFx::WarmUp(const FVector& At, TArrayView<const TObjectPtr<USkeletalMes
 	Flash(At, White, 1.0, 100.0, Time);
 	Mark(EMindMark::Blood, At, 50.0, FLinearColor::Red, Time, 0.1);
 	Mark(EMindMark::Cracks, At, 50.0, FLinearColor::Red, Time, 0.1);
-	Ghost(Parts, White, Time);
+	const TTuple<const TCHAR*, const TCHAR*> Bodies[] = { { TEXT("mesh_moon"), TEXT("body_moon") }, { TEXT("mesh_lance"), TEXT("body_lance") }, { TEXT("mesh_spire"), TEXT("body_spire") }, { TEXT("mesh_thorn_a"), TEXT("body_thorn") },
+		{ TEXT("mesh_thorn_b"), TEXT("body_thorn") }, { TEXT("mesh_thorn_c"), TEXT("body_thorn") }, { TEXT("mesh_link"), TEXT("body_link") } };
+	const FMindCopy Copy = { FTransform(FQuat::Identity, Ground, FVector(0.2)) };
+	for (const auto& [Mesh, Material] : Bodies)
+	{
+		Sprout(Mesh, Material, { Copy }, White, 0.01, Time, 0.1);
+		FMindFxHandle Single = HoldMesh(Mesh, Material, Copy.At, White);
+		Release(Single, Time);
+	}
+	FMindFxHandle Sun = HoldMesh(TEXT("mesh_line"), TEXT("sun"), FTransform(Aside), White, FVector4f(40.0f, 0.24f, 1.0f, 1.0f));
+	Hand(Ground, 0.0, White, 0.2, 0.0, 1.0);
 	FMindFxHandle Skull = HoldMesh(TEXT("mesh_skull"), TEXT("skull"), FTransform(At), White);
 	FMindFxHandle Ball = HoldMesh(TEXT("mesh_ball"), TEXT("orb"), FTransform(FQuat::Identity, Aside, FVector(0.1)), White);
 	FMindFxHandle Tail = HoldTail(White, 10.0, Time);
 	Tails[Tail.Index].Strip->Push(At, Now());
 	Tails[Tail.Index].Strip->Push(Aside, Now());
-	for (FMindFxHandle* Held : { &Skull, &Ball, &Tail })
+	for (FMindFxHandle* Held : { &Sun, &Skull, &Ball, &Tail })
 	{
 		Release(*Held, Time);
 	}
@@ -571,6 +719,7 @@ void UMindFx::Clear()
 		}
 	};
 	Drop(Pieces);
+	Drop(Swarms);
 	Drop(Lamps);
 	Drop(Stains);
 	Drop(Tails);
@@ -578,6 +727,7 @@ void UMindFx::Clear()
 	{
 		Ghost.Until = 0.0;
 	}
+	PalmUntil = 0.0;
 }
 
 void UMindFx::Tick(float DeltaTime)
@@ -594,6 +744,14 @@ void UMindFx::Tick(float DeltaTime)
 	for (const FPiece& Piece : Pieces)
 	{
 		Hide(Piece, Piece.Component.Get());
+	}
+	for (const FSwarm& Swarm : Swarms)
+	{
+		Hide(Swarm, Swarm.Component.Get());
+	}
+	if (Palm.IsValid() && Palm->IsVisible() && PalmUntil <= Time)
+	{
+		Palm->SetVisibility(false);
 	}
 	for (const FLamp& Lamp : Lamps)
 	{
@@ -631,7 +789,7 @@ int32 UMindFx::CountActive() const
 {
 	const double Time = Now();
 	const auto Count = [Time](const auto& Pool) { return static_cast<int32>(Algo::CountIf(Pool, [Time](const auto& Entry) { return Entry.Until > Time; })); };
-	return Count(Pieces) + Count(Lamps) + Count(Stains) + Count(Tails) + Count(Ghosts);
+	return Count(Pieces) + Count(Swarms) + Count(Lamps) + Count(Stains) + Count(Tails) + Count(Ghosts);
 }
 
 TStatId UMindFx::GetStatId() const

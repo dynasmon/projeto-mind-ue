@@ -202,7 +202,7 @@ void FMindMenuView::DrawPause(FMindPainter& Painter) const
 		X += FMath::Max(Painter.Measure(Name, EMindFont::Title, 24.0), Painter.Measure(Value, Font, 35.0)) + 38.0;
 	}
 
-	const TArray<FMindControl> Controls = FMindDeck::GetControls(bPad);
+	const TArray<FMindControl> Controls = FMindDeck::GetControls(Hero, bPad);
 	constexpr double Step = 39.0;
 	const FVector2D Size(668.0, 176.0 + Step * Controls.Num());
 	const FVector2D At(Painter.GetWide() - Left - Size.X, 540.0 - Size.Y * 0.5);
@@ -229,19 +229,19 @@ void FMindMenuView::DrawPause(FMindPainter& Painter) const
 void FMindMenuView::DrawGates(FMindPainter& Painter) const
 {
 	const double Middle = Painter.GetWide() * 0.5;
-	Painter.Write(TEXT("Escolha o portão"), { Middle, 92.0 }, { .Font = EMindFont::Logo, .Size = 80.0, .Color = Kit().Ivory, .Anchor = 0.5 });
-	Painter.Ornament({ Middle, 138.0 }, Painter.GetWide() * 0.5 - 200.0, true);
+	Painter.Write(TEXT("Escolha o portão"), { Middle, 80.0 }, { .Font = EMindFont::Logo, .Size = 80.0, .Color = Kit().Ivory, .Anchor = 0.5 });
+	Painter.Ornament({ Middle, 122.0 }, Painter.GetWide() * 0.5 - 200.0, true);
 	constexpr double Gap = 26.0;
 	const double Left = Middle - (GateSize.X * 4.0 + Gap * 3.0) * 0.5;
 	for (int32 I = 0; I < FMindMenu::GateCount; ++I)
 	{
-		DrawGate(Painter, I, { Left + (GateSize.X + Gap) * I, 164.0 });
+		DrawGate(Painter, I, { Left + (GateSize.X + Gap) * I, 142.0 });
 	}
 
 	const FMindDifficulty& Rank = MindData::Rules().Horde.Ranks[Menu.GetGate()];
 	const double TextLeft = Middle - 720.0;
-	Painter.Write(Rank.Name.ToString(), { TextLeft, 786.0 }, { .Font = EMindFont::Strong, .Size = 44.0, .Color = Mix(Rank.Color, FLinearColor::White, 0.45) });
-	double Y = 828.0;
+	Painter.Write(Rank.Name.ToString(), { TextLeft, 762.0 }, { .Font = EMindFont::Strong, .Size = 44.0, .Color = Mix(Rank.Color, FLinearColor::White, 0.45) });
+	double Y = 804.0;
 	for (const FString& Line : Painter.Wrap(Rank.Text.ToString(), EMindFont::Body, 27.0, 800.0))
 	{
 		Painter.Write(Line, { TextLeft, Y }, { .Font = EMindFont::Body, .Size = 27.0, .Color = Kit().Text });
@@ -252,7 +252,7 @@ void FMindMenuView::DrawGates(FMindPainter& Painter) const
 	const FLinearColor Lit = Mix(Rank.Color, FLinearColor::White, 0.15);
 	for (int32 I = 0; I < Stones.Num(); ++I)
 	{
-		const double Row = 776.0 + I * 36.0;
+		const double Row = 750.0 + I * 36.0;
 		Painter.Write(MindData::Rules().GateMenu.Stats[I].Label.ToString(), { BarLeft, Row + 8.0 }, { .Font = EMindFont::Body, .Size = 27.0, .Color = Kit().Text });
 		for (int32 J = 0; J < StoneCount; ++J)
 		{
@@ -268,10 +268,13 @@ void FMindMenuView::DrawGates(FMindPainter& Painter) const
 		}
 	}
 
-	DrawWeapon(Painter, { Middle - 290.0, 970.0 });
-	DrawItem(Painter, FMindMenu::GateCount + 1, { Middle - 720.0, 972.0 }, 260.0, false);
+	const FMindHeroClassRules& Class = MindData::Rules().Player.Classes[Hero.GetHeroClass()];
+	const UMindWeaponData& Weapon = Hero.GetWeapon();
+	DrawTurn(Painter, FMindMenu::ClassRow, { Middle - 290.0, 926.0 }, Hero.IsMage() ? TEXT("icon_classe_mago") : TEXT("icon_classe_guerreiro"), Class.Name.ToString());
+	DrawTurn(Painter, FMindMenu::WeaponRow, { Middle - 290.0, 988.0 }, Weapon.Id, Weapon.DisplayName.ToString());
+	DrawItem(Painter, FMindMenu::BackRow, { Middle - 720.0, 990.0 }, 260.0, false);
 	const FString Hint = bPad ? TEXT("A luta    B volta") : TEXT("Enter luta    Esc volta");
-	Painter.Write(Hint, { Middle + 720.0, 1006.0 }, { .Font = EMindFont::Body, .Size = 24.0, .Color = Clear(Kit().Muted, 0.95), .Anchor = 1.0 });
+	Painter.Write(Hint, { Middle + 720.0, 1024.0 }, { .Font = EMindFont::Body, .Size = 24.0, .Color = Clear(Kit().Muted, 0.95), .Anchor = 1.0 });
 }
 
 /** Um portão: arco de ferro, vórtice na cor da classificação e a letra acesa no meio. */
@@ -302,15 +305,13 @@ void FMindMenuView::DrawGate(FMindPainter& Painter, int32 Level, const FVector2D
 	Painter.Write(Rank.Name.ToString(), { Middle, GateSize.Y * 0.86 }, { .Font = EMindFont::Strong, .Size = 36.0, .Color = Mix(Kit().Text, FLinearColor::White, Lit), .Outline = 2.0, .OutlineColor = Black(0.6), .Anchor = 0.5 });
 }
 
-/** A espada que vai lutar, com setas para trocar. */
-void FMindMenuView::DrawWeapon(FMindPainter& Painter, const FVector2D& At) const
+/** A classe ou a arma que vai lutar, com setas para trocar. */
+void FMindMenuView::DrawTurn(FMindPainter& Painter, int32 Index, const FVector2D& At, FName Icon, const FString& Name) const
 {
-	constexpr int32 Index = FMindMenu::GateCount;
 	const FVector2D Size(580.0, 56.0);
 	const double Lit = Glow[Index];
 	Menu.Items[Index].Area = FBox2D(Painter.Locate(At), Painter.Locate(At + Size));
 	const FMindPainter::FAt Here(Painter, At);
-	const UMindWeaponData& Weapon = Hero.GetWeapon();
 	const double Middle = Size.X * 0.5;
 	if (Lit > 0.01)
 	{
@@ -321,12 +322,11 @@ void FMindMenuView::DrawWeapon(FMindPainter& Painter, const FVector2D& At) const
 			Painter.Shape({ { Middle, 4.0 }, { End, 4.0 }, { End, 52.0 }, { Middle, 52.0 } }, [&](const FVector2D& Point) { return Clear(Blood, Blood.A * FMath::Abs(End - Point.X) / Middle); });
 		}
 	}
-	const FVector2D Picture = Painter.GetSize(Weapon.MeshName);
+	const FVector2D Picture = Painter.GetSize(Icon);
 	const double Wide = 40.0 * Picture.X / Picture.Y;
-	const FString Name = Weapon.DisplayName.ToString();
 	const double Text = Painter.Measure(Name, EMindFont::Strong, 31.0);
 	const double Left = Middle - (Wide + 18.0 + Text) * 0.5;
-	Painter.Picture(Weapon.MeshName, { Left, 8.0 }, { Wide, 40.0 }, White(0.94));
+	Painter.Picture(Icon, { Left, 8.0 }, { Wide, 40.0 }, Index == FMindMenu::ClassRow ? Kit().Ivory : White(0.94));
 	Painter.Write(Name, { Left + Wide + 18.0, 38.0 }, { .Font = EMindFont::Strong, .Size = 31.0, .Color = Mix(Kit().Text, MindEffects::Hex(TEXT("fff6e4")), Lit) });
 	const FLinearColor Arrow = Mix(Clear(Kit().Gold, 0.7), Clear(Kit().CrimsonHot, 1.0), Lit);
 	for (const double Side : { -1.0, 1.0 })
@@ -347,7 +347,7 @@ void FMindMenuView::DrawResult(FMindPainter& Painter) const
 	const double Middle = Painter.GetWide() * 0.5;
 	const FLinearColor Tone = Match.HasWon() ? Mix(Rank.Color, FLinearColor::White, 0.4) : Kit().CrimsonHot;
 	Painter.Write(Match.HasWon() ? TEXT("Portões selados") : TEXT("Você caiu"), { Middle, 158.0 }, { .Font = EMindFont::Logo, .Size = 118.0, .Color = Mix(Kit().Ivory, Tone, 0.25), .Anchor = 0.5 });
-	Painter.Write(FString::Printf(TEXT("%s  ·  Portão %s  ·  Guerreiro"), *Rank.Name.ToString(), *Rank.Rank.ToString()), { Middle, 212.0 }, { .Font = EMindFont::Title, .Size = 32.0, .Color = Kit().Gold, .Anchor = 0.5 });
+	Painter.Write(FString::Printf(TEXT("%s  ·  Portão %s  ·  %s"), *Rank.Name.ToString(), *Rank.Rank.ToString(), *MindData::Rules().Player.Classes[Hero.GetHeroClass()].Name.ToString()), { Middle, 212.0 }, { .Font = EMindFont::Title, .Size = 32.0, .Color = Kit().Gold, .Anchor = 0.5 });
 	Painter.Ornament({ Middle, 256.0 }, Painter.GetWide() * 0.5 - 200.0, true);
 
 	const TArray<FMindTally> Tallies = ReadResult(Hero);

@@ -709,10 +709,11 @@ bool UMindMage::BurstTrail(FMindSpell& Spell, double Delta)
 	{
 		return false;
 	}
+	const FVector Middle = FMath::Lerp(Spell.Feet, Spell.Goal, 0.5);
 	for (int32 Index = 0; Index < StepBursts; ++Index)
 	{
 		const FVector At = FMath::Lerp(Spell.Feet, Spell.Goal, (Index + 0.5) / StepBursts);
-		OnBeat.Broadcast(EMindSpellBeat::Fall, *Spell.Attack, Spell.From, At);
+		OnBeat.Broadcast(EMindSpellBeat::Fall, *Spell.Attack, Middle, At);
 		Spell.Struck.Append(Hero().Combat().Blast(At, StepBurst, { FMath::RoundToInt32(Spell.Damage * 0.65), EMindHitKind::Heavy, 320.0 }, Spell.Attack->Id, Spell.Struck));
 	}
 	return true;

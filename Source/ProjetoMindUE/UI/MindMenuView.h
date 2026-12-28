@@ -41,7 +41,7 @@ private:
 	void DrawPause(FMindPainter& Painter) const;
 	void DrawGates(FMindPainter& Painter) const;
 	void DrawGate(FMindPainter& Painter, int32 Level, const FVector2D& At) const;
-	void DrawWeapon(FMindPainter& Painter, const FVector2D& At) const;
+	void DrawTurn(FMindPainter& Painter, int32 Index, const FVector2D& At, FName Icon, const FString& Name) const;
 	void DrawResult(FMindPainter& Painter) const;
 
 	AMindHero& Hero;

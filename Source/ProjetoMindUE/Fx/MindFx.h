@@ -4,8 +4,10 @@
 #include "MindFx.generated.h"
 
 class UDecalComponent;
+class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class UMindHand;
 class UMindTail;
 class UPointLightComponent;
 class UPoseableMeshComponent;
@@ -63,7 +65,7 @@ struct FMindPillar
 struct FMindSigil
 {
 	/** O número é o desenho em Shaders/MindSpell.ush. */
-	enum class EStyle : uint8 { Rose = 1, Cathedral = 3, Danger = 4 };
+	enum class EStyle : uint8 { Moon = 0, Rose = 1, Storm = 2, Cathedral = 3, Danger = 4 };
 	EStyle Style = EStyle::Rose;
 	FVector At = FVector::ZeroVector;
 	double Radius = 100.0;
@@ -74,21 +76,34 @@ struct FMindSigil
 	/** Radianos por segundo. */
 	double Spin = 0.6;
 	bool bPure = false;
+	/** Quanto aparece, de 0 a 1. */
+	double Alpha = 1.0;
 };
 
-enum class EMindMark : uint8 { Cracks, Blood };
+/** O número é o desenho em Shaders/MindFx.ush. */
+enum class EMindMark : uint8 { Cracks, Blood, Storm };
+
+/** Uma cópia num grupo de corpos iguais. */
+struct FMindCopy
+{
+	FTransform At;
+	/** Quanto espera para brotar, de 0 a 1 do tempo do grupo. */
+	float Delay = 0.0f;
+	/** O desenho dos veios, diferente em cada uma. */
+	float Seed = 0.0f;
+};
 
 /** Peça acesa até alguém a soltar. Vazia, ou de uma peça que já foi para outro uso, os pedidos não fazem nada. */
 struct FMindFxHandle
 {
-	enum class EPool : uint8 { None, Piece, Lamp, Stain, Tail };
+	enum class EPool : uint8 { None, Piece, Swarm, Lamp, Stain, Tail };
 	EPool Pool = EPool::None;
 	int32 Index = 0;
 	uint32 Serial = 0;
 };
 
 /**
- * Tudo o que brilha, voa ou mancha e não faz parte de um corpo (scripts/fx/fx.gd e spell_fx.gd).
+ * Tudo o que brilha, voa, brota ou mancha e não faz parte de um personagem (scripts/fx/fx.gd e spell_fx.gd).
  * Cada peça recebe os números uma vez, quando nasce; daí em diante o material faz o resto na placa de vídeo.
  * As peças são reaproveitadas: depois dos primeiros golpes nada novo é criado.
  */
@@ -108,7 +123,7 @@ public:
 	void Sprite(const FMindSprite& Sprite);
 	/** Clarão que ilumina a cena. `Energy` na escala da Godot, `Range` em cm. */
 	void Flash(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Time);
-	/** Arco do golpe, inclinado `Tilt` graus em volta de quem olha para `Yaw`. */
+	/** Arco do golpe em volta de quem olha para `Yaw`. `Tilt`: inclinação em graus, no sentido de FMindAttack::CrescentTilt. */
 	void Crescent(const FVector& At, double Yaw, double Tilt, double Radius, const FLinearColor& Color, double Time);
 	void Shock(const FMindShock& Shock);
 	void Pillar(const FMindPillar& Pillar);
@@ -123,27 +138,43 @@ public:
 	void Haunt(const FVector& At, double Yaw, double Size, const FLinearColor& Color, double Time);
 	/** Pós-imagem: cópia parada da pose, que se desfaz em fumaça. `At`: onde a malha aparece; vazio, no lugar do corpo. */
 	void Ghost(TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts, const FLinearColor& Color, double Time, TOptional<FTransform> At = {});
+	/** Corpos que brotam do chão em `Grow` segundos, ficam `Stay` e se desfazem em `Fade`: `mesh_spire` com `body_spire`, `mesh_thorn_a` com `body_thorn`. */
+	void Sprout(FName Mesh, FName Material, TArrayView<const FMindCopy> Copies, const FLinearColor& Color, double Grow, double Stay, double Fade);
+	/** A mão do abismo, enquanto alguém pedir a cada quadro. `Yaw`: para onde a palma olha. `Rise`, `Grip` e `Life`: quanto subiu, se fechou e resta dela, de 0 a 1. */
+	void Hand(const FVector& At, double Yaw, const FLinearColor& Color, double Rise, double Grip, double Life);
 
 	// --- ficam até serem soltas ---
 
 	/** Jato que não para. As partículas ficam para trás quando a fonte anda. */
 	FMindFxHandle Stream(FName Key, const FVector& At, const FLinearColor& Tint, double Amount, double Reach = 0.0);
 	FMindFxHandle HoldLamp(const FVector& At, const FLinearColor& Color, double Energy, double Range);
-	/** Malha com um material dos efeitos: `mesh_skull` com `skull`, `mesh_ball` com `orb`. */
+	/** Malha com um material dos efeitos: `mesh_skull` com `skull`, `mesh_ball` com `orb`, `mesh_moon` com `body_moon`. */
 	FMindFxHandle HoldMesh(FName Mesh, FName Material, const FTransform& At, const FLinearColor& Color, const FVector4f& Shape = FVector4f(ForceInitToZero));
 	/** Arco de energia que voa. Depois de `Stay` segundos, some em `Fade`. */
 	FMindFxHandle HoldCrescent(const FTransform& At, const FLinearColor& Color, double Stay, double Fade);
 	/** Corte reto, que só tem a cor pedida. */
 	FMindFxHandle HoldCut(const FVector& From, const FVector& To, const FLinearColor& Color, double HalfWidth);
+	/** Facho e descarga que ligam dois pontos até serem soltos; `Stretch` os leva junto. */
+	FMindFxHandle HoldBeam(const FVector& From, const FVector& To, const FLinearColor& Color, double HalfWidth);
+	FMindFxHandle HoldBolt(const FVector& From, const FVector& To, const FLinearColor& Color, double HalfWidth, double Jag);
+	/** Muitos corpos iguais que se mexem juntos. Com `Grow`, brotam nesse tempo, contado depois de `Wait`. */
+	FMindFxHandle HoldSwarm(FName Mesh, FName Material, TArrayView<const FMindCopy> Copies, const FLinearColor& Color, double Wait = 0.0, double Grow = 0.0);
+	/** O tempo do selo não conta. */
+	FMindFxHandle HoldSigil(FMindSigil Sigil);
 	/** Círculo de perigo; enche conforme `Fill`. */
 	FMindFxHandle HoldDanger(const FVector& At, double Radius, const FLinearColor& Color);
 	/** Cauda pelos lugares por onde passou nos últimos `Seconds`. */
 	FMindFxHandle HoldTail(const FLinearColor& Color, double HalfWidth, double Seconds);
 
 	void Move(const FMindFxHandle& Handle, const FTransform& At);
+	void MoveSwarm(const FMindFxHandle& Handle, TArrayView<const FTransform> Places);
+	/** Novas pontas de um facho, corte ou descarga. */
+	void Stretch(const FMindFxHandle& Handle, const FVector& From, const FVector& To);
+	/** Os quatro números do material: no sol negro, metade do lado em cm, raio do disco, força da lente e quanto ele já nasceu. */
+	void Form(const FMindFxHandle& Handle, const FVector4f& Shape);
 	/** Quanto falta para o golpe, de 0 a 1, num círculo de perigo. */
 	void Fill(const FMindFxHandle& Handle, double Share);
-	/** Força de uma luz, de 0 a 1. */
+	/** Força de uma luz ou de um selo, de 0 a 1. */
 	void Dim(const FMindFxHandle& Handle, double Force);
 	/** Força, de 0 a 1, e meia largura de um corte. */
 	void Tune(const FMindFxHandle& Handle, double Force, double HalfWidth);
@@ -151,7 +182,7 @@ public:
 	void Release(FMindFxHandle& Handle, double Fade = 0.0);
 
 	/** Usa uma vez cada efeito, atrás da tela de carregamento. `At` tem de estar diante da câmera: o que não é desenhado não fica pronto. */
-	void WarmUp(const FVector& At, TArrayView<const TObjectPtr<USkeletalMeshComponent>> Parts);
+	void WarmUp(const FVector& At);
 	/** Apaga tudo no próximo quadro. */
 	void Clear();
 
@@ -187,6 +218,11 @@ private:
 		/** Vida de cada partícula de um jato que não para; 0 nas outras peças. */
 		double StreamLife = 0.0;
 	};
+	struct FSwarm : FEntry
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
+		FLook Look;
+	};
 	struct FLamp : FEntry
 	{
 		TWeakObjectPtr<UPointLightComponent> Light;
@@ -218,6 +254,7 @@ private:
 	static void Send(UPrimitiveComponent& Piece, const FLook& Look);
 	/** Uma malha livre, já no lugar, com cor, relógio e forma. */
 	FMindFxHandle Place(FName Mesh, UMaterialInterface* Material, const FTransform& At, const FLook& Look, double Seconds);
+	FMindFxHandle Group(FName Mesh, FName Material, TArrayView<const FMindCopy> Copies, const FLook& Look, double Seconds);
 	FMindFxHandle Light(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Time);
 	/** Um decalque livre, no chão, com o material de mancha ou o de selo. */
 	FStain& Stamp(bool bSigil, const FVector& At, double Radius, double Seconds);
@@ -239,8 +276,11 @@ private:
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
 
 	TArray<FPiece> Pieces;
+	TArray<FSwarm> Swarms;
 	TArray<FLamp> Lamps;
 	TArray<FStain> Stains;
 	TArray<FTail> Tails;
 	TArray<FGhost> Ghosts;
+	TWeakObjectPtr<UMindHand> Palm;
+	double PalmUntil = 0.0;
 };

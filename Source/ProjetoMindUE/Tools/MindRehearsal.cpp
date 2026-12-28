@@ -186,6 +186,11 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 		Walk = FVector2D(Way[0], Way[1]);
 		bRun = Step.HasField(TEXT("correr")) && Step.GetBoolField(TEXT("correr"));
 	}
+	if (Step.HasField(TEXT("arma")))
+	{
+		// a arma de outra classe troca de classe
+		Hero.Equip(*Step.GetStringField(TEXT("arma")));
+	}
 	if (Step.HasField(TEXT("faz")))
 	{
 		Do(Step.GetStringField(TEXT("faz")));

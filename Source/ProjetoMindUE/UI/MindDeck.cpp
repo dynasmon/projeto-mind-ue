@@ -3,6 +3,7 @@
 #include "Audio/MindAudio.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindGuns.h"
+#include "Combat/MindMage.h"
 #include "Core/MindMatch.h"
 #include "Core/MindMath.h"
 #include "Core/MindScore.h"
@@ -39,10 +40,24 @@ namespace
 	constexpr double LowLife = 0.30;
 
 	const TCHAR* const SlotActions[] = { TEXT("Skill1"), TEXT("Skill2"), TEXT("Skill3"), TEXT("SkillQ"), TEXT("Dash") };
-	const TCHAR* const SlotIcons[] = { TEXT("icon_s1"), TEXT("icon_s2"), TEXT("icon_s3"), TEXT("icon_sq"), TEXT("icon_dash") };
+	const TCHAR* const SwordSkills[] = { TEXT("Ascensão"), TEXT("Ciclone"), TEXT("Rajada"), TEXT("Onda Carmesim") };
 	/** O som de cada classificação sobe sem sair do tom da música: acordes de sol, dó e fá menor. */
 	constexpr double RankTones[] = { 1.0, 0.7492, 0.7492, 1.0, 1.0, 1.3348, 1.4983, 1.4983 };
 	const TCHAR* const Roman[] = { TEXT(""), TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI"), TEXT("VII"), TEXT("VIII"), TEXT("IX"), TEXT("X") };
+
+	/** Os vidros são do sangue do Guerreiro ou da cor do foco do Mago (scripts/ui/ui_kit.gd, glass_of). */
+	FLinearColor GetGlass(const AMindHero& Hero)
+	{
+		const FName Focus = Hero.GetWeapon().Id;
+		return !Hero.IsMage() ? Kit().Crimson : MindEffects::Hex(Focus == MindFocus::Staff ? TEXT("4a78d8") : Focus == MindFocus::Ring ? TEXT("b3122c") : TEXT("7434d6"));
+	}
+
+	const FMindSpecial& GetSpecial(const AMindHero& Hero)
+	{
+		return Hero.IsMage() ? MindData::Rules().Mage.Special : MindData::Rules().Warrior.Special;
+	}
+
+	FName GetIcon(const FString& Name) { return *(TEXT("icon_") + Name); }
 
 	const TArray<FVector2D>& Lancet()
 	{
@@ -421,8 +436,10 @@ void FMindDeck::DrawSlot(FMindPainter& Painter, int32 Index, const FVector2D& At
 	const FSlot& Slot = Slots[Index];
 	const bool bDash = Index == DashSlot;
 	const double Left = GetCooldown(Index);
-	const double Whole = bDash ? static_cast<double>(Hero.Movement().DashCooldownTime) : MindData::Rules().Warrior.Skills[UMindCombat::GetSkillId(static_cast<EMindSkill>(Index))];
-	const bool bMissing = Index == static_cast<int32>(EMindSkill::Barrage) && !Hero.HasPistols();
+	const EMindSkill Skill = static_cast<EMindSkill>(Index);
+	const double Whole = bDash ? static_cast<double>(Hero.Movement().DashCooldownTime) : Hero.Combat().GetCooldownTime(Skill);
+	const FName Icon = GetIcon(bDash ? FString(TEXT("dash")) : Hero.IsMage() ? Hero.GetWeapon().Skills[Index].Icon.ToString() : UMindCombat::GetSkillId(Skill).ToString());
+	const bool bMissing = Skill == EMindSkill::Barrage && !Hero.IsMage() && !Hero.HasPistols();
 	const bool bStarter = bDash && Hero.Combat().IsStarterReady();
 	const bool bReady = Left <= 0.0 && !bMissing;
 	const FMindPainter::FAt Here(Painter, At + FVector2D(52.0 + FMath::Sin(Slot.Denied * 30.0) * 4.0 * Slot.Denied, Above));
@@ -430,11 +447,11 @@ void FMindDeck::DrawSlot(FMindPainter& Painter, int32 Index, const FVector2D& At
 	Glass(Painter, Lancet(), MindEffects::Color(0.030, 0.020, 0.026, 0.90), MindEffects::Color(0.060, 0.022, 0.032, 0.90));
 	if (!bMissing)
 	{
-		const FLinearColor Blood = bStarter ? Darker(Kit().Moon, 0.35) : Kit().Crimson;
+		const FLinearColor Blood = bStarter ? Darker(Kit().Moon, 0.35) : GetGlass(Hero);
 		const double Share = 1.0 - FMath::Clamp(Left / Whole, 0.0, 1.0);
 		Fluid(Painter, FMath::Lerp(Sill, -80.0, Share), Clear(Blood, bReady ? 0.16 : 0.42), Clear(Blood, bReady ? 0.78 : 0.62), Clear(Kit().CrimsonHot, bReady ? 0.0 : 0.9));
 	}
-	Painter.Picture(SlotIcons[Index], { -27.0, -39.0 }, { 54.0, 54.0 }, bStarter ? Mix(Kit().Moon, FLinearColor::White, 0.3) : bReady ? Kit().Ivory : Clear(Kit().Muted, bMissing ? 0.30 : 0.50));
+	Painter.Picture(Icon, { -27.0, -39.0 }, { 54.0, 54.0 }, bStarter ? Mix(Kit().Moon, FLinearColor::White, 0.3) : bReady ? Kit().Ivory : Clear(Kit().Muted, bMissing ? 0.30 : 0.50));
 	if (Slot.Flash > 0.0)
 	{
 		Glass(Painter, Lancet(), MindEffects::Color(1.0, 0.85, 0.75, 0.35 * Slot.Flash), MindEffects::Color(1.0, 0.45, 0.40, 0.60 * Slot.Flash));
@@ -455,7 +472,7 @@ void FMindDeck::DrawSpecial(FMindPainter& Painter, const FVector2D& At) const
 {
 	const FMindPainter::FAt Here(Painter, At + FVector2D(75.0 + FMath::Sin(SpecialDenied * 30.0) * 5.0 * SpecialDenied, 150.0));
 	const double Pulse = Beat(6.5);
-	const FLinearColor Blood = Mix(Kit().Crimson, FLinearColor::White, 0.12);
+	const FLinearColor Blood = Mix(GetGlass(Hero), FLinearColor::White, 0.12);
 	if (Full > 0.0)
 	{
 		// clarão em volta quando está cheio
@@ -470,7 +487,7 @@ void FMindDeck::DrawSpecial(FMindPainter& Painter, const FVector2D& At) const
 			const double Ripple = (1.0 - Full) * FMath::Sin(FApp::GetCurrentTime() * 4.0) * 1.2;
 			Fluid(Painter, FMath::Lerp(Sill, -80.0, Filled) + Ripple, Clear(Blood, FMath::Lerp(0.50, 0.75 + 0.25 * Pulse, Full)), Clear(Darker(Blood, 0.35), 0.90), Clear(Mix(Blood, FLinearColor::White, 0.4), Full < 1.0 ? 0.9 : 0.0));
 		}
-		Painter.Picture(TEXT("icon_requiem"), { -28.0, -44.0 }, { 56.0, 56.0 }, Mix(Clear(Kit().Muted, 0.55), MindEffects::Hex(TEXT("fff4e2")), FMath::Max(Full, Filled * 0.45)));
+		Painter.Picture(GetIcon(GetSpecial(Hero).Icon.ToString()), { -28.0, -44.0 }, { 56.0, 56.0 }, Mix(Clear(Kit().Muted, 0.55), MindEffects::Hex(TEXT("fff4e2")), FMath::Max(Full, Filled * 0.45)));
 		const FLinearColor Iron = Mix(MindEffects::Color(0.78, 0.76, 0.78), FLinearColor::White, Full * (0.6 + 0.4 * Pulse));
 		Painter.Picture(TEXT("slot"), { -52.0, -Above }, { 104.0, 172.0 }, Mix(Iron, MindEffects::Color(1.0, 0.32, 0.32), SpecialDenied));
 		if (Full < 0.5)
@@ -541,10 +558,10 @@ void FMindDeck::DrawWeapon(FMindPainter& Painter) const
 	const FMindPainter::FAt Here(Painter, { 30.0, Painter.GetTall() - 178.0 });
 	const UMindWeaponData& Weapon = Hero.GetWeapon();
 	Painter.Picture(TEXT("plaque"), FVector2D::ZeroVector, { 110.0, 150.0 });
-	const FVector2D Size = Painter.GetSize(Weapon.MeshName);
-	Painter.Picture(Weapon.MeshName, { 86.0 - 24.0 * WeaponPop, 8.0 }, { 60.0 * Size.X / Size.Y, 60.0 }, White(0.94));
+	const FVector2D Size = Painter.GetSize(Weapon.Id);
+	Painter.Picture(Weapon.Id, { 86.0 - 24.0 * WeaponPop, 8.0 }, { 60.0 * Size.X / Size.Y, 60.0 }, White(0.94));
 	Painter.Write(Weapon.DisplayName.ToString(), { 90.0, 104.0 }, { .Font = EMindFont::Strong, .Size = 31.0, .Color = Kit().Ivory, .Outline = 2.0 });
-	Painter.Write(TEXT("GUERREIRO  ·  ") + GetStateName(Hero), { 90.0, 130.0 }, { .Font = EMindFont::Caps, .Size = 19.0, .Color = Kit().Gold, .Outline = 2.0 });
+	Painter.Write(MindData::Rules().Player.Classes[Hero.GetHeroClass()].Name.ToString().ToUpper() + TEXT("  ·  ") + GetStateName(Hero), { 90.0, 130.0 }, { .Font = EMindFont::Caps, .Size = 19.0, .Color = Kit().Gold, .Outline = 2.0 });
 }
 
 /** Janela do golpe iniciador, depois da esquiva. */
@@ -579,8 +596,8 @@ void FMindDeck::DrawLife(FMindPainter& Painter) const
 	Painter.Picture(TEXT("medal"), { -22.0, -30.0 }, { 116.0, 116.0 });
 	const FLinearColor Dark = MindEffects::Color(0.05, 0.018, 0.026, 0.95);
 	Painter.Oval({ 36.0, 28.0 }, FVector2D(34.5), { { 0.0, Dark }, { 0.97, Dark }, { 1.0, Clear(Dark, 0.0) } });
-	Painter.Picture(TEXT("icon_classe_guerreiro"), { 9.0, 1.0 }, { 54.0, 54.0 }, Mix(Kit().Ivory, Kit().CrimsonHot, Hurt));
-	Painter.Write(TEXT("Guerreiro"), { 106.0, 22.0 }, { .Font = EMindFont::Strong, .Size = 31.0, .Color = Kit().Ivory, .Outline = 2.0 });
+	Painter.Picture(Hero.IsMage() ? TEXT("icon_classe_mago") : TEXT("icon_classe_guerreiro"), { 9.0, 1.0 }, { 54.0, 54.0 }, Mix(Kit().Ivory, Kit().CrimsonHot, Hurt));
+	Painter.Write(MindData::Rules().Player.Classes[Hero.GetHeroClass()].Name.ToString(), { 106.0, 22.0 }, { .Font = EMindFont::Strong, .Size = 31.0, .Color = Kit().Ivory, .Outline = 2.0 });
 	FLinearColor Up = Mix(Kit().CrimsonHot, FLinearColor::White, FMath::Max(Hurt * 0.7, Healed * 0.35));
 	Up = Mix(Up, MindEffects::Hex(TEXT("ff6a5a")), bLow ? Beat(9.0) * 0.5 : 0.0);
 	Rail(Painter, { 104.0, 32.0 }, { LifeWide, 20.0 }, Life, Chip, Up, Mix(Darker(Kit().Crimson, 0.30), FLinearColor::White, Hurt * 0.5), 1.45, { 35.0, 11.5 });
@@ -588,8 +605,10 @@ void FMindDeck::DrawLife(FMindPainter& Painter) const
 		{ .Font = EMindFont::Number, .Size = 24.0, .Color = bLow ? Kit().CrimsonHot : Kit().Ivory, .Outline = 2.0, .OutlineColor = Black(0.6) });
 }
 
-TArray<FMindControl> FMindDeck::GetControls(bool bPad)
+TArray<FMindControl> FMindDeck::GetControls(const AMindHero& Hero, bool bPad)
 {
+	const bool bMage = Hero.IsMage();
+	const auto Skill = [&](int32 Index) { return bMage ? Hero.GetWeapon().Skills[Index].DisplayName.ToString() : FString(SwordSkills[Index]); };
 	const auto Of = [bPad](std::initializer_list<const TCHAR*> Actions)
 	{
 		TArray<FString> Keys;
@@ -602,15 +621,16 @@ TArray<FMindControl> FMindDeck::GetControls(bool bPad)
 	const auto Either = [bPad](TArray<FString> Keyboard, TArray<FString> Pad) { return bPad ? Pad : Keyboard; };
 	return {
 		{ TEXT("Mover"), Either({ TEXT("W"), TEXT("A"), TEXT("S"), TEXT("D") }, { TEXT("L") }) }, { TEXT("Correr"), Of({ TEXT("Run") }) }, { TEXT("Pular / pulo duplo / parede"), Of({ TEXT("Jump") }) },
-		{ TEXT("Agachar"), Either(Of({ TEXT("Crouch") }), Of({ TEXT("CrouchToggle") })) }, { TEXT("Esquiva"), Of({ TEXT("Dash") }) }, { TEXT("Combo de espada"), Of({ TEXT("Attack") }) },
-		{ TEXT("Iniciador"), Of({ TEXT("Dash"), TEXT("Attack") }) }, { TEXT("Pistolas (segurar)"), Of({ TEXT("Shoot") }) }, { TEXT("Ascensão"), Of({ TEXT("Skill1") }) }, { TEXT("Ciclone"), Of({ TEXT("Skill2") }) },
-		{ TEXT("Rajada"), Of({ TEXT("Skill3") }) }, { TEXT("Onda Carmesim"), Of({ TEXT("SkillQ") }) }, { TEXT("Especial: Réquiem Carmesim"), Of({ TEXT("Special") }) }, { TEXT("Trocar de espada"), Either({ TEXT("RODA") }, { TEXT("← →") }) } };
+		{ TEXT("Agachar"), Either(Of({ TEXT("Crouch") }), Of({ TEXT("CrouchToggle") })) }, { TEXT("Esquiva"), Of({ TEXT("Dash") }) }, { bMage ? TEXT("Combo de magias") : TEXT("Combo de espada"), Of({ TEXT("Attack") }) },
+		{ TEXT("Iniciador"), Of({ TEXT("Dash"), TEXT("Attack") }) }, { (bMage ? Hero.GetWeapon().Channel->DisplayName.ToString() : FString(TEXT("Pistolas"))) + TEXT(" (segurar)"), Of({ TEXT("Shoot") }) },
+		{ Skill(0), Of({ TEXT("Skill1") }) }, { Skill(1), Of({ TEXT("Skill2") }) }, { Skill(2), Of({ TEXT("Skill3") }) }, { Skill(3), Of({ TEXT("SkillQ") }) },
+		{ TEXT("Especial: ") + GetSpecial(Hero).Name.ToString(), Of({ TEXT("Special") }) }, { bMage ? TEXT("Trocar de foco") : TEXT("Trocar de espada"), Either({ TEXT("RODA") }, { TEXT("← →") }) } };
 }
 
 /** No treino, o lugar da vida fica com os controles e o convite para a luta. */
 void FMindDeck::DrawHelp(FMindPainter& Painter) const
 {
-	const TArray<FMindControl> Controls = GetControls(bPad);
+	const TArray<FMindControl> Controls = GetControls(Hero, bPad);
 	const FMindPainter::FAt Here(Painter, { 48.0, 40.0 });
 	constexpr double Step = 33.0;
 	Painter.Shade({ -230.0, -160.0 }, { 860.0, 330.0 + Step * Controls.Num() });

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Fx/MindMageView.h"
 #include "Fx/MindRequiemView.h"
 #include "Fx/MindSpellView.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -54,6 +55,7 @@ private:
 	void HandleLanding(double Impact);
 	void HandleSwing(const FMindAttack& Attack);
 	void HandleSwingImpact(const FMindAttack& Attack);
+	void HandleSpell(EMindSpellBeat Beat, const FMindAttack& Attack, const FVector& From, const FVector& To);
 	void HandleHit(const FMindHit& Hit);
 	void HandleShot(int32 Side, const FVector& Muzzle, const FMindAim& Aim);
 	void HandleHurt(const FMindHurt& Hurt);
@@ -83,7 +85,9 @@ private:
 	/** Na ordem dos portões da horda; vazio enquanto não abriram. */
 	TArray<TWeakObjectPtr<UAudioComponent>> Hums;
 
+	/** Os feitiços do xamã, as magias do Mago e os especiais. */
 	FMindSpellView Spells;
+	FMindMageView Magic;
 	FMindRequiemView Requiem;
 
 	/** Ponta da lâmina no quadro anterior. */

@@ -89,7 +89,12 @@ void UMindLoading::Look(double Yaw)
 	}
 	const FVector Ahead = FRotator(0.0, Yaw, 0.0).Vector();
 	const FVector Front = Hero->GetFeet() + Ahead * 150.0 + FVector(0.0, 0.0, 90.0);
-	GetWorld()->GetSubsystem<UMindFx>()->WarmUp(Front, Hero->Parts);
+	UMindFx& Fx = *GetWorld()->GetSubsystem<UMindFx>();
+	Fx.WarmUp(Front);
+	for (const EMindHeroClass Class : { EMindHeroClass::Warrior, EMindHeroClass::Mage })
+	{
+		Fx.Ghost(Hero->GetParts(Class), FLinearColor::White, 0.2);
+	}
 	GetWorld()->GetSubsystem<UMindCasings>()->Drop(Front, FVector::ZeroVector);
 	UMindHorde::Get(*GetWorld()).Parade(Hero->GetFeet(), Yaw);
 }

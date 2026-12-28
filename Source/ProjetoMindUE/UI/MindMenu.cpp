@@ -2,9 +2,8 @@
 
 namespace
 {
-	/** Linhas da escolha do portão, abaixo deles. */
-	constexpr int32 WeaponRow = FMindMenu::GateCount;
-	constexpr int32 BackRow = FMindMenu::GateCount + 1;
+	/** Os que mudam de valor para os lados, sem fechar a tela. */
+	bool Turns(EMindChoice Choice) { return Choice == EMindChoice::Class || Choice == EMindChoice::Weapon; }
 }
 
 void FMindMenu::Open(EMindMenu InKind, bool bFight)
@@ -38,7 +37,8 @@ void FMindMenu::OpenGates(int32 Level)
 	{
 		Items.Add({ EMindChoice::Fight, FString(), I });
 	}
-	Items.Add({ EMindChoice::Weapon, TEXT("Espada") });
+	Items.Add({ EMindChoice::Class, TEXT("Classe") });
+	Items.Add({ EMindChoice::Weapon, TEXT("Arma") });
 	Items.Add({ EMindChoice::Back, TEXT("Voltar") });
 	Marked = Gate = FMath::Clamp(Level, 0, GateCount - 1);
 }
@@ -71,18 +71,19 @@ void FMindMenu::Move(int32 X, int32 Y)
 	}
 	else if (Y != 0)
 	{
-		// três linhas: portões, arma e voltar
+		// a primeira linha são os portões
+		constexpr int32 Rows = BackRow - GateCount + 2;
 		const int32 Row = FMath::Max(0, Marked - GateCount + 1);
-		const int32 Next = (Row + Y + 3) % 3;
-		Mark(Next == 0 ? Gate : Next == 1 ? WeaponRow : BackRow);
+		const int32 Next = (Row + Y + Rows) % Rows;
+		Mark(Next == 0 ? Gate : GateCount + Next - 1);
 	}
 	else if (X != 0 && Marked < GateCount)
 	{
 		Mark((Marked + X + GateCount) % GateCount);
 	}
-	else if (X != 0 && Marked == WeaponRow)
+	else if (X != 0 && Turns(GetMarked().Choice))
 	{
-		OnChosen(EMindChoice::Weapon, X);
+		OnChosen(GetMarked().Choice, X);
 	}
 }
 
@@ -97,8 +98,9 @@ void FMindMenu::Accept()
 	const FMindMenuItem Item = GetMarked();
 	switch (Item.Choice)
 	{
+	case EMindChoice::Class:
 	case EMindChoice::Weapon:
-		OnChosen(EMindChoice::Weapon, 1);
+		OnChosen(Item.Choice, 1);
 		break;
 	case EMindChoice::Back:
 		Back();
@@ -146,9 +148,9 @@ void FMindMenu::Click(const FVector2D& At)
 		return;
 	}
 	Mark(Index);
-	if (Items[Index].Choice == EMindChoice::Weapon)
+	if (Turns(Items[Index].Choice))
 	{
-		OnChosen(EMindChoice::Weapon, At.X < Items[Index].Area.GetCenter().X ? -1 : 1);
+		OnChosen(Items[Index].Choice, At.X < Items[Index].Area.GetCenter().X ? -1 : 1);
 	}
 	else
 	{

@@ -24,12 +24,12 @@ namespace MindEffects
 		return FLinearColor(FColor::FromHex(Code)).CopyWithNewOpacity(A);
 	}
 
-	void Impact(UMindFx& Fx, const FVector& At, const FVector& Direction, EMindHitKind Kind, bool bStraw)
+	void Impact(UMindFx& Fx, const FVector& At, const FVector& Direction, EMindHitKind Kind, bool bStraw, const FLinearColor* Magic)
 	{
 		const bool bStrong = Kind == EMindHitKind::Heavy || Kind == EMindHitKind::Starter;
 		const bool bGun = Kind == EMindHitKind::Gun;
 		const TMap<EMindHitKind, FLinearColor>& Colors = MindData::Rules().Fx.Colors;
-		const FLinearColor* Own = Colors.Find(Kind);
+		const FLinearColor* Own = Magic ? Magic : Colors.Find(Kind);
 		const FLinearColor Tint = Own ? *Own : Colors[EMindHitKind::Normal];
 		Fx.Sprite({ TEXT("impact"), At, Tint, 35.0, bStrong ? 190.0 : bGun ? 75.0 : 125.0, bStrong ? 0.16 : 0.12 });
 		Fx.Sprite({ TEXT("flare"), At, Tint, bStrong ? 90.0 : 50.0, bStrong ? 240.0 : bGun ? 80.0 : 150.0, 0.14 });

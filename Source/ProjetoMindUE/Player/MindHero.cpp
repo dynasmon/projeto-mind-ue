@@ -228,17 +228,18 @@ void AMindHero::Dress()
 	}
 }
 
+TArray<TObjectPtr<USkeletalMeshComponent>> AMindHero::GetParts(EMindHeroClass Class) const
+{
+	const TSet<FName> Outfit = GetOutfit(Class);
+	return Wardrobe.FilterByPredicate([&](const USkeletalMeshComponent* Part) { return Part == GetMesh() || Outfit.Contains(Part->GetFName()); });
+}
+
 void AMindHero::ShowOutfit()
 {
-	const TSet<FName> Outfit = GetOutfit(GetHeroClass());
-	Parts.Reset();
+	Parts = GetParts(GetHeroClass());
 	for (USkeletalMeshComponent* Part : Wardrobe)
 	{
-		if (Part == GetMesh() || Outfit.Contains(Part->GetFName()))
-		{
-			Parts.Add(Part);
-		}
-		else
+		if (!Parts.Contains(Part))
 		{
 			Part->SetVisibility(false);
 		}

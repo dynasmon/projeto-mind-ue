@@ -37,37 +37,6 @@ namespace
 	constexpr double RimHigh = 320.0;
 }
 
-template <typename TItem>
-void FMindSpellView::Sync(UMindFx& Fx, FShownMap& Shown, const TArray<TItem>& Items, TFunctionRef<void(const TItem&, FShown&)> Make, TFunctionRef<void(const TItem&, FShown&)> Move)
-{
-	for (auto& [Id, Entry] : Shown)
-	{
-		Entry.bSeen = false;
-	}
-	for (const TItem& Item : Items)
-	{
-		FShown* Entry = Shown.Find(Item.Id);
-		if (!Entry)
-		{
-			Entry = &Shown.Add(Item.Id);
-			Make(Item, *Entry);
-		}
-		Entry->bSeen = true;
-		Move(Item, *Entry);
-	}
-	for (auto It = Shown.CreateIterator(); It; ++It)
-	{
-		if (!It.Value().bSeen)
-		{
-			for (FMindFxHandle& Piece : It.Value().Pieces)
-			{
-				Fx.Release(Piece);
-			}
-			It.RemoveCurrent();
-		}
-	}
-}
-
 void FMindSpellView::Update(UMindFx& Fx, const AMindHero& Hero)
 {
 	ShowWaves(Fx, Hero);
@@ -87,10 +56,10 @@ void FMindSpellView::ShowWaves(UMindFx& Fx, const AMindHero& Hero)
 		const FQuat Turn = FRotator(0.0, MindMath::YawOf(Wave.Direction) + 90.0, 0.0).Quaternion() * FQuat(FVector::YAxisVector, -WaveTilt);
 		return FTransform(Turn, Wave.At, FVector(WaveSize + WaveGrowth * Wave.Age));
 	};
-	Sync<FMindWave>(Fx, Waves, Hero.Combat().GetWaves(), [&](const FMindWave& Wave, FShown& Entry)
+	Waves.Sync<FMindWave>(Fx, Hero.Combat().GetWaves(), [&](const FMindWave& Wave, FMindShown& Entry)
 	{
 		Entry.Pieces = { Fx.HoldCrescent(GetArc(Wave), Wave.Attack->Color, FMindWave::Life - WaveFade, WaveFade), Fx.HoldLamp(Wave.At, Wave.Attack->Color, 5.0, 700.0) };
-	}, [&](const FMindWave& Wave, FShown& Entry)
+	}, [&](const FMindWave& Wave, FMindShown& Entry)
 	{
 		Fx.Move(Entry.Pieces[0], GetArc(Wave));
 		Fx.Move(Entry.Pieces[1], FTransform(Wave.At - Up * 20.0));
@@ -115,7 +84,7 @@ void FMindSpellView::ShowOrbs(UMindFx& Fx)
 		const FQuat Turn = FRotationMatrix::MakeFromYZ(Orb.Velocity, Up).ToQuat() * FQuat(FVector::YAxisVector, FMath::Sin(Fx.GetWorld()->GetTimeSeconds() * 11.0) * SkullRoll);
 		return FTransform(Turn, Orb.At, FVector(SkullSize));
 	};
-	Sync<FMindHexOrb>(Fx, Orbs, Fx.GetWorld()->GetSubsystem<UMindHexes>()->GetOrbs(), [&](const FMindHexOrb& Orb, FShown& Entry)
+	Orbs.Sync<FMindHexOrb>(Fx, Fx.GetWorld()->GetSubsystem<UMindHexes>()->GetOrbs(), [&](const FMindHexOrb& Orb, FMindShown& Entry)
 	{
 		Entry.Pieces = {
 			Fx.HoldMesh(TEXT("mesh_skull"), TEXT("skull"), GetSkull(Orb), Green),
@@ -124,7 +93,7 @@ void FMindSpellView::ShowOrbs(UMindFx& Fx)
 			Fx.Stream(TEXT("wake"), GetNape(Orb), Green, 1.0),
 			Fx.Stream(TEXT("lick"), GetNape(Orb), Green, 0.5)
 		};
-	}, [&](const FMindHexOrb& Orb, FShown& Entry)
+	}, [&](const FMindHexOrb& Orb, FMindShown& Entry)
 	{
 		Fx.Move(Entry.Pieces[0], GetSkull(Orb));
 		Fx.Move(Entry.Pieces[1], FTransform(Orb.At));
@@ -136,10 +105,10 @@ void FMindSpellView::ShowOrbs(UMindFx& Fx)
 
 void FMindSpellView::ShowPlagues(UMindFx& Fx)
 {
-	Sync<FMindPlague>(Fx, Plagues, Fx.GetWorld()->GetSubsystem<UMindHexes>()->GetPlagues(), [&](const FMindPlague& Plague, FShown& Entry)
+	Plagues.Sync<FMindPlague>(Fx, Fx.GetWorld()->GetSubsystem<UMindHexes>()->GetPlagues(), [&](const FMindPlague& Plague, FMindShown& Entry)
 	{
 		Entry.Pieces = { Fx.HoldDanger(Plague.At, Plague.Radius, MindEffects::Color(0.45, 1.0, 0.25)) };
-	}, [&](const FMindPlague& Plague, FShown& Entry)
+	}, [&](const FMindPlague& Plague, FMindShown& Entry)
 	{
 		Fx.Fill(Entry.Pieces[0], 1.0 - Plague.Left / MindData::Rules().Hexes.PlagueDelay);
 	});
@@ -160,10 +129,10 @@ void FMindSpellView::ShowWarnings(UMindFx& Fx)
 			Items.Add({ static_cast<int32>(Enemy->GetUniqueID()), *Warning });
 		}
 	}
-	Sync<FItem>(Fx, Warnings, Items, [&](const FItem& Item, FShown& Entry)
+	Warnings.Sync<FItem>(Fx, Items, [&](const FItem& Item, FMindShown& Entry)
 	{
 		Entry.Pieces = { Fx.HoldDanger(Item.Warning.At, Item.Warning.Radius, MindEffects::Color(1.0, 0.16, 0.08)) };
-	}, [&](const FItem& Item, FShown& Entry)
+	}, [&](const FItem& Item, FMindShown& Entry)
 	{
 		Fx.Move(Entry.Pieces[0], FTransform(Item.Warning.At));
 		Fx.Fill(Entry.Pieces[0], Item.Warning.Share);
@@ -173,10 +142,10 @@ void FMindSpellView::ShowWarnings(UMindFx& Fx)
 void FMindSpellView::ShowEssences(UMindFx& Fx)
 {
 	const auto GetBall = [](const FMindEssence& Essence) { return FTransform(FQuat::Identity, Essence.At, FVector(0.085)); };
-	Sync<FMindEssence>(Fx, Essences, UMindHorde::Get(*Fx.GetWorld()).GetEssences(), [&](const FMindEssence& Essence, FShown& Entry)
+	Essences.Sync<FMindEssence>(Fx, UMindHorde::Get(*Fx.GetWorld()).GetEssences(), [&](const FMindEssence& Essence, FMindShown& Entry)
 	{
 		Entry.Pieces = { Fx.HoldMesh(TEXT("mesh_ball"), TEXT("orb"), GetBall(Essence), MindEffects::Color(1.0, 0.16, 0.22), FVector4f(0.25f, 0.0f, 0.0f, 0.0f)), Fx.HoldTail(MindEffects::Color(1.0, 0.12, 0.18), 7.0, 18.0 / 60.0) };
-	}, [&](const FMindEssence& Essence, FShown& Entry)
+	}, [&](const FMindEssence& Essence, FMindShown& Entry)
 	{
 		Fx.Move(Entry.Pieces[0], GetBall(Essence));
 		Fx.Move(Entry.Pieces[1], FTransform(Essence.At));
@@ -199,11 +168,11 @@ void FMindSpellView::ShowGates(UMindFx& Fx)
 			Items.Add({ static_cast<int32>(Gate->GetUniqueID()), Gate });
 		}
 	}
-	Sync<FItem>(Fx, Gates, Items, [&](const FItem& Item, FShown& Entry)
+	Gates.Sync<FItem>(Fx, Items, [&](const FItem& Item, FMindShown& Entry)
 	{
 		const FTransform& At = Item.Gate->GetActorTransform();
 		Entry.Pieces = { Fx.Stream(TEXT("shade"), At.TransformPosition(FVector(40.0, 0.0, 40.0)), Item.Gate->GetColor(), 0.5, 110.0), Fx.Stream(TEXT("mote"), At.TransformPosition(FVector(0.0, 0.0, 180.0)), Item.Gate->GetColor(), 0.6, 140.0) };
-	}, [&](const FItem& Item, FShown& Entry)
+	}, [&](const FItem& Item, FMindShown& Entry)
 	{
 		Entry.Clock -= Fx.GetWorld()->GetDeltaSeconds();
 		if (Entry.Clock > 0.0)
@@ -221,15 +190,8 @@ void FMindSpellView::ShowGates(UMindFx& Fx)
 
 void FMindSpellView::Clear(UMindFx& Fx)
 {
-	for (FShownMap* Shown : { &Waves, &Orbs, &Plagues, &Warnings, &Essences, &Gates })
+	for (FMindShownList* Shown : { &Waves, &Orbs, &Plagues, &Warnings, &Essences, &Gates })
 	{
-		for (auto& [Id, Entry] : *Shown)
-		{
-			for (FMindFxHandle& Piece : Entry.Pieces)
-			{
-				Fx.Release(Piece);
-			}
-		}
-		Shown->Reset();
+		Shown->Clear(Fx);
 	}
 }

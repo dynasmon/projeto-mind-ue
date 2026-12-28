@@ -12,7 +12,7 @@ import sys
 import unreal
 
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts"))
-from mind_comum import C, EFEITOS, G, PERSONAGENS, PROJETO, TIPOS, atual, aviso, carregar, catalogo, gravar, importar, importar_texturas, ler, marca, textura
+from mind_comum import C, EFEITOS, G, PERSONAGENS, PROJETO, TIPOS, atual, aviso, carregar, catalogo, gravar, importar, importar_texturas, ler, linear, marca, textura
 from mind_glb import Glb
 from mind_grafo import COLECAO, colecao, gravar_instancia
 import mind_materiais_efeitos as efeitos
@@ -27,7 +27,7 @@ FOGO = {"RampA": (1.0, 0.604, 0.319, 1.0), "RampB": (1.0, 0.033, 0.004, 1.0), "R
 
 
 def receita(mestre, tamanho, vida, abertura, velocidade, gravidade, rajada=1.0, freio=(0.0, 0.0), quique=0.0, fonte=(0.0, 0.0, 0.0, 0.0), giro=0.0, turbulencia=0.0, escala=(1.0, 1.0), curva=(1.0, 0.8, 0.0, 0.6), meio=0.5, **resto):
-    """Metros e metros por segundo, como no original. `fonte`: raio de esfera; caixa (W 1); ou anel de dentro e de fora (W 2). Sem `tamanho`: é uma malha com volume, que não muda de cor."""
+    """Metros e metros por segundo, como no original. `fonte`: raio de esfera; caixa (W 1); anel de dentro e de fora (W 2); ou casca que suga para o centro (W 3), onde `velocidade` é a aceleração. Sem `tamanho`: é uma malha com volume, que não muda de cor."""
     cm = lambda valores: tuple(v * 100.0 for v in valores)
     return mestre, {
         "Timing": (vida, rajada, giro, turbulencia * 100.0), "Motion": (abertura, velocidade[0] * 100.0, velocidade[1] * 100.0, gravidade * 100.0), "Drag": (*cm(freio), quique), "Source": (*cm(fonte[:3]), fonte[3]),
@@ -48,16 +48,23 @@ PARTICULAS = {
     "blood": receita("M_Blood", (0.050, 0.12), 0.75, 38.0, (2.2, 7.5), -13.0, fonte=(0.06, 0.0, 0.0, 0.0), escala=(0.5, 1.1), curva=(1.0, 0.9, 0.35, 0.6), **INTEIRO),
     "wake": receita("M_Wisp", (0.42, 0.42), 0.60, 80.0, (0.1, 0.7), 0.7, rajada=0.0, fonte=(0.10, 0.0, 0.0, 0.0), giro=120.0, escala=(0.9, 1.1), curva=(0.75, 0.95, 1.15, 0.5), **SOME, Energy=1.5, Dark=1.0, Soft=0.7),
     "lick": receita("M_Wisp", (0.40, 0.40), 0.42, 50.0, (0.2, 1.1), 1.4, rajada=0.2, fonte=(0.12, 0.0, 0.0, 0.0), giro=160.0, escala=(0.9, 1.1), curva=(0.95, 0.70, 0.45, 0.5), **SOME, Energy=2.6, Dark=0.0, Soft=0.5),
+    "flame": receita("M_Wisp", (1.0, 1.0), 0.85, 55.0, (0.6, 2.4), 1.8, rajada=0.85, fonte=(0.35, 0.0, 0.0, 0.0), giro=90.0, escala=(0.8, 1.2), curva=(0.55, 1.0, 1.5, 0.5), **SOME, Energy=2.6, Dark=0.0, Soft=0.5),
+    "suck": receita("M_Spark", (0.030, 0.26), 0.85, 0.0, (4.9, 8.4), 0.0, rajada=0.0, fonte=(1.0, 0.0, 0.0, 3.0), escala=(0.6, 1.3), curva=(1.0, 1.0, 1.0, 0.5), meio=0.35, RampA=(1.0, 1.0, 1.0, 0.0), RampB=LISO, RampC=(1.0, 1.0, 1.0, 0.0)),
     "bolt_spark": receita("M_Spark", (0.018, 0.22), 0.38, 110.0, (3.0, 10.0), -9.0, fonte=(0.08, 0.0, 0.0, 0.0), RampA=LISO, RampB=LISO, RampC=(1.0, 1.0, 1.0, 0.0)),
     "petal": receita("M_Petal", (0.085, 0.11), 1.9, 85.0, (1.2, 4.2), -1.6, rajada=0.95, freio=(2.2, 2.2), fonte=(0.5, 0.0, 0.0, 0.0), giro=260.0, turbulencia=0.22, escala=(0.7, 1.1), curva=(1.0, 1.0, 0.0, 0.85), **INTEIRO),
     "feather": receita("M_Chunk", None, 2.4, 90.0, (0.8, 3.0), -1.1, rajada=0.95, freio=(2.0, 2.0), fonte=(0.6, 0.0, 0.0, 0.0), giro=160.0, turbulencia=0.16, curva=(1.0, 1.0, 0.0, 0.88), Rough=0.5),
+    "glass": receita("M_Glass", None, 1.2, 75.0, (2.0, 7.0), -9.0, quique=0.25, fonte=(0.35, 0.0, 0.0, 0.0), giro=420.0, escala=(0.6, 1.3), curva=(0.34, 0.24, 0.20, 0.7)),
+    "raven": receita("M_Raven", None, 1.15, 60.0, (6.0, 12.0), 2.0, rajada=0.85, fonte=(0.45, 0.0, 0.0, 0.0), escala=(0.6, 1.3), curva=(0.75, 0.64, 0.0, 0.85)),
     "debris": receita("M_Chunk", None, 1.1, 48.0, (2.5, 8.0), -15.0, quique=0.18, fonte=(0.5, 0.0, 0.0, 0.0), giro=500.0, escala=(0.6, 1.2), curva=(1.0, 0.85, 0.0, 0.82), Rough=0.9),
 }
-QUANTIDADE = {"sparks": 22, "embers": 40, "straw": 18, "smoke": 8, "drops": 20, "mote": 34, "shade": 14, "miasma": 24, "blood": 26, "wake": 26, "lick": 22, "bolt_spark": 22, "petal": 26, "rain": 16000, "splash": 4800}
+QUANTIDADE = {"sparks": 22, "embers": 40, "straw": 18, "smoke": 8, "drops": 20, "mote": 34, "shade": 14, "miasma": 24, "blood": 26, "wake": 26, "lick": 22, "bolt_spark": 22, "petal": 26, "flame": 14, "suck": 46, "rain": 16000, "splash": 4800}
 FIGURAS = {"flare": {"Tex": "flare", "Energy": 4.0}, "impact": {"Tex": "impact", "Energy": 3.2}, "ring": {"Tex": "ring", "Energy": 2.2, "Rough": 0.9}, "glow": {"Tex": "glow", "Energy": 2.0}}
+# matéria (cor em sRGB, como no original) e jeito: polimento, veios, brilho e altura em metros
+CORPOS = {"body_moon": ((0.1, 0.12, 0.16), (0.9, 1.2, 1.0, 1.0)), "body_lance": ((0.06, 0.004, 0.01), (1.0, 1.0, 1.0, 3.0)), "body_spire": ((0.018, 0.018, 0.024), (0.55, 0.55, 0.34, 5.6)),
+          "body_thorn": ((0.05, 0.004, 0.008), (0.95, 0.55, 1.0, 2.4)), "body_link": ((0.04, 0.004, 0.008), (0.8, 0.8, 1.0, 1.0))}
 # mestre usado como está, e o nome dele no catálogo
 SOZINHOS = {"blade_trail": "M_BladeTrail", "crescent": "M_Crescent", "ghost": "M_Ghost", "shock": "M_Shock", "mark": "M_Mark", "rain": "M_Rain", "splash": "M_Splash", "beam": "M_Beam", "bolt": "M_Bolt",
-            "tail": "M_Tail", "pillar": "M_Pillar", "orb": "M_Orb", "skull": "M_Skull", "haunt": "M_Haunt", "sigil": "M_Sigil", "vortex": "M_Vortex", "screen": "M_Screen", "rosace": "M_Rosace", "gate_ui": "M_GateUi", "backdrop": "M_Backdrop"}
+            "tail": "M_Tail", "pillar": "M_Pillar", "orb": "M_Orb", "skull": "M_Skull", "haunt": "M_Haunt", "sigil": "M_Sigil", "vortex": "M_Vortex", "abyss": "M_Abyss", "sun": "M_Sun", "screen": "M_Screen", "rosace": "M_Rosace", "gate_ui": "M_GateUi", "backdrop": "M_Backdrop"}
 
 
 def quadrados(quantos):
@@ -127,10 +134,10 @@ def pedra(sorte):
     return aparados, normais, faces
 
 
-def pena():
-    """A pena de shapes.glb, centrada na origem."""
+def forma(nome):
+    """Uma peça de shapes.glb, centrada na origem."""
     glb = Glb(os.path.join(ORIGEM, "godot", "assets", "magic", "shapes.glb"))
-    malha = glb.json["meshes"][next(no["mesh"] for no in glb.json["nodes"] if no.get("name") == "pena")]["primitives"][0]
+    malha = glb.json["meshes"][next(no["mesh"] for no in glb.json["nodes"] if no.get("name") == nome)]["primitives"][0]
     posicoes, normais, indices = glb.ler(malha["attributes"]["POSITION"]), glb.ler(malha["attributes"]["NORMAL"]), [i for i, in glb.ler(malha["indices"])]
     meio = [(min(p[c] for p in posicoes) + max(p[c] for p in posicoes)) / 2 for c in range(3)]
     return [tuple(p[c] - meio[c] for c in range(3)) for p in posicoes], normais, [tuple(indices[i:i + 3]) for i in range(0, len(indices), 3)]
@@ -175,14 +182,17 @@ def vao(meio=1.55, reta=2.25, olho=(0.0, 1.95), aneis=7):
 
 def com_volume():
     sorte, bola = random.Random(11), esfera(28, 14)
-    return {"stones": (muitas([pedra(sorte) for _ in range(16)]), 900.0), "feathers": (muitas([pena()] * 14), 700.0), "ball": ((bola[0], bola[1], [bola[2]], bola[3]), 20.0)}
+    return {"stones": (muitas([pedra(sorte) for _ in range(16)]), 900.0), "feathers": (muitas([forma("pena")] * 14), 700.0), "shards": (muitas([forma("caco_b")] * 20), 1000.0),
+            "ravens": (muitas([forma("corvo")] * 12), 1600.0), "ball": ((bola[0], bola[1], [bola[2]], bola[3]), 20.0)}
 
 
 # nome: (geometria, folga em cm em volta da malha, porque é o material que leva cada vértice ao lugar)
 MALHAS = {"quad": (quadrados(1), 700.0), "line": (quadrados(1), 3400.0), "strip": (tira(40), 1700.0), "tube": (tubo(28), 60.0), "void": (vao(), 5.0), "crescent": (crescente(), 30.0), **com_volume(),
           **{f"quads_{n}": (quadrados(n), 700.0) for n in sorted(set(QUANTIDADE.values()))}}
 # partículas com volume: receita e malha
-VOLUMES = {"debris": "stones", "feather": "feathers"}
+VOLUMES = {"debris": "stones", "feather": "feathers", "glass": "shards", "raven": "ravens"}
+# peças de shapes.glb, trazidas por importar_personagens.py, e a mão do abismo
+PECAS = {"skull": "caveira", "moon": "lua", "lance": "lanca", "spire": "pinaculo", "thorn_a": "espinho_a", "thorn_b": "espinho_b", "thorn_c": "espinho_c", "link": "elo"}
 
 
 def opcoes_de_malha():
@@ -224,9 +234,10 @@ if __name__ == "__main__":
     importar_texturas(ORIGEM, {**{f"{FX}{nome}.png": dados for nome in ("flare", "impact", "ring", "glow", "slash", "raindrop")}, f"{FX}smoke.png": {**TIPOS["cor"], "lod_group": G.TEXTUREGROUP_EFFECTS}})
     colecao()
     refeitos = sum(criar().construir() for criar in efeitos.MESTRES)
-    instancias = {**{nome: (mestre, valores) for nome, (mestre, valores) in PARTICULAS.items()}, **{nome: ("M_Sprite", {**valores, "Tex": textura(f"fx/{valores['Tex']}.png")}) for nome, valores in FIGURAS.items()}}
+    instancias = {**PARTICULAS, **{nome: ("M_Body", {"Matter": linear(list(cor)).to_tuple(), "Look": jeito}) for nome, (cor, jeito) in CORPOS.items()}, **{nome: ("M_Sprite", {**valores, "Tex": textura(f"fx/{valores['Tex']}.png")}) for nome, valores in FIGURAS.items()}}
     novas = sum(gravar_instancia(f"{efeitos.PASTA}/MI_{nome}", f"{efeitos.PASTA}/{mestre}", valores) for nome, (mestre, valores) in instancias.items())
     aviso(f"efeitos: {refeitos} mestres, {novas} instâncias e {malhas(MALHAS)} malhas refeitos")
     catalogo("Fx", {**{nome: f"{efeitos.PASTA}/MI_{nome}" for nome in instancias}, **{nome: f"{efeitos.PASTA}/{mestre}" for nome, mestre in SOZINHOS.items()},
                     **{f"mesh_{nome}": f"{EFEITOS}/Meshes/SM_{nome}" for nome in MALHAS}, **{f"mesh_{nome}": f"{EFEITOS}/Meshes/SM_quads_{n}" for nome, n in QUANTIDADE.items()},
-                    **{f"mesh_{nome}": f"{EFEITOS}/Meshes/SM_{malha}" for nome, malha in VOLUMES.items()}, "mesh_skull": f"{PERSONAGENS}/Shapes/SM_caveira", "world": COLECAO})
+                    **{f"mesh_{nome}": f"{EFEITOS}/Meshes/SM_{malha}" for nome, malha in VOLUMES.items()}, **{f"mesh_{nome}": f"{PERSONAGENS}/Shapes/SM_{peca}" for nome, peca in PECAS.items()}, "mesh_hand": f"{PERSONAGENS}/Hand/Meshes/SK_mao",
+                    "world": COLECAO})

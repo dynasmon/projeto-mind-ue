@@ -40,7 +40,8 @@ struct FMindFlight
  * `Clock`: nascimento, duração (negativa: o jato não para), sorteio e fração que aparece. `Emitter`: alcance (0 usa o da receita), -, -, altura do chão.
  * `Trail`: velocidade da fonte, que deixa as partículas para trás; em W, a hora em que o jato foi fechado, ou 0.
  * `Timing`: vida, explosividade, giro em graus por segundo e turbulência. `Motion`: abertura em graus, velocidade mínima e máxima, gravidade.
- * `Drag`: freio mínimo e máximo, quique no chão. `Source`: medidas da fonte; em W, 0 é esfera, 1 é caixa e 2 é anel.
+ * `Drag`: freio mínimo e máximo, quique no chão. `Source`: medidas da fonte; em W, 0 é esfera, 1 é caixa, 2 é anel e 3 é uma casca que
+ * suga para o centro: aí as velocidades de `Motion` são a aceleração.
  */
 bool MindFly(
 	float Index, float Count, float3 Pivot, float3 Forward, float Time, float4 Clock, float4 Emitter, float4 Trail,
@@ -80,13 +81,22 @@ bool MindFly(
 	const float3 Right = normalize(cross(Up, Forward));
 	const float3 Top = cross(Forward, Right);
 	const float3 Extents = Emitter.x > 0.0 ? Emitter.xxx : Source.xyz;
+	Flight.Scale = lerp(Scales.x, Scales.y, C.y) * MindRamp(Age, Sizes.xxxx, Sizes.yyyy, Sizes.zzzz, Sizes.w).x;
 	float3 Start;
-	if (Source.w < 0.5)
+	if (Source.w < 0.5 || Source.w > 2.5)
 	{
 		float2 Turn;
 		sincos(B.x * MindTau, Turn.x, Turn.y);
 		const float Rise = B.y * 2.0 - 1.0;
-		Start = float3(Turn * sqrt(1.0 - Rise * Rise), Rise) * pow(B.z, 1.0 / 3.0) * Extents.x;
+		const float3 Outward = float3(Turn * sqrt(1.0 - Rise * Rise), Rise);
+		if (Source.w > 2.5)
+		{
+			const float Pull = lerp(Motion.y, Motion.z, A.z);
+			Flight.Position = Pivot + Outward * max(Extents.x - 0.5 * Pull * Seconds * Seconds, 0.0) - Trail.xyz * Seconds;
+			Flight.Velocity = -Outward * max(Pull * Seconds, 1.0);
+			return true;
+		}
+		Start = Outward * pow(B.z, 1.0 / 3.0) * Extents.x;
 	}
 	else if (Source.w < 1.5)
 	{
@@ -116,7 +126,6 @@ bool MindFly(
 	Position.z += Below > 0.0 ? Below * (1.0 + Drag.z) + 0.4 : 0.0;
 	Flight.Position = Position;
 	Flight.Velocity = Direction * max(Speed - Brake * Seconds, 1e-3) + float3(0.0, 0.0, Motion.w * Seconds);
-	Flight.Scale = lerp(Scales.x, Scales.y, C.y) * MindRamp(Age, Sizes.xxxx, Sizes.yyyy, Sizes.zzzz, Sizes.w).x;
 	return true;
 }
 
@@ -168,10 +177,13 @@ float3 MindParticle(
 
 /** Vértice de uma partícula com volume, como uma pedra: a malha traz todas em volta da origem, e cada uma sai girando para o seu lado. */
 float3 MindChunk(
-	float Index, float Count, float3 WorldPosition, float3 Pivot, float3 Forward, float Time, float4 Clock, float4 Emitter, float4 Trail, float4 Timing, float4 Motion, float4 Drag, float4 Source, float4 Sizes, float2 Scales)
+	float Index, float Count, float3 WorldPosition, float3 Pivot, float3 Forward, float Time, float4 Clock, float4 Emitter, float4 Trail, float4 Timing, float4 Motion, float4 Drag, float4 Source, float4 Sizes, float2 Scales,
+	out float Age)
 {
 	FMindFlight Flight;
-	if (!MindFly(Index, Count, Pivot, Forward, Time, Clock, Emitter, Trail, Timing, Motion, Drag, Source, Sizes, Scales, Flight))
+	const bool bShown = MindFly(Index, Count, Pivot, Forward, Time, Clock, Emitter, Trail, Timing, Motion, Drag, Source, Sizes, Scales, Flight);
+	Age = saturate(Flight.Age);
+	if (!bShown)
 	{
 		return Pivot - WorldPosition;
 	}
@@ -408,10 +420,11 @@ float MindSplat(float2 P, float Seed, float Open)
 }
 
 /**
- * ground_mark.gdshader, como decalque: `Uv` de 0 a 1 no quadrado, `Radius` em metros. `Mode`: 0 rachaduras que esfriam, 1 sangue.
+ * ground_mark.gdshader, como decalque: `Uv` de 0 a 1 no quadrado, `Radius` em metros. `Mode`: 0 rachaduras que esfriam, 1 sangue, 2 queimadura de raio.
+ * `Jag`: duas leituras do ruído ao longo do ângulo, que entortam os ramos do raio.
  * `Clock`: nascimento, duração, sorteio e segundos para abrir. `Pool`: quanta água há neste ponto do chão.
  */
-float3 MindMark(float2 Uv, float Radius, float NoiseWide, float NoiseFine, float Pool, float3 Tint, float Mode, float Time, float4 Clock, out float Opacity, out float3 Glow)
+float3 MindMark(float2 Uv, float Radius, float NoiseWide, float NoiseFine, float2 Jag, float Pool, float3 Tint, float Mode, float Time, float4 Clock, out float Opacity, out float3 Glow)
 {
 	const float2 P = (Uv - 0.5) * 2.0;
 	const float R = length(P);
@@ -429,6 +442,21 @@ float3 MindMark(float2 Uv, float Radius, float NoiseWide, float NoiseFine, float
 		Glow = lerp(Tint, float3(1.0, 0.95, 0.85), smoothstep(0.03, 0.0, C) * Hot) * Crack * Hot * 7.0 + Tint * exp(-C * 11.0) * Reach * Hot * 0.55;
 		return 0.012;
 	}
+	if (Mode > 1.5)
+	{
+		// ramos que saem do centro, e outros mais finos entre eles
+		const float Angle = atan2(P.x, P.y);
+		const float Z = (Jag.x - 0.5) * 1.7 + (Jag.y - 0.5) * 0.7;
+		const float Wide = abs(frac((Angle + Z) / MindTau * 9.0) - 0.5) / 9.0 * MindTau * R;
+		const float Fine = abs(frac((Angle - Z * 1.4) / MindTau * 21.0 + 0.3) - 0.5) / 21.0 * MindTau * R + R * 0.012;
+		const float D = min(Wide, Fine);
+		const float Reach = smoothstep(Open, Open - 0.25, R + (NoiseWide - 0.5) * 0.35);
+		const float Vein = smoothstep(0.022, 0.0, D) * Reach;
+		const float Hot = pow(Life, 2.6) * (0.75 + 0.25 * sin(Time * 41.0 + Angle * 3.0));
+		Opacity = max(Vein * 0.85, exp(-R * 3.2) * 0.75 * Reach) * smoothstep(0.0, 0.3, Life) * step(R, 1.0);
+		Glow = lerp(Tint, 1.0, 0.45) * Vein * Hot * 8.0 + Tint * exp(-D * 30.0) * Reach * Hot * 0.7;
+		return 0.010;
+	}
 	// na poça o sangue escorre em fios, perde a borda, clareia e some antes
 	const float Thin = Pool * saturate((Time - Clock.x) / 2.5);
 	const float Shape = MindSplat(P * (1.0 - 0.22 * Thin) + (float2(NoiseWide, NoiseFine) - 0.5) * lerp(0.10, 0.75, Thin), Clock.z, Open);
@@ -439,9 +467,13 @@ float3 MindMark(float2 Uv, float Radius, float NoiseWide, float NoiseFine, float
 	return Tint * lerp(lerp(1.5, 0.12, saturate(Layer)), 1.6, Pool);
 }
 
-/** Onde o ruído de cada parte da marca é lido. */
+/** Onde o ruído de cada parte da marca é lido: o largo, o fino e os dois que entortam os ramos do raio. */
 float2 MindMarkUv(float2 Uv, float Radius, float Seed, int Which)
 {
-	const float2 Q = (Uv - 0.5) * 2.0 * Radius;
-	return Which == 0 ? Q * 0.17 + Seed * 0.37 : Q * 0.55 + Seed * 0.71;
+	const float2 P = (Uv - 0.5) * 2.0;
+	const float R = length(P);
+	// voltas inteiras: os ramos não têm emenda onde o ângulo recomeça
+	const float Turn = atan2(P.x, P.y) / MindTau;
+	const float2 Rows[4] = { P * Radius * 0.17 + Seed * 0.37, P * Radius * 0.55 + Seed * 0.71, float2(R * 0.9 + Seed, Turn), float2(R * 2.6, Turn * 2.0 + Seed) };
+	return Rows[Which];
 }

@@ -11,8 +11,8 @@ namespace MindEffects
 	FLinearColor Color(double R, double G, double B, double A = 1.0);
 	FLinearColor Hex(const TCHAR* Code, double A = 1.0);
 
-	/** A lâmina acerta. `bStraw`: o alvo é um boneco de palha, e não carne. */
-	void Impact(UMindFx& Fx, const FVector& At, const FVector& Direction, EMindHitKind Kind, bool bStraw);
+	/** O golpe acerta. `bStraw`: o alvo é um boneco de palha, e não carne. `Magic`: a cor do foco do Mago; sem ela, a do tipo de golpe. */
+	void Impact(UMindFx& Fx, const FVector& At, const FVector& Direction, EMindHitKind Kind, bool bStraw, const FLinearColor* Magic = nullptr);
 	/** Um tiro, do cano até onde ele para. `Normal`: a da pedra atingida; nula se acertou um corpo ou nada. */
 	void Shot(UMindFx& Fx, const FVector& From, const FVector& To, const FVector* Normal);
 	/** Sangue que voa e, nos golpes fortes, mancha o chão. */

@@ -33,7 +33,8 @@ public:
 	FString GetSpeech() const { return SpeechAge < SpeechTime ? SpeechTitle : FString(); }
 
 	/** O que cada tecla faz, no aparelho em uso. */
-	static TArray<FMindControl> GetControls(bool bPad);
+	/** As habilidades mudam com a classe e a arma. */
+	static TArray<FMindControl> GetControls(const AMindHero& Hero, bool bPad);
 
 	/** Mostra os nomes dos botões do controle no lugar das teclas. */
 	bool bPad = false;

@@ -165,6 +165,8 @@ public:
 	/** Todas as partes, também as que só a outra classe usa. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> Wardrobe;
+	/** As partes que uma classe mostra, na mesma ordem de `Parts`. */
+	TArray<TObjectPtr<USkeletalMeshComponent>> GetParts(EMindHeroClass Class) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Mind")
 	TObjectPtr<UStaticMeshComponent> HandWeapon;

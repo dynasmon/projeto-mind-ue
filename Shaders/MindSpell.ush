@@ -208,7 +208,7 @@ float2 MindRunesUv(float2 P, float Turn, float Style)
 }
 
 /**
- * sigil.gdshader, como decalque. `Style`: 1 rosa de sangue, 3 catedral, 4 perigo (os dois do Mago são da Fase 5). `Open`: 0 a 1, do centro para fora.
+ * sigil.gdshader, como decalque. `Style`: 0 lua, 1 rosa de sangue, 2 tempestade, 3 catedral, 4 perigo. `Open`: 0 a 1, do centro para fora.
  * `Noise`: três leituras do ruído, a do perigo e as duas da corrosão. `Pure`: 1 deixa só a cor, sem miolo branco.
  */
 float3 MindSigil(
@@ -238,17 +238,40 @@ float3 MindSigil(
 	else
 	{
 		const bool bCathedral = Style > 2.5;
+		const bool bStorm = Style > 1.5 && !bCathedral;
+		const bool bMoon = Style < 0.5;
 		G = MindLine(R - 0.975, Thin * 1.5, Pixel) + MindLine(R - 0.925, Thin * 0.7, Pixel) + MindLine(R - 0.795, Thin, Pixel) + MindLine(R - 0.385, Thin, Pixel);
 		const float Band = step(0.80, R) * step(R, 0.915);
 		G += Runes.x * Band;
 		Soft += Runes.y * Band * 0.35;
-		G += MindPetals(A2, bCathedral ? 16.0 : 5.0, 0.40, 0.78, Pixel, Thin * 0.9) * step(R, 0.795) * step(0.36, R) * 0.9;
+		G += MindPetals(A2, bCathedral ? 16.0 : bMoon ? 8.0 : bStorm ? 6.0 : 5.0, 0.40, 0.78, Pixel, Thin * 0.9) * step(R, 0.795) * step(0.36, R) * 0.9;
 		if (bCathedral)
 		{
 			G += MindPetals(A1, 8.0, 0.12, 0.38, Pixel, Thin * 0.9);
 			G += (MindStar(A1, 16, 7, 0.925) < Thin * 0.6 ? 0.45 : 0.0) * step(0.795, R);
 			G += MindLine(R - 0.10, Thin, Pixel);
 			Soft += exp(-abs(R - 0.385) * 18.0) * 0.30 + exp(-R * 7.0) * 0.4;
+		}
+		else if (bMoon)
+		{
+			// as fases da lua em volta do eclipse
+			const float Phase = floor(Angle * 8.0);
+			float2 Way;
+			sincos((Phase + 0.5) / 8.0 * MindTau - PI, Way.x, Way.y);
+			const float2 Disc = A1 - Way * 0.60;
+			Soft += smoothstep(0.062, 0.050, length(Disc)) * smoothstep(0.045, 0.060, length(Disc - float2((Phase - 3.5) / 4.0 * 0.09, 0.0))) * 0.9;
+			G += MindStar(A1, 8, 3, 0.375) < Thin ? 0.8 : 0.0;
+			G += MindLine(R - 0.17, Thin * 1.6, Pixel);
+			Soft += exp(-abs(R - 0.17) * 26.0) * 0.6;
+		}
+		else if (bStorm)
+		{
+			// triângulos dentados que giram em sentidos opostos
+			const float Saw = 0.012 * sin(atan2(P.x, P.y) * 34.0 + Time * 9.0);
+			G += (MindStar(A1 * (1.0 + Saw), 3, 1, 0.38) < Thin ? 1.0 : 0.0) + (MindStar(-A1 * (1.0 - Saw), 3, 1, 0.38) < Thin ? 1.0 : 0.0);
+			G += (MindStar(A2, 6, 2, 0.79) < Thin * 0.9 ? 0.55 : 0.0) * step(0.385, R);
+			G += MindLine(R - 0.12 - Saw, Thin * 1.2, Pixel);
+			Soft += exp(-R * 11.0) * 0.8;
 		}
 		else
 		{

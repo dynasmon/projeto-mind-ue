@@ -1,0 +1,193 @@
+#pragma once
+
+#include "/Project/MindCharacter.ush"
+#include "/Project/MindFx.ush"
+
+// Magias do Mago e a Missa do Eclipse: fx_mesh, abyss, eclipse, glass e raven (.gdshader).
+// `Local` é a posição na malha parada, em metros e eixos da Godot; o resto segue Shaders/MindFx.ush.
+
+// --- corpos: luas, lanças, espinhos, pináculos e elos -------------------------------------------
+
+/**
+ * Quanto de cada corpo já saiu do chão, de 0 a 1. `Shape`: segundos para brotar, para ficar e para se desfazer; sem o primeiro, já nasce inteiro.
+ * `Copy`: atraso de 0 a 1 e sorteio de cada cópia.
+ */
+float MindGrown(float Time, float4 Clock, float4 Shape, float2 Copy)
+{
+	const float Grow = Shape.x > 0.0 ? saturate((Time - Clock.x) / Shape.x) : 1.0;
+	return saturate((Grow - Copy.x) / max(1.0 - Copy.x, 0.05));
+}
+
+/** Deslocamento de um corpo que brota, nos eixos dele e em cm: sobe estreito, passa um pouco da altura e assenta. `Span`: altura em metros. */
+float3 MindBodyOffset(float3 Position, float Time, float4 Clock, float4 Shape, float2 Copy, float Span)
+{
+	const float K = MindGrown(Time, Clock, Shape, Copy);
+	const float Out = 1.0 - pow(1.0 - K, 3.0) + sin(K * PI) * 0.12;
+	if (K <= 0.0)
+	{
+		return -Position;
+	}
+	return Shape.x > 0.0 ? float3(Position.xy * (lerp(0.55, 1.0, Out) - 1.0), -Span * 105.0 * (1.0 - Out)) : 0.0;
+}
+
+/** O que resta de um corpo que se desfaz: 1 inteiro, 0 nada. */
+float MindBodyLife(float Time, float4 Clock, float4 Shape)
+{
+	const float Stay = Shape.x + Shape.y;
+	return Shape.x > 0.0 ? 1.0 - smoothstep(Stay, Stay + Shape.z, Time - Clock.x) : 1.0 - MindProgress(Clock, Time);
+}
+
+/** Onde o ruído de um corpo é lido: o largo, o fino e o dos veios, que sobe devagar. */
+float2 MindBodyUv(float3 Local, float Seed, float Time, int Which)
+{
+	const float2 Rows[3] = { Local.xy * 0.45 + Local.z * 0.3 + Seed, Local.zy * 1.6 + Seed * 3.0, float2(Local.x * 0.9 + Local.z, Local.y * 0.35 - Time * 0.12) + Seed };
+	return Rows[Which];
+}
+
+/** Matéria escura e brilhante com o contorno aceso. `Mark`: fio no vermelho e oclusão no verde. `Look`: polimento, veios, brilho e altura em metros. */
+float3 MindBody(
+	float3 Local, float3 Normal, float3 ToCamera, float NoiseWide, float NoiseFine, float NoiseVein, float3 Mark, float3 Tint, float Life, float Grown, float3 Matter, float4 Look,
+	out float Roughness, out float Occlusion, out float3 Emissive, out float Mask)
+{
+	const float N = NoiseWide * 0.6 + NoiseFine * 0.4;
+	const float Gone = (1.0 - Life) * 1.08;
+	const float Keep = saturate((N - 0.25) / 0.5) * 0.8 + saturate(Local.y / Look.w) * 0.2;
+	const bool bGoing = Life < 0.999;
+	Mask = bGoing && Keep < Gone ? 0.0 : 1.0;
+	const float Ember = bGoing ? smoothstep(0.14, 0.0, Keep - Gone) : 0.0;
+	const float Hot = 1.0 - Grown;
+	const float F = pow(1.0 - saturate(abs(dot(Normal, ToCamera))), 2.2);
+	const float Vein = pow(1.0 - abs(NoiseVein * 2.0 - 1.0), 7.0);
+	Roughness = lerp(0.85, 0.10, Look.x) + N * 0.1;
+	Emissive = Look.z * (Tint * (F * 2.0 + Vein * Look.y * 1.8 + Mark.r * 0.7 + Ember * 6.0 + Hot * Hot * 2.5) + lerp(Tint, 1.0, 0.6) * F * F * F * 1.6);
+	return Matter * (0.5 + N) * MindDirectOcclusion(Mark.g, 0.5, Occlusion);
+}
+
+// --- mão do abismo ------------------------------------------------------------------------------
+
+/**
+ * Sombra sólida com contorno de tempestade e estrelas mortas por dentro; o antebraço se desfaz em fumaça.
+ * `Root`: começo do antebraço e comprimento até onde ele some; `Along`: direção dele, no espaço da malha.
+ */
+float3 MindAbyss(
+	float3 Local, float3 Normal, float3 ToCamera, float NoiseWide, float NoiseFine, float NoiseCrack, float Star, float3 Tint, float Life, float4 Root, float3 Along, float Dither, float Energy, out float Mask)
+{
+	const float N = NoiseWide * 0.6 + NoiseFine * 0.4;
+	const float Cut = min(dot(Local - Root.xyz, Along) / Root.w, 1.6) * 0.8 + N - 0.55 - (1.0 - Life) * 1.7;
+	const float F = saturate(dot(Normal, ToCamera));
+	const float Rim = (1.0 - F) * (1.0 - F);
+	const float Crack = pow(1.0 - abs(NoiseCrack * 2.0 - 1.0), 9.0);
+	// no original a mão era transparente, e os dedos de trás apareciam por cima dos da frente: aqui a borda se desfaz em pontilhado
+	Mask = smoothstep(0.0, 0.12, Cut) - Dither > 0.0 ? 1.0 : 0.0;
+	const float3 C = Tint * (Rim * 1.5 + Crack * 0.9 + exp(-max(Cut, 0.0) * 12.0) * 2.4) + lerp(Tint, 1.0, 0.6) * (Rim * Rim * Rim * 1.8 + pow(Star, 14.0) * 5.0 * F * 0.5);
+	return C * Energy * smoothstep(0.0, 0.2, Life);
+}
+
+// --- sol negro ----------------------------------------------------------------------------------
+
+/** Raio do disco agora. `Shape`: metade do lado, raio do disco, força da lente e quanto o sol já nasceu. */
+float MindSunHole(float4 Shape)
+{
+	return Shape.y * lerp(0.3, 1.0, Shape.w);
+}
+
+/** O quadrado do sol, sempre de frente para a câmera. `Shape.x`: metade do lado, em cm. */
+float3 MindSunOffset(float2 Corner, float3 WorldPosition, float3 Pivot, float3 CameraPosition, float4 Shape)
+{
+	const float Far = max(length(CameraPosition - Pivot), 1.0);
+	const float3 ToCamera = (CameraPosition - Pivot) / Far;
+	const float3 Side = normalize(cross(float3(0.0, 0.0, 1.0), ToCamera));
+	// é uma bola, e não um disco: o quadrado vai na frente dela, menor na mesma medida, e cobre o que está dentro
+	const float Front = min(Shape.x * MindSunHole(Shape), Far * 0.5);
+	const float2 Q = Corner * 2.0 * Shape.x * (1.0 - Front / Far);
+	return Pivot + ToCamera * Front + Side * Q.x + cross(ToCamera, Side) * Q.y - WorldPosition;
+}
+
+/** Onde a coroa e os raios do sol leem o ruído. */
+float2 MindSunUv(float2 Uv, float Time, int Which)
+{
+	const float2 P = (Uv - 0.5) * 2.0;
+	const float Turn = atan2(P.y, P.x) / MindTau;
+	const float R = length(P);
+	const float2 Rows[3] = { float2(Turn * 2.0 + Time * 0.06, R * 0.7 - Time * 0.35), float2(Turn * 5.0 - Time * 0.10, R * 1.6 - Time * 0.6), float2(Turn * 6.0, Time * 0.05) };
+	return Rows[Which];
+}
+
+/**
+ * De onde vem a luz que chega a cada ponto, em fração da tela: a massa do sol puxa o fundo para dentro dela, como uma lente.
+ * No original o desvio era do tamanho da tela, e não do sol, e na vertical entortava para o lado errado.
+ */
+float2 MindSunBend(float2 Uv, float4 Shape, float2 ViewSize)
+{
+	const float2 P = (Uv - 0.5) * 2.0;
+	const float R = max(length(P), 1e-3);
+	const float Hole = MindSunHole(Shape);
+	const float Pull = Shape.z * Shape.w * 2.2 * Hole * Hole / max(R, Hole * 0.8) * smoothstep(1.0, 0.55, R);
+	const float2 Way = P / R;
+	const float2 Shift = -Way * Pull + float2(-Way.y, Way.x) * Pull * 0.30;
+	// do quadrado para a tela, pelo tanto que ele anda de um pixel para o outro
+	const float2 Px = ddx(P);
+	const float2 Py = ddy(P);
+	const float Area = Px.x * Py.y - Px.y * Py.x;
+	const float2 Pixels = float2(Shift.x * Py.y - Shift.y * Py.x, Shift.y * Px.x - Shift.x * Px.y) / (abs(Area) < 1e-9 ? 1e-9 : Area);
+	return clamp(Pixels / ViewSize, -0.5, 0.5);
+}
+
+/** Disco de sombra, anel de fótons, coroa de plasma e o fundo escurecido em volta. `Tint.a`: 1 coroa plena, 0 só o anel. */
+float3 MindSun(float2 Uv, float3 Behind, float NoiseWide, float NoiseFine, float NoiseRay, float4 Tint, float4 Shape, float Energy, out float Opacity)
+{
+	const float R = length((Uv - 0.5) * 2.0);
+	const float Hole = MindSunHole(Shape);
+	const float Life = Shape.w;
+	const float Out = max(R - Hole, 0.0);
+	const float Disc = smoothstep(Hole + 0.012, Hole - 0.012, R);
+	const float Ring = exp(-abs(R - Hole * 1.06) * 70.0) * 1.8 + exp(-Out * 13.0) * 0.40;
+	const float Corona = smoothstep(0.35, 0.95, NoiseWide * 0.65 + NoiseFine * 0.45) * exp(-Out * 4.4);
+	const float Ray = pow(NoiseRay, 5.0) * exp(-Out * 3.6) * 3.2;
+	const float Fall = smoothstep(1.0, 0.55, R);
+	const float3 Glow = lerp(Tint.rgb, 1.0, saturate(Ring * 0.6)) * (Ring + (Corona * 0.9 + Ray) * step(Hole, R) * Tint.a) * lerp(0.5, 1.0, Tint.a) * Energy * Life;
+	Opacity = saturate(Fall * 1.6) * smoothstep(0.0, 0.08, Life) * step(R, 1.0);
+	Behind *= lerp(1.0, 0.35, smoothstep(0.95, Hole, R) * Life);
+	return (Behind * (1.0 - Disc) + Glow * (1.0 - Disc)) * Opacity;
+}
+
+// --- cacos e corvos -----------------------------------------------------------------------------
+
+/** Vidro de vitral que acende contra a luz. `Index`: o número do caco escolhe a cor dele. */
+float3 MindGlass(float Index, float Age, float3 Normal, float3 ToCamera, float Noise, float3 Tint, float Energy, out float Opacity)
+{
+	const float Which = frac(Index * 0.6180339);
+	const float3 Panes[4] = { float3(0.80, 0.03, 0.06), float3(0.06, 0.14, 0.85), float3(0.95, 0.48, 0.08), float3(0.38, 0.06, 0.62) };
+	const float3 C = lerp(Panes[Which < 0.34 ? 0 : (Which < 0.62 ? 1 : (Which < 0.82 ? 2 : 3))], Tint, 0.45);
+	const float F = pow(1.0 - abs(dot(Normal, ToCamera)), 1.5);
+	const float Glint = pow(saturate(dot(Normal, normalize(ToCamera + float3(0.3, 0.2, 0.6)))), 40.0);
+	const float A = Age < 0.55 ? lerp(1.0, 0.75, Age / 0.55) : 0.75 * (1.0 - Age) / 0.45;
+	Opacity = 0.55 * A;
+	return (C * (0.35 + 0.9 * Noise + 1.6 * F) + Glint * 3.0 + F * 0.5) * Energy * A;
+}
+
+/** Vértice de um corvo: a cabeça da malha aponta para +Y e segue o voo; as asas batem, cada ave no seu ritmo. */
+float3 MindRaven(
+	float Index, float Count, float3 WorldPosition, float3 Pivot, float3 Forward, float3 Position, float Time, float4 Clock, float4 Emitter, float4 Trail, float4 Timing, float4 Motion, float4 Drag, float4 Source, float4 Sizes, float2 Scales)
+{
+	FMindFlight Flight;
+	if (!MindFly(Index, Count, Pivot, Forward, Time, Clock, Emitter, Trail, Timing, Motion, Drag, Source, Sizes, Scales, Flight))
+	{
+		return Pivot - WorldPosition;
+	}
+	const float X = abs(Position.x) * 0.01;
+	const float Wing = smoothstep(0.03, 0.60, X);
+	const float Beat = Index * 2.399 + Time * (15.0 + 4.0 * frac(Index * 0.618));
+	const float Flap = sin(Beat) * 0.95 * Wing + sin(Beat - 1.1) * 0.55 * Wing * Wing;
+	const float3 Local = float3(Position.x * lerp(1.0, cos(Flap), 0.9), Position.y, Position.z + sin(Flap) * abs(Position.x));
+	const float3 Ahead = normalize(Flight.Velocity);
+	const float3 Side = normalize(cross(Ahead, float3(0.0, 0.0, 1.0)) + 1e-4);
+	return Flight.Position + (Side * Local.x + Ahead * Local.y + cross(Side, Ahead) * Local.z) * Flight.Scale - WorldPosition;
+}
+
+/** Silhueta negra com um fio de luz na borda. */
+float3 MindRavenColor(float3 Normal, float3 ToCamera, float3 Tint)
+{
+	const float F = 1.0 - abs(dot(Normal, ToCamera));
+	return float3(0.006, 0.006, 0.010) + Tint * F * F * 0.55;
+}

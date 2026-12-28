@@ -16,7 +16,8 @@ enum class EMindChoice : uint8
 	Quit,
 	/** Luta neste portão. */
 	Fight,
-	/** Troca a arma para o lado pedido. */
+	/** Trocam a classe e a arma para o lado pedido. */
+	Class,
 	Weapon,
 	Back
 };
@@ -39,6 +40,10 @@ class FMindMenu
 {
 public:
 	static constexpr int32 GateCount = 4;
+	/** Abaixo dos portões, uma linha para cada. */
+	static constexpr int32 ClassRow = GateCount;
+	static constexpr int32 WeaponRow = GateCount + 1;
+	static constexpr int32 BackRow = GateCount + 2;
 
 	/** `bFight`: a pausa de uma luta tem outras opções que a do treino. */
 	void Open(EMindMenu Kind, bool bFight = true);
@@ -50,7 +55,7 @@ public:
 	EMindMenu GetKind() const { return Kind; }
 	const FMindMenuItem& GetMarked() const { return Items[Marked]; }
 	int32 GetMarkedIndex() const { return Marked; }
-	/** O último portão marcado: a descrição dele continua na tela enquanto se escolhe a arma. */
+	/** O último portão marcado: a descrição dele continua na tela enquanto se escolhem a classe e a arma. */
 	int32 GetGate() const { return Gate; }
 
 	/** Setas: 1 é para a direita e para baixo. */
