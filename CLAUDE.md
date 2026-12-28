@@ -3,7 +3,7 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 a 3 fechadas e aprovadas pelo usuário. Fase 4 (combate completo) **pronta e à espera do usuário**, desde 27/12/2026: o Guerreiro inteiro, os seis inimigos, as hordas nas quatro dificuldades, a interface da luta e a nota. Falta ele jogar a versão empacotada e aprovar; não começar a Fase 5 antes disso. O que foi medido e o que não foi testado estão em `C:\Users\natha\Project-Mind\migracao-ue\FASE4.md`. Atualizar esta linha ao fechar cada fase.
+Fases 0 a 4 fechadas e aprovadas pelo usuário. Fase 5 (Mago, 23 magias e os dois especiais) **em andamento**, parada a pedido dele em 27/12/2026: modelos, animações e regras estão prontos e com testes; faltam os efeitos, a luz e o som das magias, o Eclipse na tela, a escolha de classe, o robô do Mago, o pacote e as medidas. O que falta, em ordem, está em `C:\Users\natha\Project-Mind\migracao-ue\FASE5.md`, e as notas dos efeitos, em `migracao-ue\ferramentas\fase5\notas-efeitos.md`. Atualizar esta linha ao fechar cada fase.
 
 ## Onde está cada coisa
 - **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
