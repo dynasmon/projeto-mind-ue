@@ -44,6 +44,9 @@ namespace
 	constexpr double LiftToFly = 260.0;
 	constexpr double FlashTime = 1.0 / 8.5;
 	constexpr double LeapResponse = 60.0;
+	/** Quem encosta num companheiro ainda entra esta fração do corpo antes de o passo parar; do passo perdido, esta parte vira desvio. */
+	constexpr double YieldDepth = 0.25;
+	constexpr double YieldSlide = 0.7;
 	/** Quem morre leva esta parte do empurrão nos pés, e mais esta na cabeça: é o que o derruba para o lado do golpe. */
 	constexpr double TopplePush = 0.35;
 	constexpr double ToppleSpin = 0.9;
@@ -495,7 +498,7 @@ void AMindEnemy::Think(double Delta)
 	const double Drag = MindMath::ContinuousRate(Target->Height > 5.0 ? 3.2 : 7.5);
 	const FVector Shoved = Knock * MindMath::Ease(Drag, Delta) / (Drag * Delta);
 	Knock *= FMath::Exp(-Drag * Delta);
-	EnemyMovement->Planned = Walk + Shoved + Apart();
+	EnemyMovement->Planned = Yield() + Shoved + Apart();
 }
 
 void AMindEnemy::AfterMovement(double Delta)
@@ -800,6 +803,36 @@ FVector AMindEnemy::Apart() const
 		Leave(Hero->GetFeet(), GetBodyGap(), 1.0);
 	}
 	return Push.GetClampedToMaxSize(500.0);
+}
+
+FVector AMindEnemy::Yield() const
+{
+	FVector Step = Walk;
+	if (State != EMindEnemyState::Hunt)
+	{
+		return Step;
+	}
+	for (const AMindEnemy* Other : Horde().Living)
+	{
+		if (Other == this || Other->Target->Height > 0.0 || Other->State == EMindEnemyState::Emerge)
+		{
+			continue;
+		}
+		const FVector Offset = MindMath::Flat(Other->GetFeet() - GetFeet());
+		const double Depth = 1.0 - Offset.Size() / (Data->Radius + Other->Data->Radius);
+		const FVector Toward = Offset.GetSafeNormal();
+		// pode ir atrás de quem se afasta, no passo dele
+		const double Excess = FVector::DotProduct(Step, Toward) - FMath::Max(0.0, FVector::DotProduct(Other->EnemyMovement->Velocity, Toward));
+		if (Depth > 0.0 && Excess > 0.0)
+		{
+			const double Lost = Excess * FMath::Min(1.0, Depth / YieldDepth) * FMath::Min(1.0, Other->Data->Radius / Data->Radius);
+			// de frente, cada um passa pela sua direita; de raspão, segue para onde já ia
+			const FVector Right(-Toward.Y, Toward.X, 0.0);
+			const double Way = FVector::DotProduct(Step, Right) > -0.25 * Step.Size() ? 1.0 : -1.0;
+			Step += Right * Way * Lost * YieldSlide - Toward * Lost;
+		}
+	}
+	return Step;
 }
 
 FVector AMindEnemy::Spread() const

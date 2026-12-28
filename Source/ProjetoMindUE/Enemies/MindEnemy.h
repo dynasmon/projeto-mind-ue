@@ -108,6 +108,8 @@ private:
 	FVector Steer(const FVector& Direct);
 	/** Quem entrou no espaço de outro é empurrado para fora, o leve mais que o pesado. No do herói também. */
 	FVector Apart() const;
+	/** O passo de quem encosta num companheiro: desliza para o lado em vez de atravessá-lo. O grande abre caminho entre os pequenos. */
+	FVector Yield() const;
 	double GetBodyGap() const;
 	/** Afasta dos companheiros próximos. */
 	FVector Spread() const;

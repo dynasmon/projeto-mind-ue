@@ -3,7 +3,7 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 e 1 fechadas em 26/12/2026 e Fase 2 em 27/12/2026: os dados dos JSON estão nos Data Assets, a praça está montada com colisões e navegação, e os testes comparam tudo com os JSON. Fase 3 (fatia vertical) **pronta e à espera do usuário**, desde 27/12/2026: falta ele jogar a versão empacotada, comparar com a v1.2.0 e aprovar. Não começar a Fase 4 antes disso. O que foi medido e o que não foi testado estão em `C:\Users\natha\Project-Mind\migracao-ue\FASE3.md`. Atualizar esta linha ao fechar cada fase.
+Fases 0 a 3 fechadas e aprovadas pelo usuário. Fase 4 (combate completo) **pronta e à espera do usuário**, desde 27/12/2026: o Guerreiro inteiro, os seis inimigos, as hordas nas quatro dificuldades, a interface da luta e a nota. Falta ele jogar a versão empacotada e aprovar; não começar a Fase 5 antes disso. O que foi medido e o que não foi testado estão em `C:\Users\natha\Project-Mind\migracao-ue\FASE4.md`. Atualizar esta linha ao fechar cada fase.
 
 ## Onde está cada coisa
 - **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
@@ -22,6 +22,9 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 | `importar` | Leva os números de `Dados\` para os Data Assets e os controles. Com `-Referencia <pasta ProjetoMind-Migracao>`, traz também texturas, malhas e materiais |
 | `montar` | Refaz a praça em `/Game/Mind/Maps/L_Praca` |
 | `testar` | Roda os testes. `-Filtro ProjetoMind.Praca` roda uma parte |
+| `equilibrar` | O robô joga as hordas na praça, sem placa de vídeo, e dá tempo, dano e nota. `-Robo "sword_1m,sword_2m:0,1:2:0.6"` são armas, dificuldades, partidas e reflexo |
+| `acaso` | O robô aleatório procura falhas. `-Robo "7:120"` são a semente e os segundos |
+| `cercar` | Procura lugares da praça em que um inimigo não alcança o herói parado. `-Robo "ork_bruto:0/6"` é a classe e a parte do trabalho |
 | `fotografar` | Grava em `Saved\Fotos` a praça vista de cada ponto de `Dados\vistas.json`. `-Vista menu` tira uma só |
 | `empacotar` | Deixa em `Builds\<Config>\Windows` o jogo que abre sem o editor. `-Config Shipping` faz a versão final |
 | `abrir` | Abre o editor com o servidor MCP em `http://127.0.0.1:8000/mcp` |
@@ -48,12 +51,29 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - Cada teste de comparação tem um par `PercebeCadaValor`, que troca um valor por vez no JSON e exige que a comparação reclame. Valor novo no JSON sem conferência também reprova.
 - Em `iluminacao.json`, `sombra_a_mais_e_tamanho_cm` dá sombra a luzes que no original atravessavam a pedra, e `brilho_no_molhado` abaixa o reflexo de uma luz no chão molhado.
 - O chão, a água e as paredes molhadas estão em `Shaders/MindGround.ush`, `MindWater.ush` e `MindSurface.ush`; a chuva e os respingos, em `MindRain.ush`. O relevo das pedras é geometria do Nanite, só visual: a colisão continua plana.
+- `praca_ajustes.json` é o que a praça tem **de propósito** diferente do original: peças a mais, muros virados, cerca, degraus. Os testes o conhecem; corrigir um defeito da praça é mudar este arquivo e rodar `montar`.
+- Na guia e na escadaria se anda numa rampa invisível (perfil `PracaRampa`). Os corpos caídos e os pés do herói ficam nos degraus que se veem (`PracaDegrau`, canal `Steps`).
+- Há duas malhas de navegação: `Mind`, de quem tem o corpo estreito, e `Ork`. Mudou colisão, caminho ou peça da praça: rodar `cercar` com as seis classes.
 - O visual de referência é o original em Alta e Ultra. As fotos de `godot/docs/` são de Média ou Baixa, sem a neblina que recebe luz. Os feixes falsos dos postes (etiqueta `feixe_falso`) só aparecem nesses dois níveis: ligar quando houver níveis de qualidade.
 
 ## Abertura e vídeo
-- `Core/MindLoading.h` cobre a tela até os shaders ficarem prontos e mostra uma vez cada efeito e inimigo. **Efeito novo entra em `UMindFx::WarmUp`** e inimigo novo no desfile de `UMindSkirmish`; senão, o primeiro uso engasga.
+- `Core/MindLoading.h` cobre a tela até os shaders ficarem prontos e mostra uma vez cada efeito e inimigo. **Efeito novo entra em `UMindFx::WarmUp`** e inimigo novo no desfile da tela de carregamento (`UMindHorde::Parade`); senão, o primeiro uso engasga. Os menus também passam por lá uma vez.
 - `Core/MindVideo.h` aplica as opções de vídeo de `settings.gd`. Sem ele, fora do editor a Unreal escolhe sozinha a resolução da imagem 3D (73% em 1080p).
 - As opções ficam em `Saved\Config\Windows\GameUserSettings.ini`: ao lado do jogo em `Development` e em `%LOCALAPPDATA%\ProjetoMindUE` em `Shipping`. Apagar a pasta `Saved` refaz a primeira abertura.
+
+## Interface
+- É desenhada em Slate, à mão: `UI/MindPainter.h` tem as formas e as letras, e as telas ficam em `MindDeck` (luta), `MindOverlay` (nomes, barras e números sobre a cena), `MindMenuView` (menus) e `MindHud` (quem abre e fecha).
+- A página tem no mínimo 1920 × 1080 unidades e cresce para o lado ou para baixo conforme a tela: nunca prender uma medida em 1920 ou em 1080.
+- As cores de `MindInk.h` e `MindEffects::Color` são lineares. As do original são sRGB: converter ao portar.
+- As letras são de peso fixo, geradas por `Scripts/mind_fontes.py` a partir das duas fontes variáveis: o motor não muda o peso delas.
+- O menu pode mudar entre a lógica e o desenho do mesmo quadro: quem desenha não guarda índice de item do quadro anterior.
+
+## Corpos de quem morre
+- `Scripts/mind_corpos.py` diz que partes o corpo tem, quanto pesam e até onde cada junta vai; as medidas das cápsulas saem da malha. `Enemies/MindRagdoll` solta o corpo e o segura quando o tempo dos inimigos para (a física não obedece ao tempo de cada ator).
+- As regras não sabem do corpo: a cápsula do inimigo fica onde ele morreu.
+- **A pose é calculada antes do passo da física.** O que pende do corpo solto (a capa do chefe) usa onde o osso vai estar no fim do quadro (`Foresee`, em `MindEnemyAnim.cpp`).
+- A pose de partida tem de caber nos limites das juntas; fora deles, a física a corrige com um tranco.
+- A física não sai igual de uma vez para outra: os testes dela cobram faixas e contagens, não um valor.
 
 ## Trabalhar no editor pelo MCP
 - Enviar **todos** os parâmetros, inclusive os opcionais (`null`, `""` ou `[]`). Sem eles a chamada é recusada.
@@ -73,6 +93,9 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - **Editar código durante a compilação ou o empacotamento:** mistura versões do mesmo cabeçalho e o jogo trava em lugares sem relação. Esperar terminar; se aconteceu, tocar no cabeçalho e refazer.
 - **`DefaultScalability.ini`:** só aceita variáveis que o motor marca como de qualidade. As outras param o empacotamento e vão em `[SystemSettings]`.
 - **Imagem de abertura do Windows:** no jogo empacotado, só `Content/Splash/Splash.bmp`.
+- **Desfoque atrás dos menus:** o filtro padrão da 5.8 (Kawase) não desfoca nada. `UI.SlatePostBlurUseDualKawaseFilter=0`.
+- **Brilho em material recortado:** a luz indireta enxerga também a parte recortada. Brilho que cresce sem limite na borda clareia a cena inteira.
+- **Física em menos de 60 quadros por segundo:** anda em passos menores (`bSubstepping`); num passo só, as juntas esticam.
 - **Janela sem foco:** o motor corta o som. Para gravar som num ensaio, usar `-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0`.
 - **Frente dos modelos:** personagens importados olham para +Y e o ator, para +X. Nos bonecos de treino, o modelo olha para as costas do marcador.
 - **14 erros `Condition failed` na partida do editor:** são testes do próprio motor que esperam textos em inglês, e o editor está em português. Ignorar.

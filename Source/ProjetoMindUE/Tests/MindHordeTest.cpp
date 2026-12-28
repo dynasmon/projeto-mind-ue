@@ -325,8 +325,8 @@ bool FMindHordeCrowdTest::RunTest(const FString&)
 		int32 MostNear = 0;
 		int32 MostFar = 0;
 		int32 Struck = 0;
-		int64 Pairs = 0;
-		int64 Deep = 0;
+		int32 Frames = 0;
+		int32 Crowded = 0;
 		double Worst = 0.0;
 		for (AMindEnemy* Enemy : Horde.Living)
 		{
@@ -339,6 +339,7 @@ bool FMindHordeCrowdTest::RunTest(const FString&)
 			Arena.Step();
 			int32 Near = 0;
 			int32 Far = 0;
+			double Deepest = 0.0;
 			for (int32 A = 0; A < Horde.Living.Num(); ++A)
 			{
 				const AMindEnemy& One = *Horde.Living[A];
@@ -350,11 +351,12 @@ bool FMindHordeCrowdTest::RunTest(const FString&)
 					const AMindEnemy& Two = *Horde.Living[B];
 					const double Touch = One.GetData().Radius + Two.GetData().Radius;
 					const double Overlap = One.GetTarget().Height > 0.0 || Two.GetTarget().Height > 0.0 ? 0.0 : 1.0 - FVector::Dist2D(One.GetFeet(), Two.GetFeet()) / Touch;
-					++Pairs;
-					Deep += Overlap > 0.4;
-					Worst = FMath::Max(Worst, Overlap);
+					Deepest = FMath::Max(Deepest, Overlap);
 				}
 			}
+			++Frames;
+			Crowded += Deepest > 0.4;
+			Worst = FMath::Max(Worst, Deepest);
 			MostNear = FMath::Max(MostNear, Near);
 			MostFar = FMath::Max(MostFar, Far);
 		}
@@ -362,9 +364,10 @@ bool FMindHordeCrowdTest::RunTest(const FString&)
 		Arena.Check(MostNear <= Rank.Queue.Melee && MostNear >= FMath::Min(Rank.Queue.Melee, 3), Name + TEXT(": atacam juntos quantos a dificuldade deixa"), FString::FromInt(MostNear));
 		Arena.Check(MostFar <= Rank.Queue.Ranged, Name + TEXT(": idem para os que atacam de longe"), FString::FromInt(MostFar));
 		Arena.Check(Struck >= 5, Name + TEXT(": a fila anda"), FString::FromInt(Struck));
-		const double Share = 100.0 * Deep / FMath::Max<int64>(1, Pairs);
-		Arena.Check(Share < 5.0, Name + TEXT(": os corpos não se amontoam"), FString::Printf(TEXT("%.2f%% do tempo com mais de 40%% de um dentro do outro"), Share));
-		AddInfo(FString::Printf(TEXT("%s, %d inimigos: valores de sobreposição acima de 40%% em %.2f%% dos pares, pior %.0f%%; até %d de perto e %d de longe ao mesmo tempo"), *Name, Rank.Alive, Share, 100.0 * Worst, MostNear, MostFar));
+		// basta um par no meio de todos para o quadro contar, como na medição do original
+		const double Share = 100.0 * Crowded / Frames;
+		Arena.Check(Share < 2.0, Name + TEXT(": os corpos não se amontoam"), FString::Printf(TEXT("%.1f%% do tempo com algum par mais de 40%% sobreposto"), Share));
+		AddInfo(FString::Printf(TEXT("%s, %d inimigos: valores: algum par mais de 40%% sobreposto em %.1f%% do tempo, pior %.0f%%; até %d de perto e %d de longe ao mesmo tempo"), *Name, Rank.Alive, Share, 100.0 * Worst, MostNear, MostFar));
 	}
 	return true;
 }
