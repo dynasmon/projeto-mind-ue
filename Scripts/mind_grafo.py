@@ -21,6 +21,7 @@ def shader_de(material):
 
 SHADERS = {nome_curto(caminho): valores for caminho, valores in dados("shaders.json").items()}
 COLECAO = f"{MATERIAIS}/MPC_World"
+PONTILHADO = "InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.StateFrameIndexMod8)"
 # água no chão, chuva, relâmpago e relógio das nuvens: g_sky_time vira SkyTime
 GLOBAIS = {pascal(chave.removeprefix("g_")): valor for chave, valor in dados("globais.json").items()}
 # que não existem no original: caminho e velocidade da chuva, em cm; ondas na água (lugar, nascimento e força); onde a chuva bate no herói (centro e raio)
@@ -153,6 +154,16 @@ class Grafo:
     def na_tela(self, no, cor, opacidade=None):
         """Material da interface ou da imagem inteira: `no` é SubstrateUI ou SubstratePostProcess."""
         self.liga(self.no(no, {"Color": cor, **({"Opacity": opacidade} if opacidade else {})}), "FRONT_MATERIAL")
+
+    def aberto(self, mascara):
+        """O que fica entre a câmera e o herói se abre em volta dele. Na sombra e nos reflexos continua inteiro."""
+        entradas = {"WorldPosition": self.posicao(), "Head": self.global_("Body0"), "Camera": self.no("CameraPositionWS")}
+        aberto = self.no("Custom", entradas, description="Aberto em volta do herói", include_file_paths=["/Project/MindCharacter.ush"], output_type=("tipo", 1), inputs=("entradas", tuple(entradas)),
+                         code=f"return MindOpenToHero(WorldPosition, Head.xyz, Camera, {PONTILHADO});")
+        inteiro = self.valor(1.0)
+        aberto = self.no("ShadowReplace", {"Default": aberto, "Shadow": inteiro})
+        aberto = self.no("RayTracingQualitySwitch", {"Normal": aberto, "RayTraced": inteiro})
+        return self.no("Multiply", {"A": mascara, "B": aberto})
 
     def liga(self, origem, propriedade):
         self.raiz.append((origem.no, origem.nome, propriedade))

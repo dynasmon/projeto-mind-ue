@@ -348,7 +348,7 @@ def vortice():
     olhar = g.no("Transform", {"": g.no("CameraVectorWS")}, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
     s = g.codigo("MindSpell.ush", "MindVortex", 3, {"Noise": g.imagem("noise_tex"), "Metres": g.uv(), "Ring": g.canais(g.uv(canal=1), "r"), "ToCamera": olhar, "Tint": d["Tint"], "Shape": d["Shape"], "Time": d["Time"], "Energy": g.ajuste("Energy", 1.0)}, {"Mask": 1})
     g.aceso(s["return"])
-    g.liga(s["Mask"], "OPACITY_MASK")
+    g.liga(g.aberto(s["Mask"]), "OPACITY_MASK")
     return g
 
 

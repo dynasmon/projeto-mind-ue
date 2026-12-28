@@ -2,7 +2,7 @@
 import unreal
 
 from mind_comum import PERSONAGENS, abrir_ou_criar, atual, dados, gravar, linear, marca
-from mind_grafo import Grafo, gravar_instancia, shader_de
+from mind_grafo import PONTILHADO, Grafo, gravar_instancia, shader_de
 
 PASTA = f"{PERSONAGENS}/Materials"
 PERFIL_DE_PELE = f"{PASTA}/SSP_Skin"
@@ -12,7 +12,6 @@ FLASH, FLASH_COR, DISSOLVE, AURA, OLHOS, CARGA = 0, 1, 5, 6, 10, 11
 MASCARADO = dict(blend_mode=unreal.BlendMode.BLEND_MASKED)
 OSSOS = ("SKELETAL_MESH",)
 # muda a cada quadro: o TSR soma os pontos numa transparência
-PONTILHADO = "InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.StateFrameIndexMod8)"
 SAIDAS = {"Normal": 3, "Metallic": 1, "Specular": 1, "Roughness": 1, "Occlusion": 1}
 
 
@@ -136,17 +135,6 @@ def _clarao_da_arma(g):
     return {"Wetness": g.global_("Wetness"), "Flash": g.valor(0.0), "FlashColor": g.valor((0.0, 0.0, 0.0))}
 
 
-def _abrir(g, mascara):
-    """Quem fica entre a câmera e o herói se abre em volta dele. Na sombra e nos reflexos o corpo continua inteiro."""
-    entradas = {"WorldPosition": g.posicao(), "Head": g.global_("Body0"), "Camera": g.no("CameraPositionWS")}
-    aberto = g.no("Custom", entradas, description="Aberto em volta do herói", include_file_paths=["/Project/MindCharacter.ush"], output_type=("tipo", 1), inputs=("entradas", tuple(entradas)),
-                  code=f"return MindOpenToHero(WorldPosition, Head.xyz, Camera, {PONTILHADO});")
-    inteiro = g.valor(1.0)
-    aberto = g.no("ShadowReplace", {"Default": aberto, "Shadow": inteiro})
-    aberto = g.no("RayTracingQualitySwitch", {"Normal": aberto, "RayTraced": inteiro})
-    return g.no("Multiply", {"A": mascara, "B": aberto})
-
-
 def _monstro(nome, texturas, usos=OSSOS):
     g = Grafo(nome, "monster", {**texturas, "noise_tex": ("fx/noise", "LINEAR_COLOR")}, usos=usos, pasta=PASTA, two_sided=True, **MASCARADO)
     parada = g.parada()
@@ -168,7 +156,7 @@ def pele_de_monstro():
     # a pele deles também espalha a luz, com metade da força da humana
     _acender(g, s, "SUBSURFACE_PROFILE", PERFIL_DE_PELE, Metallic=g.valor(0.0), Opacity=g.valor(0.5))
     g.liga(s["Occlusion"], "AMBIENT_OCCLUSION")
-    g.liga(_abrir(g, s["Mask"]), "OPACITY_MASK")
+    g.liga(g.aberto(s["Mask"]), "OPACITY_MASK")
     return g
 
 
@@ -182,8 +170,7 @@ def _equipamento(nome, material, usos=OSSOS):
     }, {**SAIDAS, "Mask": 1, "Emissive": 3})
     _acender(g, s, Metallic=s["Metallic"])
     g.liga(s["Occlusion"], "AMBIENT_OCCLUSION")
-    # só o que tem ossos anda por aí: o arco do portal fica no lugar
-    g.liga(_abrir(g, s["Mask"]) if usos == OSSOS else s["Mask"], "OPACITY_MASK")
+    g.liga(g.aberto(s["Mask"]), "OPACITY_MASK")
     return g
 
 
@@ -201,7 +188,7 @@ def olho_de_monstro():
     s = g.codigo("MindCharacter.ush", "MindMonsterEye", 3, {
         "Texel": g.amostra("tex", g.uv())["RGBA"], "GlowColor": g.parametro("glow_color"), "Energy": g.parametro("energy"), "Eyes": g.parametro("eyes", OLHOS), "Dissolve": g.parametro("dissolve", DISSOLVE)}, {"Mask": 1, "Emissive": 3})
     g.superficie(BaseColor=s["return"], Metallic=g.valor(0.0), Specular=g.valor(0.98), Roughness=g.valor(0.08), EmissiveColor=s["Emissive"])
-    g.liga(_abrir(g, s["Mask"]), "OPACITY_MASK")
+    g.liga(g.aberto(s["Mask"]), "OPACITY_MASK")
     return g
 
 
