@@ -132,6 +132,9 @@ class PROJETOMINDUE_API UMindWeaponData : public UPrimaryDataAsset
 public:
 	virtual FPrimaryAssetId GetPrimaryAssetId() const override { return FPrimaryAssetId(TEXT("MindWeapon"), Id); }
 
+	/** O dano de um golpe com esta arma. A folga é para 30 x 1,05 dar 32 como no original: em `float`, 1,05 fica um nada abaixo. */
+	int32 GetDamage(const FMindAttack& Attack) const { return FMath::RoundToInt32(Attack.Damage * DamageMult + 0.001); }
+
 	UPROPERTY(EditAnywhere, Category = "Arma")
 	FName Id;
 

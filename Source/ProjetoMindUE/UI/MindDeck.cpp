@@ -278,7 +278,7 @@ void FMindDeck::Advance(double Delta)
 	const UMindCombat& Combat = Hero.Combat();
 	Fade(AimHit, 7.0);
 	Fade(AimKill, 3.0);
-	AimGap = MindMath::Approach(AimGap, Hero.Guns().IsAiming() ? 4.5 : 7.0, 14.0, Delta);
+	AimGap = MindMath::Approach(AimGap, Hero.Combat().IsAiming() ? 4.5 : 7.0, 14.0, Delta);
 
 	for (int32 I = 0; I < SlotCount; ++I)
 	{
@@ -393,7 +393,7 @@ void FMindDeck::DrawVeil(FMindPainter& Painter) const
 void FMindDeck::DrawAim(FMindPainter& Painter) const
 {
 	const FMindPainter::FAt Middle(Painter, { Painter.GetWide() * 0.5, Painter.GetTall() * 0.5 });
-	const FLinearColor Color = Mix(Clear(Kit().Ivory, Hero.Guns().IsAiming() ? 0.96 : 0.70), Kit().CrimsonHot, AimHit);
+	const FLinearColor Color = Mix(Clear(Kit().Ivory, Hero.Combat().IsAiming() ? 0.96 : 0.70), Kit().CrimsonHot, AimHit);
 	for (const double Edge : { 1.4, 0.0 })
 	{
 		const FLinearColor Ink = Edge > 0.0 ? Black(0.5) : Color;

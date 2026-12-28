@@ -9,7 +9,6 @@
 #include "Engine/World.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroAnim.h"
-#include "Player/MindHeroMovement.h"
 
 namespace
 {
@@ -52,12 +51,7 @@ void UMindRequiem::Start()
 	Owner.Face(Owner.View.Yaw);
 	Owner.Anim()->PlayRequiem(false);
 	HomeYaw = Owner.GetActorRotation().Yaw;
-	Home = Owner.GetFeet();
-	FHitResult Floor;
-	if (GetWorld()->LineTraceSingleByObjectType(Floor, Home + FVector(0.0, 0.0, 30.0), Home - FVector(0.0, 0.0, 4000.0), FCollisionObjectQueryParams(ECC_WorldStatic)))
-	{
-		Home = Floor.ImpactPoint;
-	}
+	Home = Owner.FindGround();
 	OnBeat.Broadcast(EMindRequiemBeat::Started, Owner.GetChest(), Home);
 }
 
@@ -83,8 +77,8 @@ void UMindRequiem::Advance(double Delta)
 	if (!bReturned && Time >= Rules.CutsEnd)
 	{
 		bReturned = true;
-		Owner.PlaceAt(Home, HomeYaw);
-		Owner.Movement().SetMovementMode(MOVE_Walking);
+		Owner.StandAt(Home);
+		Owner.Face(HomeYaw);
 		Owner.SetBodyShown(true);
 		Owner.Anim()->PlayRequiem(true);
 		OnBeat.Broadcast(EMindRequiemBeat::Returned, Owner.GetChest(), Home);

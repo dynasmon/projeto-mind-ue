@@ -77,7 +77,7 @@ void FMindBot::Think(AMindHero& Hero)
 	}
 	if (!Nearest || !Hero.IsAlive())
 	{
-		Hero.Guns().bTrigger = false;
+		Hero.Combat().bTrigger = false;
 		return;
 	}
 	const FVector To = MindMath::Flat(Nearest->GetFeet() - Hero.GetFeet());
@@ -125,7 +125,7 @@ void FMindBot::Think(AMindHero& Hero)
 			}
 		}
 	}
-	Hero.Guns().bTrigger = !bInReach && Distance < GunRange && !Combat.IsBusy();
+	Hero.Combat().bTrigger = !bInReach && Distance < GunRange && !Combat.IsBusy();
 	if (bInReach)
 	{
 		Combat.PressAttack();

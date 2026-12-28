@@ -53,6 +53,22 @@ void UMindTarget::Strike(const FMindBlow& Blow)
 	}
 }
 
+void UMindTarget::Pull(const FVector& To, double Speed, double Delta)
+{
+	if (bAlive)
+	{
+		OnPulled.ExecuteIfBound(To, Speed, Delta);
+	}
+}
+
+void UMindTarget::Bind(double Seconds)
+{
+	if (bAlive)
+	{
+		OnBound.ExecuteIfBound(Seconds);
+	}
+}
+
 void UMindTarget::Restore()
 {
 	Hp = MaxHp;

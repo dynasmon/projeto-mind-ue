@@ -1,6 +1,6 @@
 #include "Player/MindCameraManager.h"
 
-#include "Combat/MindGuns.h"
+#include "Combat/MindCombat.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Core/MindHitStop.h"
@@ -149,9 +149,9 @@ void AMindCameraManager::Follow(const AMindHero& Hero, double Delta, FMinimalVie
 	const FVector Feet = Hero.GetFeet();
 	const bool bCrouch = Hero.Movement().GetState() == EMindPlayerState::Crouch;
 	const double Cine = UMindStage::Get(*GetWorld()).Cine;
-	const double WantArm = (bCrouch ? CrouchDistance : Hero.Guns().IsAiming() ? AimDistance : Distance) + CineDistance * Cine;
+	const double WantArm = (bCrouch ? CrouchDistance : Hero.Combat().IsAiming() ? AimDistance : Distance) + CineDistance * Cine;
 	const double WantHeight = bCrouch ? CrouchHeight : StandHeight;
-	const double WantSide = Shoulder + (Hero.Guns().IsAiming() ? AimShoulder : 0.0);
+	const double WantSide = Shoulder + (Hero.Combat().IsAiming() ? AimShoulder : 0.0);
 	if (bSnap)
 	{
 		bSnap = false;
@@ -213,7 +213,7 @@ void AMindCameraManager::Shake(double Real, FMinimalViewInfo& View)
 void AMindCameraManager::UpdateFov(const AMindHero& Hero, double Real, FMinimalViewInfo& View)
 {
 	const double Speed = Hero.GetVelocity().Size2D() / 100.0;
-	const double Want = MindData::Rules().Settings.Defaults.VideoFov + FMath::Clamp((Speed - 6.0) * 0.9, 0.0, 5.0) - (Hero.Guns().IsAiming() ? AimFov : 0.0);
+	const double Want = MindData::Rules().Settings.Defaults.VideoFov + FMath::Clamp((Speed - 6.0) * 0.9, 0.0, 5.0) - (Hero.Combat().IsAiming() ? AimFov : 0.0);
 	Fov = MindMath::Approach(Fov, Want, 6.0, Real);
 	FovKick = MindMath::Approach(FovKick, 0.0, 7.0, Real);
 	// o original mede o ângulo na vertical; a Unreal, na horizontal

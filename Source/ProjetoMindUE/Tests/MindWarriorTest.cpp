@@ -145,7 +145,7 @@ bool FMindGunsTest::RunTest(const FString&)
 
 		// segurar o gatilho: cadência certa em qualquer taxa de quadros, uma mão de cada vez
 		LookAt(Hero, Target.GetCenter());
-		Hero.Guns().bTrigger = true;
+		Hero.Combat().bTrigger = true;
 		Arena.Run(2.0);
 		const int32 Expected = 1 + FMath::FloorToInt32(2.0 / MindData::Rules().Warrior.PistolCooldown);
 		Arena.Check(FMath::Abs(Sides.Num() - Expected) <= 1, TEXT("tiros em 2 s"), FString::Printf(TEXT("%d, esperado %d"), Sides.Num(), Expected));
@@ -169,24 +169,24 @@ bool FMindGunsTest::RunTest(const FString&)
 			Arena.Check(Off < 24.0, TEXT("o cano aponta para a mira"), FString::Printf(TEXT("mão %d, %.1f graus"), Side, Off));
 			Arena.Check(Hero.HandGuns[Side]->IsVisible() && !Hero.HolsterGuns[Side]->IsVisible(), TEXT("a pistola saiu do coldre"));
 		}
-		Hero.Guns().bTrigger = false;
+		Hero.Combat().bTrigger = false;
 		Arena.Run(1.2);
 		Arena.Check(!Hero.Guns().IsAiming() && !Hero.HandGuns[0]->IsVisible() && Hero.HolsterGuns[0]->IsVisible(), TEXT("solto o gatilho, as pistolas voltam aos coldres"));
 
 		// quem está atrás do herói, entre ele e a câmera, não é alvo; a parede para o tiro
 		Arena.Reset(FVector::ZeroVector, 90.0);
 		UMindTarget& Behind = Arena.AddDummy(FVector(-30.0, -230.0, 0.0), 1000).GetTarget();
-		Hero.Guns().bTrigger = true;
+		Hero.Combat().bTrigger = true;
 		Arena.Run(0.5);
-		Hero.Guns().bTrigger = false;
+		Hero.Combat().bTrigger = false;
 		Arena.Check(Behind.Hp == 1000, TEXT("quem está atrás do herói não leva o tiro"), FString::FromInt(Behind.Hp));
 		Arena.Reset(FVector(400.0, 1500.0, 0.0), 0.0);
 		Walls = 0;
 		UMindTarget& Hidden = Arena.AddDummy(FVector(1400.0, 1500.0, 0.0), 1000).GetTarget();
 		LookAt(Hero, Hidden.GetCenter());
-		Hero.Guns().bTrigger = true;
+		Hero.Combat().bTrigger = true;
 		Arena.Run(0.5);
-		Hero.Guns().bTrigger = false;
+		Hero.Combat().bTrigger = false;
 		Arena.Check(Hidden.Hp == 1000 && Walls >= 3, TEXT("a parede para o tiro"), FString::Printf(TEXT("%d tiros na parede"), Walls));
 
 		// com o tiro preso, a espada fica na mão até o golpe acertar
@@ -196,7 +196,7 @@ bool FMindGunsTest::RunTest(const FString&)
 			Hero.Equip(Id);
 			Arena.Reset(FVector(0.0, -2000.0, 0.0));
 			LookAt(Hero, Near.GetCenter());
-			Hero.Guns().bTrigger = true;
+			Hero.Combat().bTrigger = true;
 			Arena.Run(0.5);
 			int32 Bare = 0;
 			int32 Swings = 0;
@@ -205,9 +205,9 @@ bool FMindGunsTest::RunTest(const FString&)
 				Hero.Combat().PressAttack();
 				Arena.Step();
 				Swings += Hero.Combat().IsSwinging();
-				Bare += Hero.Combat().IsSwinging() && !Hero.IsSwordInHand();
+				Bare += Hero.Combat().IsSwinging() && !Hero.IsWeaponInHand();
 			}
-			Hero.Guns().bTrigger = false;
+			Hero.Combat().bTrigger = false;
 			Arena.Check(Swings > 0 && Bare == 0, FString::Printf(TEXT("golpe com o tiro preso, %s: a espada não some da mão"), Id), FString::Printf(TEXT("%d de %d quadros"), Bare, Swings));
 		}
 	}

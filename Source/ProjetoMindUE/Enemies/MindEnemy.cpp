@@ -59,8 +59,13 @@ namespace
 	constexpr double FuryHaste = 1.18;
 	constexpr double FuryRest = 0.6;
 	/** Contorno vermelho, em cor linear. */
-	const FLinearColor FuryColor(1.0f, 0.010f, 0.004f);
-	constexpr double FuryGlow = 0.9;
+	const FLinearColor FuryAura(1.0f, 0.010f, 0.004f, 0.9f);
+
+	// --- magias que arrastam e prendem ---
+	/** Quanto o corpo demora a ceder ao puxão, e quanto ele pega num corpo pesado. */
+	constexpr double PullResponse = 10.0;
+	constexpr double HeavyPull = 0.38;
+	constexpr double HeavyBind = 0.45;
 
 	/** O anel de choque machuca menos que a pancada que o soltou. */
 	constexpr double RingShare = 0.6;
@@ -135,6 +140,8 @@ void AMindEnemy::Setup(const UMindEnemyData& InData)
 	Target->Shape = { Data->Radius, Data->Tall * 0.58, Data->Tall * 1.06, Data->Girth };
 	Target->OriginHeight = GetActorLocation().Z - GetFeet().Z;
 	Target->OnStruck.BindUObject(this, &AMindEnemy::HandleStrike);
+	Target->OnPulled.BindUObject(this, &AMindEnemy::HandlePull);
+	Target->OnBound.BindUObject(this, &AMindEnemy::HandleBind);
 
 	for (const auto& [Bone, Tip] : { TPair<FName, FVector>(TEXT("weapon_r"), Data->TipR), TPair<FName, FVector>(TEXT("weapon_l"), Data->TipL) })
 	{
@@ -199,7 +206,8 @@ void AMindEnemy::Appear(const FVector& Feet, const FVector& Direction, const FMi
 {
 	Hero = Horde().GetHero();
 	bAngry = false;
-	Aura = 0.0;
+	Aura = AuraGoal = FLinearColor::Transparent;
+	Bound = 0.0;
 	Target->MaxHp = FMath::Max(1, FMath::RoundToInt32(Data->MaxHp * Rank.Hp));
 	DamageMult = Rank.Damage;
 	SpeedMult = Rank.Speed;
@@ -309,8 +317,44 @@ void AMindEnemy::HandleStrike(const FMindBlow& Blow)
 	if (!bAngry && Data->EnrageAt > 0.0f && Target->Hp <= Target->MaxHp * Data->EnrageAt)
 	{
 		bAngry = true;
+		AuraGoal = FuryAura;
 		OnEnraged.Broadcast(*this);
 	}
+}
+
+void AMindEnemy::HandlePull(const FVector& To, double Speed, double Delta)
+{
+	if (State == EMindEnemyState::Emerge)
+	{
+		return;
+	}
+	const bool bLight = Data->Weight > 0.5;
+	const FVector Want = MindMath::Flat(To - GetFeet()).GetClampedToMaxSize(100.0) / 100.0 * Speed * (bLight ? 1.0 : HeavyPull);
+	Knock = MindMath::Approach(Knock, Want, PullResponse, Delta);
+	if (State == EMindEnemyState::Attack && bLight)
+	{
+		DropAttack();
+		Go(EMindEnemyState::Stagger);
+	}
+}
+
+void AMindEnemy::HandleBind(double Seconds)
+{
+	const bool bLight = Data->Weight > 0.3;
+	Bound = FMath::Max(Bound, Seconds * (bLight ? 1.0 : HeavyBind));
+	if (bLight)
+	{
+		DropAttack();
+		if (State == EMindEnemyState::Hunt || State == EMindEnemyState::Attack)
+		{
+			Go(EMindEnemyState::Stagger);
+		}
+	}
+}
+
+void AMindEnemy::SetAura(const FLinearColor& Color)
+{
+	AuraGoal = bAngry && Target->bAlive ? FuryAura : Color;
 }
 
 void AMindEnemy::Die(const FMindBlow& Blow)
@@ -318,7 +362,9 @@ void AMindEnemy::Die(const FMindBlow& Blow)
 	bDiedDown = State == EMindEnemyState::Down;
 	FadeAt = FadeDelay;
 	bFaded = false;
+	Bound = 0.0;
 	DropAttack();
+	AuraGoal = FLinearColor::Transparent;
 	Blocker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Knock = MindMath::Flat(Blow.Direction) * (Blow.IsStrong() ? 700.0 : 350.0) * FMath::Clamp(Data->Weight + 0.25, 0.3, 1.0);
 	if ((Blow.Lift > 150.0 || Target->Height > 20.0) && Data->Weight > 0.3)
@@ -369,7 +415,14 @@ void AMindEnemy::Go(EMindEnemyState Next)
 		Thinking = 0.0;
 		break;
 	case EMindEnemyState::Stagger:
-		Body.Once(Any({ TEXT("hit_chest"), TEXT("hit_head") }), 0.05, 0.42 / Data->StaggerTime);
+		if (IsBound())
+		{
+			Body.Loop(TEXT("dizzy"), 0.05, 1.0);
+		}
+		else
+		{
+			Body.Once(Any({ TEXT("hit_chest"), TEXT("hit_head") }), 0.05, 0.42 / Data->StaggerTime);
+		}
 		break;
 	case EMindEnemyState::Air:
 		Body.Once(TEXT("knockdown"), 0.06, 1.0, 0.07, 0.27);
@@ -406,6 +459,7 @@ void AMindEnemy::Think(double Delta)
 		Left = FMath::Max(0.0, Left - Delta);
 	}
 	Pause = FMath::Max(0.0, Pause - Delta);
+	Bound = FMath::Max(0.0, Bound - Delta);
 	EvadeWait = FMath::Max(0.0, EvadeWait - Delta);
 	PoiseTime -= Delta;
 	Poise = PoiseTime > 0.0 ? Poise : 0.0;
@@ -429,7 +483,7 @@ void AMindEnemy::Think(double Delta)
 		Want = TickAttack(Delta);
 		break;
 	case EMindEnemyState::Stagger:
-		if (Clock >= Data->StaggerTime)
+		if (Clock >= Data->StaggerTime && !IsBound())
 		{
 			Go(EMindEnemyState::Hunt);
 		}
@@ -490,7 +544,7 @@ void AMindEnemy::Think(double Delta)
 		Fly(Delta);
 	}
 
-	const bool bMoves = State == EMindEnemyState::Emerge || State == EMindEnemyState::Hunt || State == EMindEnemyState::Attack;
+	const bool bMoves = !IsBound() && (State == EMindEnemyState::Emerge || State == EMindEnemyState::Hunt || State == EMindEnemyState::Attack);
 	// quem salta não patina: os pés cravam onde caem, na frente do herói e não dentro dele
 	const double Response = bLeaping ? LeapResponse : MindMath::ContinuousRate(Data->Accel);
 	Walk = bMoves ? MindMath::Approach(Walk, Want, Response, Delta) : FVector::ZeroVector;
@@ -624,7 +678,7 @@ FVector AMindEnemy::Hunt(double Delta)
 	{
 		Want = Steer(Forward) * Fast;
 	}
-	Want = (Want + Spread() * 240.0).GetClampedToMaxSize(Fast);
+	Want = IsBound() ? FVector::ZeroVector : (Want + Spread() * 240.0).GetClampedToMaxSize(Fast);
 
 	// as pernas acompanham o passo, até 70 graus para o lado; a cabeça é que não larga o jogador
 	double Ahead = MindMath::YawOf(Forward);
@@ -682,7 +736,7 @@ void AMindEnemy::Decide(double Distance)
 		Anim().Once(Way == 0 ? TEXT("dodge_back") : Way == 1 ? TEXT("dodge_left") : TEXT("dodge_right"), 0.06, 1.7, 0.05, 0.75);
 		return;
 	}
-	if (Pause > 0.0 || !bSees)
+	if (Pause > 0.0 || IsBound() || !bSees)
 	{
 		return;
 	}
@@ -1143,14 +1197,14 @@ void AMindEnemy::UpdateLook(double Delta)
 	// o clarão e a aura correm no tempo do jogo: no meio do especial os inimigos estão parados, mas cada corte pisca
 	const double Now = GetWorld()->GetDeltaSeconds();
 	Flash = FMath::Max(0.0, Flash - Now / FlashTime);
-	Aura = MindMath::Approach(Aura, bAngry && Target->bAlive ? FuryGlow : 0.0, 6.0, Now);
+	Aura = MindMath::Approach(Aura, AuraGoal, 6.0, Now);
 	Eyes = MindMath::Approach(Eyes, !Target->bAlive ? 0.0 : State == EMindEnemyState::Attack || bAngry ? 1.0 : 0.55, 4.0, Delta);
 	Dissolve = Target->bAlive ? FMath::Max(0.0, Dissolve - Delta / 0.8) : FMath::Clamp((Clock - FadeAt + FadeLead) / MindData::Rules().Enemy.Dissolve, 0.0, 1.0);
 	USkeletalMeshComponent& Body = *GetMesh();
 	MindPrimitiveData::Set(Body, MindPrimitiveData::Flash, Flash * Flash * 0.85);
 	MindPrimitiveData::Set(Body, MindPrimitiveData::Dissolve, Dissolve);
 	MindPrimitiveData::Set(Body, MindPrimitiveData::Eyes, Eyes);
-	MindPrimitiveData::Set(Body, MindPrimitiveData::Aura, FLinearColor(FuryColor.R, FuryColor.G, FuryColor.B, Aura));
+	MindPrimitiveData::Set(Body, MindPrimitiveData::Aura, Aura);
 }
 
 /** Depois da animação do quadro, com as armas já no lugar em que aparecem. */

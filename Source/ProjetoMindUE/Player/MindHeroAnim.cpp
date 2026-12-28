@@ -3,6 +3,7 @@
 #include "Animation/AnimSequence.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindGuns.h"
+#include "Combat/MindMage.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MindMath.h"
 #include "Data/MindData.h"
@@ -19,6 +20,16 @@ namespace
 	constexpr double FootRayUp = 55.0;
 	constexpr double FootRayDown = 50.0;
 	constexpr double MaxFootOffset = 42.0;
+	/**
+	 * Cajado apontado como uma lança: a mão direita no quadril, a esquerda à frente e o ombro dela adiante.
+	 * No original a esquerda ficava atrás da direita, do outro lado do corpo, onde não alcança.
+	 */
+	const FVector PointHand(-20.0, 2.0, -16.0);
+	constexpr double PointAcross = 0.16;
+	constexpr double PointLow = -0.35;
+	constexpr double PointHigh = 0.70;
+	constexpr double PointTwist = 0.35;
+	constexpr double PointGrip = 34.0;
 	/** Clipes soltos que qualquer passo interrompe. */
 	const FName Gestures[] = { TEXT("idle_shakeoff"), TEXT("idle_foldarms"), TEXT("idle_subtle") };
 	const FName Settles[] = { TEXT("jump_land"), TEXT("land_three_point"), TEXT("hit_chest"), TEXT("hit_head") };
@@ -137,6 +148,21 @@ void UMindHeroAnim::PlayRequiem(bool bKneeling)
 	bReacting = true;
 }
 
+void UMindHeroAnim::PlayLevitate(bool bFloating)
+{
+	Cancel();
+	if (bFloating)
+	{
+		Play(TEXT("levitate"), 0.3);
+		Busy = UE_BIG_NUMBER;
+	}
+	else
+	{
+		OneShot(TEXT("levitate_in"), 0.12, 1.5, 0.0, 1.9, UE_BIG_NUMBER);
+	}
+	bReacting = true;
+}
+
 void UMindHeroAnim::Cancel()
 {
 	Phase = EPhase::Free;
@@ -188,7 +214,7 @@ void UMindHeroAnim::Decide(double Delta)
 	{
 		Busy -= Delta;
 		const bool bGrounded = Movement.IsMovingOnGround();
-		const bool bLeavesGesture = MakeArrayView(Gestures).Contains(Current) && (Movement.WantsToMove() || Movement.GetState() != EMindPlayerState::Ground || Hero->Guns().IsAiming());
+		const bool bLeavesGesture = MakeArrayView(Gestures).Contains(Current) && (Movement.WantsToMove() || Movement.GetState() != EMindPlayerState::Ground || Hero->Combat().IsAiming());
 		const bool bLeavesSettle = MakeArrayView(Settles).Contains(Current) && Movement.WantsToMove() && bGrounded;
 		if (Busy > 0.0 && !bLeavesGesture && !bLeavesSettle)
 		{
@@ -264,7 +290,7 @@ void UMindHeroAnim::Locomote(const AMindHero& Hero, double Delta)
 	default:
 		if (Speed < 25.0)
 		{
-			Loop(Hero.Guns().IsAiming() ? Hero.GetWeapon().AimClip : Hero.Combat().IsWeaponOut() ? Hero.GetWeapon().IdleClip : FName(TEXT("idle_a")), 0.24);
+			Loop(Hero.Combat().IsAiming() ? Hero.GetWeapon().AimClip : Hero.Combat().IsWeaponOut() ? Hero.GetWeapon().IdleClip : FName(TEXT("idle_a")), 0.24);
 			Fidget(Hero, Delta);
 		}
 		else if (Speed < 280.0)
@@ -286,7 +312,7 @@ void UMindHeroAnim::Locomote(const AMindHero& Hero, double Delta)
 /** Parado por um tempo, o personagem se solta: pequenos gestos quebram a repetição. */
 void UMindHeroAnim::Fidget(const AMindHero& Hero, double Delta)
 {
-	IdleTime = Hero.Combat().IsWeaponOut() || Hero.Guns().IsAiming() ? 0.0 : IdleTime + Delta;
+	IdleTime = Hero.Combat().IsWeaponOut() || Hero.Combat().IsAiming() ? 0.0 : IdleTime + Delta;
 	if (IdleTime < 9.0)
 	{
 		return;
@@ -306,29 +332,36 @@ void UMindHeroAnim::UpdateRig(const AMindHero& Hero, double Delta)
 	const FTransform& Body = GetSkelMeshComponent()->GetComponentTransform();
 	const bool bGrounded = Movement.IsMovingOnGround();
 	const bool bCalm = !Hero.IsStunned() && !Movement.IsDashing() && !Hero.IsGhost();
+	const bool bMage = Hero.IsMage();
+	const UMindMage& Mage = Hero.Mage();
 
-	const bool bGuard = bGrounded && !IsAttacking() && !IsReacting() && Hero.GetVelocity().Size2D() < 100.0 && Movement.GetState() == EMindPlayerState::Ground;
-	const bool bInHand = Hero.IsSwordInHand();
-	const bool bTwoHands = Weapon.bTwoHanded && bInHand && (IsAttacking() || (bGuard && Weapon.bGuardTwoHands));
-	RigInput.GripOffset = Weapon.LeftGrip;
-	RigInput.GripWeight = MindMath::MoveToward(RigInput.GripWeight, bTwoHands ? 1.0 : 0.0, Delta * (bTwoHands ? 14.0 : 7.0));
+	const bool bInHand = Hero.IsWeaponInHand();
+	// canalizando, o cajado aponta para a mira com as duas mãos, mesmo andando
+	const bool bPoints = bInHand && Mage.IsChanneling();
+	const FVector Sight = Body.InverseTransformVector(Mage.GetAimPoint() - Hero.GetChest());
+	const FVector Shaft(PointAcross, 1.0, FMath::Clamp(Sight.Z / FMath::Max(Sight.Size2D(), 1.0), PointLow, PointHigh));
+	const bool bStill = bGrounded && Hero.GetVelocity().Size2D() < 100.0 && Movement.GetState() == EMindPlayerState::Ground;
+	const bool bGuard = !IsAttacking() && !IsReacting() && (bPoints || bStill);
+	const bool bTwoHands = Weapon.bTwoHanded && bInHand && (IsAttacking() || bPoints || (bGuard && Weapon.bGuardTwoHands));
+	RigInput.GripOffset = bPoints ? PointGrip : Weapon.LeftGrip;
+	RigInput.GripWeight = MindMath::MoveToward(RigInput.GripWeight, bTwoHands ? 1.0 : 0.0, Delta * (bMage ? 10.0 : bTwoHands ? 14.0 : 7.0));
 
-	// só a espada pesada tem uma guarda própria; nas outras vale a do clipe
+	// só a espada pesada e o cajado têm uma guarda própria; nas outras armas vale a do clipe
 	const bool bOwnGuard = bGuard && bInHand && !Weapon.GuardHand.IsZero();
 	if (bOwnGuard)
 	{
-		RigInput.GuardHand = Weapon.GuardHand;
-		RigInput.GuardSword = FRotationMatrix::MakeFromZX(Weapon.GuardBlade, Weapon.GuardEdge).ToQuat();
-		RigInput.GuardTwist = FMath::DegreesToRadians(Weapon.GuardTwist);
+		RigInput.GuardHand = bPoints ? PointHand : Weapon.GuardHand;
+		RigInput.GuardSword = (bPoints ? FRotationMatrix::MakeFromZX(Shaft, FVector::XAxisVector) : FRotationMatrix::MakeFromZX(Weapon.GuardBlade, Weapon.GuardEdge)).ToQuat();
+		RigInput.GuardTwist = bPoints ? PointTwist : FMath::DegreesToRadians(Weapon.GuardTwist);
 	}
-	RigInput.GuardWeight = MindMath::MoveToward(RigInput.GuardWeight, bOwnGuard ? 1.0 : 0.0, Delta * (bGuard ? 4.0 : 14.0));
+	RigInput.GuardWeight = MindMath::MoveToward(RigInput.GuardWeight, bOwnGuard ? 1.0 : 0.0, Delta * (!bGuard ? 14.0 : bMage ? 7.0 : 4.0));
 
 	const UMindGuns& Guns = Hero.Guns();
-	RigInput.AimPoint = Body.InverseTransformPosition(Guns.GetAimPoint());
+	RigInput.AimPoint = Body.InverseTransformPosition(bMage ? Mage.GetAimPoint() : Guns.GetAimPoint());
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		RigInput.AimWeight[Side] = Guns.GetWeight(Side);
-		RigInput.Recoil[Side] = Guns.GetRecoil(Side);
+		RigInput.AimWeight[Side] = bMage ? Mage.GetWeight(Side) : Guns.GetWeight(Side);
+		RigInput.Recoil[Side] = bMage ? Mage.GetRecoil(Side) : Guns.GetRecoil(Side);
 	}
 
 	const bool bLooks = bCalm && !Movement.IsLatched() && !Hero.IsAttacking();

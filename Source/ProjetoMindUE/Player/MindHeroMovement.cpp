@@ -1,6 +1,7 @@
 #include "Player/MindHeroMovement.h"
 
-#include "Combat/MindGuns.h"
+#include "Combat/MindCombat.h"
+#include "Combat/MindMage.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/MindMath.h"
 #include "Data/MindData.h"
@@ -20,6 +21,8 @@ namespace
 	constexpr double ShoveDecay = 6.5;
 	/** Abaixo disto o herói está parado. */
 	constexpr double StopSpeed = 5.0;
+	/** Velocidade que sobra no chão enquanto canaliza uma magia. */
+	constexpr double ChannelMoveShare = 0.55;
 }
 
 UMindHeroMovement::UMindHeroMovement()
@@ -156,7 +159,7 @@ void UMindHeroMovement::CalcVelocity(float DeltaTime, float Friction, bool bFlui
 	const bool bGrounded = IsMovingOnGround();
 	const bool bMoving = WantsToMove() && HasControl();
 	const double Speed = IsCrouching() ? CrouchSpeed : bRunning ? RunSpeed : WalkSpeed;
-	const double Share = Hero().IsAttacking() ? AttackMoveShare : 1.0;
+	const double Share = Hero().IsAttacking() ? AttackMoveShare : bGrounded && Hero().Mage().IsChanneling() ? ChannelMoveShare : 1.0;
 	const FVector Want = bMoving ? WishDir * Speed * Share : FVector::ZeroVector;
 	double Rate = bMoving ? AccelResponse : BrakeResponse;
 	if (!bGrounded)
@@ -323,7 +326,7 @@ void UMindHeroMovement::AirHold()
 
 void UMindHeroMovement::TurnToVelocity(double Delta)
 {
-	if (Velocity.SizeSquared2D() > FMath::Square(25.0) && !Hero().IsAttacking() && !Hero().Guns().IsAiming() && WantsToMove() && HasControl())
+	if (Velocity.SizeSquared2D() > FMath::Square(25.0) && !Hero().IsAttacking() && !Hero().Combat().IsAiming() && WantsToMove() && HasControl())
 	{
 		const double Yaw = Hero().GetActorRotation().Yaw;
 		Hero().Face(Yaw + MindMath::Turn(Yaw, MindMath::YawOf(Velocity)) * MindMath::Ease(TurnResponse, Delta));
@@ -368,6 +371,61 @@ void UMindHeroMovement::EndDash()
 	Velocity = WantsToMove() ? DashDir * RunSpeed : FVector::ZeroVector;
 	Hero().GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	Hero().NotifyDashEnded();
+}
+
+FVector UMindHeroMovement::FindBlink(const FVector& Direction, double Reach) const
+{
+	constexpr double Stride = 40.0;
+	constexpr double Step = 70.0;
+	/** Mais de frente para a parede que isto, para. */
+	constexpr double Graze = 0.5;
+	constexpr double Slack = 0.5;
+	const UCapsuleComponent& Capsule = *Hero().GetCapsuleComponent();
+	const FCollisionShape Body = Capsule.GetCollisionShape();
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(MindBlink), false, CharacterOwner);
+	// a mesma colisão de quem anda, menos a dos inimigos
+	FCollisionResponseParams Response(Capsule.GetCollisionResponseToChannels());
+	Response.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+	/** Leva a cápsula por este caminho até encostar em algo. */
+	const auto Sweep = [&](FVector& At, const FVector& Way)
+	{
+		FHitResult Hit;
+		const bool bHit = GetWorld()->SweepSingleByChannel(Hit, At, At + Way, FQuat::Identity, Capsule.GetCollisionObjectType(), Body, Query, Response);
+		At += bHit ? Way.GetSafeNormal() * FMath::Max(0.0, Hit.Distance - Slack) : Way;
+		return Hit;
+	};
+	/** Desce até o chão, se houver um até esta distância. */
+	const auto Drop = [&](FVector& At, double Distance)
+	{
+		FVector Low = At;
+		At = Sweep(Low, FVector(0.0, 0.0, -Distance)).bBlockingHit ? Low : At;
+	};
+
+	FVector At = UpdatedComponent->GetComponentLocation();
+	bool bStopped = false;
+	for (double Left = Reach; Left > 0.0 && !bStopped; Left -= Stride)
+	{
+		const double Level = At.Z;
+		Sweep(At, FVector(0.0, 0.0, Step));
+		const FVector From = At;
+		const FVector Way = Direction * FMath::Min(Stride, Left);
+		FHitResult Wall = Sweep(At, Way);
+		if (Wall.bBlockingHit)
+		{
+			const FVector Normal = Wall.Normal.GetSafeNormal2D();
+			bStopped = Wall.bStartPenetrating || FVector::DotProduct(Direction, -Normal) > Graze;
+			if (!bStopped)
+			{
+				const FVector Rest = FVector::VectorPlaneProject(From + Way - At, Normal);
+				At += Normal * Slack;
+				bStopped = Sweep(At, Rest).bBlockingHit;
+			}
+		}
+		Sweep(At, FVector(0.0, 0.0, Level - At.Z));
+		Drop(At, Step);
+	}
+	Drop(At, 4000.0);
+	return At - FVector(0.0, 0.0, Body.GetCapsuleHalfHeight() + Slack);
 }
 
 // --- parede -------------------------------------------------------------------------------------

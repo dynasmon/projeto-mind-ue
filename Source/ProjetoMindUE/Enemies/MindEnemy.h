@@ -49,6 +49,8 @@ public:
 	void Wait(double Seconds) { Pause = FMath::Max(Pause, Seconds); }
 	/** Começa um ataque pelo nome, sem esperar a vez. */
 	void ForceAttack(FName Id);
+	/** Contorno de energia em volta do corpo, em cor linear; o canal A é a força. A fúria tem o dela e não o larga. */
+	void SetAura(const FLinearColor& Color);
 
 	// --- chamados pelo movimento ---
 	void Think(double Delta);
@@ -63,6 +65,8 @@ public:
 	bool HoldsTurn() const { return bHasTurn; }
 	/** Em fúria: mais rápido, mais forte e com menos aviso. */
 	bool IsAngry() const { return bAngry; }
+	/** Preso no lugar por uma magia. */
+	bool IsBound() const { return Bound > 0.0; }
 	/** Só para pancadas no chão, enquanto a arma não cai. */
 	TOptional<FMindWarning> GetWarning() const;
 	/** Quanto do aviso já passou, de 0 a 1; 1 depois que a arma cai. */
@@ -96,6 +100,8 @@ public:
 private:
 	void Go(EMindEnemyState Next);
 	void HandleStrike(const FMindBlow& Blow);
+	void HandlePull(const FVector& To, double Speed, double Delta);
+	void HandleBind(double Seconds);
 	void Die(const FMindBlow& Blow);
 	/** Entrega o corpo à física, na direção do golpe que o matou. */
 	void Collapse();
@@ -211,6 +217,8 @@ private:
 	double TurnAge = 0.0;
 
 	double Pause = 0.0;
+	/** Segundos que ainda fica preso no lugar. */
+	double Bound = 0.0;
 	double Poise = 0.0;
 	double PoiseTime = 0.0;
 	double EvadeWait = 0.0;
@@ -232,5 +240,6 @@ private:
 	double Flash = 0.0;
 	double Dissolve = 1.0;
 	double Eyes = 0.6;
-	double Aura = 0.0;
+	FLinearColor Aura = FLinearColor::Transparent;
+	FLinearColor AuraGoal = FLinearColor::Transparent;
 };

@@ -57,8 +57,9 @@ struct FMindWave
 enum class EMindSkill : uint8 { Launcher, Spin, Barrage, Wave, Special };
 
 /**
- * Combate do guerreiro: combo de três golpes com fila, iniciador depois da esquiva, quatro habilidades, pontos para o especial,
- * alvos e dano (scripts/combat/combat.gd e warrior.gd). As pistolas estão em UMindGuns e o especial em UMindRequiem.
+ * Combate do herói: combo com fila, iniciador depois da esquiva, quatro habilidades, pontos para o especial, alvos e dano
+ * (scripts/combat/combat.gd e warrior.gd). Do Guerreiro, as pistolas estão em UMindGuns e o especial em UMindRequiem;
+ * do Mago, as magias estão em UMindMage e o especial em UMindEclipse.
  * Som, efeitos e tremor respondem aos avisos; as regras não os conhecem.
  */
 UCLASS()
@@ -72,6 +73,9 @@ public:
 	/** Nome da habilidade nos dados: `s1`, `s2`, `s3` ou `sq`. */
 	static FName GetSkillId(EMindSkill Skill);
 
+	/** O botão secundário está preso: pistolas ou magia canalizada. Quem controla escreve. */
+	bool bTrigger = false;
+
 	// --- pedidos ---
 	void PressAttack();
 	void PressSkill(EMindSkill Skill);
@@ -80,7 +84,9 @@ public:
 	void Interrupt();
 	/** Para tudo e zera recargas, combo e pontos: recomeço de partida. */
 	void Halt();
-	/** Outra espada na mão: o golpe em curso se perde, as recargas ficam. */
+	/** A classe vai mudar: solta tudo o que estava em curso e zera as recargas; o combo e os pontos ficam. */
+	void Leave();
+	/** Outra arma na mão: o golpe em curso se perde, as recargas ficam. */
 	void HandleWeaponChanged();
 	void ClearCombo();
 
@@ -98,6 +104,8 @@ public:
 	/** Um golpe já saiu e ainda não acertou. */
 	bool IsSwinging() const { return Pending != nullptr; }
 	bool IsWeaponOut() const { return bWeaponOut; }
+	/** Com as pistolas erguidas ou canalizando uma magia. */
+	bool IsAiming() const;
 	bool IsInSpecial() const;
 	/** Logo depois da esquiva: o próximo golpe é o iniciador. */
 	bool IsStarterReady() const { return DashWindow > 0.0; }
@@ -107,6 +115,8 @@ public:
 	int32 GetCombo() const { return Combo; }
 	int32 GetBestCombo() const { return BestCombo; }
 	double GetCooldown(EMindSkill Skill) const { return Cooldowns[static_cast<int32>(Skill)]; }
+	/** A recarga inteira, na arma em uso. */
+	double GetCooldownTime(EMindSkill Skill) const;
 	/** Pontos para o especial, de 0 a `SpecialCost`. */
 	double GetPoints() const { return Points; }
 	bool IsSpecialFull() const;
@@ -119,6 +129,10 @@ public:
 	// --- dano ---
 	/** Acerta um alvo: combo, pontos, estilo e avisos. */
 	void Apply(UMindTarget& Target, const FMindBlow& Blow, FName Attack);
+	/** Golpe em arco à frente do herói. `Blow` sem ponto nem direção: são de cada alvo. Devolve quem foi atingido. */
+	TArray<UMindTarget*> Melee(double Reach, double ArcCos, const FMindBlow& Blow, FName Attack);
+	/** Dano em volta de um ponto do chão, menos em `Skip`. `bOutward` empurra para longe dele; senão, para a frente do herói. */
+	TArray<UMindTarget*> Blast(const FVector& At, double Radius, const FMindBlow& Blow, FName Attack, const TArray<TWeakObjectPtr<UMindTarget>>& Skip = {}, bool bOutward = true);
 	void AddPoints(double Amount);
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnAttack, const FMindAttack&);
@@ -146,8 +160,12 @@ private:
 	bool Spend(EMindSkill Skill);
 	/** Resolve o golpe que ainda não acertou. */
 	void Flush();
-	/** Golpe em arco à frente do herói. */
-	void Melee(const FMindAttack& Attack);
+	/** Esquece o golpe que ainda não acertou, a fila e o passo do combo. */
+	void Forget();
+	void LowerArms();
+	double GetComboReset() const;
+	/** Para onde o herói se vira ao golpear. */
+	double GetAttackYaw(const FMindAttack& Attack) const;
 	void AdvanceWaves(double Delta);
 	/** Golpes desfazem os orbes do xamã que estiverem no caminho. */
 	void CutHexes(const FVector& At, double Reach);

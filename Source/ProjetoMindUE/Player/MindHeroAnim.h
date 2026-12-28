@@ -51,6 +51,8 @@ public:
 	void PlayDeath();
 	/** Pose parada do especial: a arrancada antes de sumir, ou ajoelhado na volta. */
 	void PlayRequiem(bool bKneeling);
+	/** Especial do mago: sobe do chão ou, `bFloating`, paira lá em cima. */
+	void PlayLevitate(bool bFloating);
 	void Cancel();
 
 	bool IsAttacking() const { return Phase != EPhase::Free; }

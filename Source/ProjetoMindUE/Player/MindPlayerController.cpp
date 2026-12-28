@@ -244,5 +244,5 @@ void AMindPlayerController::Move(AMindHero& Hero)
 	Movement.WishDir = FRotator(0.0, Hero.View.Yaw, 0.0).RotateVector(FVector(Wish.Y, Wish.X, 0.0));
 	Movement.bWishRun = IsHeld(Actions[TEXT("Run")]);
 	Movement.bWishCrouch = IsHeld(Actions[TEXT("Crouch")]);
-	Hero.Guns().bTrigger = IsHeld(Actions[TEXT("Shoot")]);
+	Hero.Combat().bTrigger = IsHeld(Actions[TEXT("Shoot")]);
 }

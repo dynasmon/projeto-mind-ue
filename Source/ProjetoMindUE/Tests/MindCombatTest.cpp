@@ -19,9 +19,11 @@
 
 namespace
 {
-	int32 Damage(const FMindArena& Arena, double Base)
+	int32 Damage(const FMindArena& Arena, int32 Base)
 	{
-		return FMath::RoundToInt32(Base * Arena.Hero->GetWeapon().DamageMult);
+		FMindAttack Attack;
+		Attack.Damage = Base;
+		return Arena.Hero->GetWeapon().GetDamage(Attack);
 	}
 
 	FString Kinds(const FMindArena& Arena)
@@ -203,7 +205,7 @@ bool FMindTrailTest::RunTest(const FString&)
 			Hero.Equip(Id);
 			const auto Tip = [&]
 			{
-				const FTransform Blade = Hero.HandSword->GetComponentTransform();
+				const FTransform Blade = Hero.HandWeapon->GetComponentTransform();
 				return Blade.TransformPosition(FVector(0.0, 0.0, Hero.GetBladeReach()));
 			};
 

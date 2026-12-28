@@ -61,10 +61,18 @@ public:
 	/** Desconta a vida e avisa o dono. Sem efeito em quem já caiu. */
 	void Strike(const FMindBlow& Blow);
 	void Restore();
+	/** Arrasta o alvo para um ponto, enquanto for chamado. `Speed` em cm/s; os pesados sentem menos. */
+	void Pull(const FVector& To, double Speed, double Delta);
+	/** Prende o alvo no lugar por este tempo. */
+	void Bind(double Seconds);
 
 	/** Só um: o dono do corpo, que reage ao golpe. */
 	DECLARE_DELEGATE_OneParam(FOnStruck, const FMindBlow&);
 	FOnStruck OnStruck;
+	DECLARE_DELEGATE_ThreeParams(FOnPulled, const FVector&, double, double);
+	FOnPulled OnPulled;
+	DECLARE_DELEGATE_OneParam(FOnBound, double);
+	FOnBound OnBound;
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnTarget, UMindTarget&);
 	FOnTarget OnDied;

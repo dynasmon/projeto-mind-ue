@@ -1,6 +1,8 @@
 #include "Combat/MindCombat.h"
 
+#include "Combat/MindEclipse.h"
 #include "Combat/MindGuns.h"
+#include "Combat/MindMage.h"
 #include "Combat/MindRequiem.h"
 #include "Combat/MindTarget.h"
 #include "Core/MindMath.h"
@@ -27,6 +29,12 @@ namespace
 	/** A mira ajuda alvos a até 40 graus da câmera, um pouco além do alcance. */
 	constexpr double AssistCos = 0.77;
 	constexpr double AssistReach = 160.0;
+	/** O mago só se vira para uma magia que cai além disto; de perto, vale a ajuda de mira, pelo menos até este raio. */
+	constexpr double CastFar = 60.0;
+	constexpr double CastNear = 300.0;
+	/** Dano em volta de um ponto: até esta altura dele, com esta parte do corpo dentro do raio. */
+	constexpr double BlastHeight = 360.0;
+	constexpr double BlastBody = 0.75;
 	/** Folga entre o herói e o alvo no fim do avanço. */
 	constexpr double LungeGap = 75.0;
 	/** Raio da onda, e altura em que ela voa a partir dos pés. */
@@ -48,7 +56,22 @@ AMindHero& UMindCombat::Hero() const
 
 bool UMindCombat::IsInSpecial() const
 {
-	return Hero().Requiem().IsActive();
+	return Hero().Requiem().IsActive() || Hero().Eclipse().IsActive();
+}
+
+bool UMindCombat::IsAiming() const
+{
+	return Hero().Guns().IsAiming() || Hero().Mage().IsChanneling();
+}
+
+double UMindCombat::GetCooldownTime(EMindSkill Skill) const
+{
+	return Hero().IsMage() ? Hero().GetWeapon().Skills[static_cast<int32>(Skill)].Cooldown : MindData::Rules().Warrior.Skills[GetSkillId(Skill)];
+}
+
+double UMindCombat::GetComboReset() const
+{
+	return Hero().IsMage() ? MindData::Rules().Mage.ComboReset : MindData::Rules().Warrior.ComboReset;
 }
 
 double UMindCombat::GetStarterShare() const
@@ -78,7 +101,7 @@ void UMindCombat::PressAttack()
 	{
 		Starter();
 	}
-	else if (AttackTimer > MindData::Rules().Warrior.QueueThreshold)
+	else if (AttackTimer > (Hero().IsMage() ? MindData::Rules().Mage.QueueThreshold : MindData::Rules().Warrior.QueueThreshold))
 	{
 		bQueued = true;
 	}
@@ -100,6 +123,15 @@ void UMindCombat::PressSkill(EMindSkill Skill)
 		return;
 	}
 	const UMindWeaponData& Weapon = Hero().GetWeapon();
+	if (Hero().IsMage())
+	{
+		if (Spend(Skill))
+		{
+			Hero().Movement().EndDash();
+			Begin(Weapon.Skills[static_cast<int32>(Skill)]);
+		}
+		return;
+	}
 	if (Skill == EMindSkill::Barrage)
 	{
 		if (!Hero().HasPistols())
@@ -129,7 +161,7 @@ bool UMindCombat::Spend(EMindSkill Skill)
 		OnSkillDenied.Broadcast(Skill);
 		return false;
 	}
-	Cooldown = MindData::Rules().Warrior.Skills[GetSkillId(Skill)];
+	Cooldown = GetCooldownTime(Skill);
 	OnSkillUsed.Broadcast(Skill);
 	return true;
 }
@@ -144,8 +176,14 @@ void UMindCombat::UseSpecial()
 	Points = 0.0;
 	Hero().Movement().EndDash();
 	Interrupt();
-	AttackTimer = 0.0;
-	Hero().Requiem().Start();
+	if (Hero().IsMage())
+	{
+		Hero().Eclipse().Start();
+	}
+	else
+	{
+		Hero().Requiem().Start();
+	}
 }
 
 void UMindCombat::AddPoints(double Amount)
@@ -172,30 +210,55 @@ void UMindCombat::DrawWeapon(bool bOut)
 	}
 }
 
-void UMindCombat::HandleWeaponChanged()
+void UMindCombat::Forget()
 {
 	Pending = nullptr;
 	bQueued = false;
 	ComboStep = 0;
 }
 
-void UMindCombat::Interrupt()
+void UMindCombat::LowerArms()
 {
-	HandleWeaponChanged();
-	AttackTimer = 0.0;
 	Hero().Guns().Lower();
+	Hero().Mage().StopChannel();
 }
 
-void UMindCombat::Halt()
+void UMindCombat::HandleWeaponChanged()
+{
+	Forget();
+	if (Hero().IsMage())
+	{
+		// o foco seguinte começa guardado
+		Hero().Mage().StopChannel();
+		DrawWeapon(false);
+	}
+}
+
+void UMindCombat::Interrupt()
+{
+	Forget();
+	AttackTimer = 0.0;
+	LowerArms();
+}
+
+void UMindCombat::Leave()
 {
 	Hero().Requiem().Abort();
+	Hero().Eclipse().Abort();
 	Interrupt();
+	Hero().Mage().Halt();
+	Waves.Reset();
 	DashWindow = 0.0;
 	for (double& Cooldown : Cooldowns)
 	{
 		Cooldown = 0.0;
 	}
-	Waves.Reset();
+	DrawWeapon(false);
+}
+
+void UMindCombat::Halt()
+{
+	Leave();
 	ClearCombo();
 	BestCombo = 0;
 	Points = 0.0;
@@ -216,7 +279,7 @@ void UMindCombat::HandleDash()
 	Flush();
 	AttackTimer = 0.0;
 	bQueued = false;
-	Hero().Guns().Lower();
+	LowerArms();
 	DashWindow = DashWindowTime;
 }
 
@@ -236,9 +299,16 @@ void UMindCombat::Advance(double Delta)
 		Cooldown = FMath::Max(0.0, Cooldown - Delta);
 	}
 	AdvanceWaves(Delta);
-	if (IsInSpecial())
+	// as magias em curso continuam durante o especial (CORRECOES.md, nº 16)
+	Hero().Mage().Advance(Delta);
+	if (Hero().Requiem().IsActive())
 	{
 		Hero().Requiem().Advance(Delta);
+		return;
+	}
+	if (Hero().Eclipse().IsActive())
+	{
+		Hero().Eclipse().Advance(Delta);
 		return;
 	}
 	if (ComboTimer > 0.0)
@@ -278,6 +348,7 @@ void UMindCombat::Advance(double Delta)
 		}
 	}
 	Hero().Guns().Advance(Delta);
+	Hero().Mage().AdvanceChannel(Delta);
 	const UMindHeroAnim* Animator = Hero().Anim();
 	if (bWeaponOut && !IsBusy() && !(Animator && Animator->IsAttacking()))
 	{
@@ -299,7 +370,7 @@ float UMindCombat::GetAirGravityScale() const
 	{
 		return FMath::Lerp(0.30f, 1.0f, FMath::Clamp((Hero().Movement().AirHits - 4) / 4.0f, 0.0f, 1.0f));
 	}
-	return Hero().Guns().IsAiming() ? 0.55f : 1.0f;
+	return IsAiming() ? 0.55f : 1.0f;
 }
 
 // --- golpes -------------------------------------------------------------------------------------
@@ -309,11 +380,15 @@ void UMindCombat::Begin(const FMindAttack& Attack, bool bTurn)
 	Flush();
 	AMindHero& Owner = Hero();
 	const UMindWeaponData& Weapon = Owner.GetWeapon();
-	Owner.Guns().Lower();
+	LowerArms();
 	DrawWeapon(true);
+	if (Owner.IsMage())
+	{
+		Owner.Mage().Aim(Attack);
+	}
 	if (bTurn)
 	{
-		Owner.Face(Attack.ArcCos > -0.9 ? GetAssistedYaw(Weapon.AttackRange + Attack.RangeBonus + AssistReach) : Owner.View.Yaw);
+		Owner.Face(GetAttackYaw(Attack));
 	}
 	if (Attack.Lunge > 0.0f)
 	{
@@ -328,8 +403,27 @@ void UMindCombat::Begin(const FMindAttack& Attack, bool bTurn)
 	{
 		Animator->PlayAttack(Attack, PendingTime, Duration);
 	}
-	Owner.Trail->Begin(Attack.Color, Attack.TrailWidth, Weapon.BladeFrom, Owner.GetBladeReach(), PendingTime);
+	if (!Owner.IsMage())
+	{
+		Owner.Trail->Begin(Attack.Color, Attack.TrailWidth, Weapon.BladeFrom, Owner.GetBladeReach(), PendingTime);
+	}
 	OnAttackStarted.Broadcast(Attack);
+}
+
+double UMindCombat::GetAttackYaw(const FMindAttack& Attack) const
+{
+	const bool bAround = Attack.ArcCos <= -0.9f;
+	if (!Hero().IsMage())
+	{
+		return bAround ? Hero().View.Yaw : GetAssistedYaw(Hero().GetWeapon().AttackRange + Attack.RangeBonus + AssistReach);
+	}
+	if (bAround)
+	{
+		return Hero().GetActorRotation().Yaw;
+	}
+	// de frente para onde a magia vai cair
+	const FVector To = Hero().Mage().GetGoal() - Hero().GetFeet();
+	return Attack.Reach > 0.0f && To.Size2D() > CastFar ? MindMath::YawOf(To) : GetAssistedYaw(FMath::Max<double>(Attack.Radius, CastNear) + AssistReach);
 }
 
 void UMindCombat::ComboSlash()
@@ -337,7 +431,7 @@ void UMindCombat::ComboSlash()
 	const UMindWeaponData& Weapon = Hero().GetWeapon();
 	Begin(Weapon.Combo[ComboStep % Weapon.Combo.Num()]);
 	ComboStep = (ComboStep + 1) % Weapon.Combo.Num();
-	ComboReset = MindData::Rules().Warrior.ComboReset + Weapon.ComboGrace;
+	ComboReset = GetComboReset() + Weapon.ComboGrace;
 }
 
 void UMindCombat::Starter()
@@ -346,8 +440,11 @@ void UMindCombat::Starter()
 	Hero().Movement().EndDash();
 	Begin(Hero().GetWeapon().Starter.GetValue());
 	ComboStep = 1;
-	ComboReset = MindData::Rules().Warrior.ComboReset;
-	Hero().OnAfterimage.Broadcast();
+	ComboReset = GetComboReset();
+	if (!Hero().IsMage())
+	{
+		Hero().OnAfterimage.Broadcast();
+	}
 }
 
 void UMindCombat::Flush()
@@ -360,22 +457,26 @@ void UMindCombat::Flush()
 	Pending = nullptr;
 	OnAttackImpact.Broadcast(Attack);
 	const UMindWeaponData& Weapon = Hero().GetWeapon();
-	if (Weapon.Wave.IsSet() && &Attack == &Weapon.Wave.GetValue())
+	if (Hero().IsMage())
+	{
+		Hero().Mage().Release(Attack);
+	}
+	else if (Weapon.Wave.IsSet() && &Attack == &Weapon.Wave.GetValue())
 	{
 		Waves.Add({ ++WaveCount, Hero().GetFeet() + FVector(0.0, 0.0, WaveHeight), Hero().GetActorForwardVector(), &Attack });
 	}
 	else
 	{
-		Melee(Attack);
+		const double Reach = (Attack.bUseDashRange ? Weapon.DashRange : Weapon.AttackRange) + Attack.RangeBonus;
+		Melee(Reach, Attack.ArcCos, { Weapon.GetDamage(Attack), Attack.Kind, Attack.Lift }, Attack.Id);
 	}
 }
 
-void UMindCombat::Melee(const FMindAttack& Attack)
+TArray<UMindTarget*> UMindCombat::Melee(double Reach, double ArcCos, const FMindBlow& Blow, FName Attack)
 {
-	const UMindWeaponData& Weapon = Hero().GetWeapon();
-	const double Reach = (Attack.bUseDashRange ? Weapon.DashRange : Weapon.AttackRange) + Attack.RangeBonus;
 	const FVector Feet = Hero().GetFeet();
 	const FVector Forward = Hero().GetActorForwardVector();
+	TArray<UMindTarget*> Struck;
 	CutHexes(Hero().GetChest() + Forward * Reach * 0.5, Reach * 0.65);
 	for (UMindTarget* Target : UMindTargets::Alive(*GetWorld()))
 	{
@@ -386,11 +487,32 @@ void UMindCombat::Melee(const FMindAttack& Attack)
 			continue;
 		}
 		const FVector Direction = To.GetSafeNormal2D();
-		if (Attack.ArcCos <= -0.99 || Distance < PointBlank || FVector::DotProduct(Direction, Forward) >= Attack.ArcCos)
+		if (ArcCos <= -0.99 || Distance < PointBlank || FVector::DotProduct(Direction, Forward) >= ArcCos)
 		{
-			Apply(*Target, { FMath::RoundToInt32(Attack.Damage * Weapon.DamageMult), Attack.Kind, Attack.Lift, Target->GetHitPoint(Hero().GetChest()), Direction }, Attack.Id);
+			Apply(*Target, { Blow.Damage, Blow.Kind, Blow.Lift, Target->GetHitPoint(Hero().GetChest()), Direction }, Attack);
+			Struck.Add(Target);
 		}
 	}
+	return Struck;
+}
+
+TArray<UMindTarget*> UMindCombat::Blast(const FVector& At, double Radius, const FMindBlow& Blow, FName Attack, const TArray<TWeakObjectPtr<UMindTarget>>& Skip, bool bOutward)
+{
+	const FVector Middle = At + FVector(0.0, 0.0, 100.0);
+	TArray<UMindTarget*> Struck;
+	CutHexes(Middle, Radius);
+	for (UMindTarget* Target : UMindTargets::Alive(*GetWorld()))
+	{
+		const FVector To = Target->GetFeet() - At;
+		if (Skip.Contains(Target) || To.Size2D() > Radius + Target->Shape.Radius * BlastBody || FMath::Abs(To.Z + Target->Height) > BlastHeight)
+		{
+			continue;
+		}
+		const FVector Direction = bOutward && To.Size2D() > 15.0 ? To.GetSafeNormal2D() : Hero().GetActorForwardVector();
+		Apply(*Target, { Blow.Damage, Blow.Kind, Blow.Lift, Target->GetHitPoint(Middle), Direction }, Attack);
+		Struck.Add(Target);
+	}
+	return Struck;
 }
 
 void UMindCombat::AdvanceWaves(double Delta)
@@ -450,6 +572,7 @@ void UMindCombat::Apply(UMindTarget& Target, const FMindBlow& Blow, FName Attack
 	ComboTimer = Rules.ComboWindow;
 	OnComboChanged.Broadcast(Combo);
 	AddPoints(Blow.Damage * Rules.PointsPerDamage * (1.0 + 0.10 * Score.GetRank()));
+	Hero().Mage().HandleHit(Blow.Damage);
 
 	Hit.Target = &Target;
 	Hit.Damage = Blow.Damage;

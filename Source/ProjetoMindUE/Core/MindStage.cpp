@@ -12,7 +12,7 @@ void UMindStage::Punch(double Force, const FLinearColor& Color)
 void UMindStage::Reset()
 {
 	EnemyTime = 1.0;
-	Noir = Cine = Hit = Speed = Shatter = 0.0;
+	Noir = Cine = Dusk = Hit = Speed = Shatter = 0.0;
 }
 
 void UMindStage::Tick(float DeltaTime)

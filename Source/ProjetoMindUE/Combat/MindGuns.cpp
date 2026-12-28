@@ -51,7 +51,7 @@ void UMindGuns::Advance(double Delta)
 	Pose = FMath::Max(0.0, Pose - Delta);
 	const UMindCombat& Combat = Hero().Combat();
 	// com o gatilho preso, a espada termina de descer antes de as pistolas voltarem
-	if (bTrigger && BarrageLeft <= 0 && Hero().bControlEnabled && !Hero().IsStunned() && Cooldown <= 0.0 && !Combat.IsSwinging())
+	if (Combat.bTrigger && BarrageLeft <= 0 && Hero().bControlEnabled && !Hero().IsStunned() && Cooldown <= 0.0 && !Combat.IsSwinging())
 	{
 		Fire(Pistol);
 	}

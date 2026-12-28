@@ -43,6 +43,11 @@ public:
 	void ClearPushes();
 	/** Sustentação de um golpe no ar. Os quatro primeiros seguram; depois cada um segura menos, até o corpo cair. */
 	void AirHold();
+	/**
+	 * Até onde o corpo inteiro chega naquela direção, sem entrar em nada: sobe e desce degraus, passa por cima do que é baixo,
+	 * segue a parede em que raspa e para na que está de frente. Devolve os pés, já no chão (CORRECOES.md, nº 22).
+	 */
+	FVector FindBlink(const FVector& Direction, double Reach) const;
 	/** Quem morre não se segura na parede. */
 	void DropFromWall();
 	/** Recomeço de partida: nada da anterior passa adiante. */

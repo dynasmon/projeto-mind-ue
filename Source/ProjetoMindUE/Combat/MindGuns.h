@@ -13,9 +13,6 @@ class PROJETOMINDUE_API UMindGuns : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	/** O gatilho está preso. Quem controla escreve. */
-	bool bTrigger = false;
-
 	/** Seis tiros seguidos. */
 	void StartBarrage();
 	/** Baixa os braços e esquece a Rajada. */

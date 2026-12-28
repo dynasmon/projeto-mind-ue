@@ -20,7 +20,7 @@ public:
 	/** Linhas de velocidade da esquiva. */
 	void Rush() { Speed = 1.0; }
 	/** A tela trinca e cai em cacos. */
-	void Break() { Shatter = 1.0; }
+	void Break(double Strength = 1.0) { Shatter = Strength; }
 	/** Nada da partida anterior passa adiante. */
 	void Reset();
 
@@ -30,6 +30,8 @@ public:
 	double Noir = 0.0;
 	/** De 0 a 1: a câmera sobe, se afasta e gira devagar. */
 	double Cine = 0.0;
+	/** De 0 a 1: o céu e a lua se apagam. */
+	double Dusk = 0.0;
 
 	/** Golpe, esquiva, preto e branco e trinca, na ordem do material da tela. */
 	FVector4 GetScreen() const { return FVector4(Hit * Hit, Speed, Noir, Shatter); }
