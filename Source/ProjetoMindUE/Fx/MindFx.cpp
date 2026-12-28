@@ -190,7 +190,9 @@ void UMindFx::Sprite(const FMindSprite& Sprite)
 
 void UMindFx::Shock(const FMindShock& Shock)
 {
-	Place(TEXT("mesh_quad"), Paint(TEXT("shock")), FTransform(Shock.At), { Shock.Color, FVector4f(Now(), Shock.Time, 0.0f, 1.0f), FVector4f(Shock.Radius, Shock.Force, Shock.bPure, Shock.bFlat) }, Shock.Time);
+	// rente ao chão, o relevo das pedras cobriria o anel deitado
+	const FVector At = Shock.At + FVector(0.0, 0.0, Shock.bFlat ? 10.0 : 0.0);
+	Place(TEXT("mesh_quad"), Paint(TEXT("shock")), FTransform(At), { Shock.Color, FVector4f(Now(), Shock.Time, 0.0f, 1.0f), FVector4f(Shock.Radius, Shock.Force, Shock.bPure, Shock.bFlat) }, Shock.Time);
 }
 
 void UMindFx::Crescent(const FVector& At, double Yaw, double Tilt, double Radius, const FLinearColor& Color, double Time)

@@ -53,14 +53,15 @@ float3 MindBoltOffset(Texture2D Noise, SamplerState NoiseSampler, float2 Uv, flo
 	return At + Side * (Uv.x - 0.5) * 2.0 * Wide - WorldPosition;
 }
 
-float3 MindBolt(float2 Uv, float4 Tint, float Time, float4 Clock, float4 Shape, float Energy)
+/** `Distance`: até a câmera. Colado nela o raio se apaga: a gaiola gira em volta do herói e taparia a luta. */
+float3 MindBolt(float2 Uv, float Distance, float4 Tint, float Time, float4 Clock, float4 Shape, float Energy)
 {
 	const float K = MindProgress(Clock, Time);
 	const float X = abs(Uv.x - 0.5) * 2.0;
 	const float Core = smoothstep(0.17, 0.05, X);
 	const float Halo = exp(-X * X * 7.0) * 0.42 * smoothstep(1.0, 0.7, X);
 	const float Flicker = 0.7 + 0.3 * step(0.35, frac(sin(floor(Time * 24.0) * 12.9898 + Clock.z * 7.0) * 43758.5453));
-	return lerp(Tint.rgb, 1.0, Core * 0.85 * (1.0 - Shape.z)) * Energy * lerp(0.55, 1.6, Core) * lerp(1.0, 0.34, Shape.z) * saturate(Core + Halo) * Shape.w * (1.0 - K * K) * Flicker;
+	return lerp(Tint.rgb, 1.0, Core * 0.85 * (1.0 - Shape.z)) * Energy * lerp(0.55, 1.6, Core) * lerp(1.0, 0.34, Shape.z) * saturate(Core + Halo) * Shape.w * (1.0 - K * K) * Flicker * saturate((Distance - 150.0) / 250.0);
 }
 
 /** ribbon.gdshader: cauda de um projétil. `Uv.x`: 0 na cauda, 1 na ponta. */

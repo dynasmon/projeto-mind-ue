@@ -214,10 +214,10 @@ def onda():
                  code="const float2 P = (Uv - 0.5) * 2.0;\nreturn float2(atan2(P.y, P.x) / MindTau * 3.0, length(P) * 0.6 - MindProgress(Clock, Time));")
     eixos = g.no("Custom", {"WorldPosition": g.posicao(), "Uv": uv}, description="Eixos do quadrado no mundo", output_type=("tipo", 3), inputs=("entradas", ("WorldPosition", "Uv")), additional_outputs=("saidas", (("AxisY", 3),)),
                  code="const float3 Px = ddx(WorldPosition), Py = ddy(WorldPosition);\nconst float2 Ux = ddx(Uv), Uy = ddy(Uv);\nconst float Area = Ux.x * Uy.y - Ux.y * Uy.x;\nAxisY = normalize((Py * Ux.x - Px * Uy.x) * sign(Area) + 1e-6);\nreturn normalize((Px * Uy.y - Py * Ux.y) * sign(Area) + 1e-6);")
-    s = g.codigo("MindFx.ush", "MindShock", 3, {"Uv": uv, "Noise": g.amostra("noise_tex", ruido)["R"], "AxisX": eixos["return"], "AxisY": eixos["AxisY"], **d}, {"Bend": 2, "Opacity": 1})
+    s = g.codigo("MindFx.ush", "MindShock", 3, {"Uv": uv, "Noise": g.amostra("noise_tex", ruido)["R"], "AxisX": eixos["return"], "AxisY": eixos["AxisY"], **d}, {"Bend": 2, "Opacity": 1, "Shade": 1})
     fundo = lambda vezes, canal: g.canais(g.no("SceneColor", {"OffsetFraction": g.no("Multiply", {"A": s["Bend"], "B": g.valor(-vezes)})}, input_mode=unreal.MaterialSceneAttributeInputMode.OFFSET_FRACTION), canal)
-    cor = g.no("Custom", {"R": fundo(0.8, "r"), "G": fundo(1.0, "g"), "B": fundo(1.25, "b"), "Glow": s["return"], "Opacity": s["Opacity"]}, description="Fundo desviado", output_type=("tipo", 3), inputs=("entradas", ("R", "G", "B", "Glow", "Opacity")),
-               code="return (float3(R, G, B) + Glow) * Opacity;")
+    cor = g.no("Custom", {"R": fundo(0.8, "r"), "G": fundo(1.0, "g"), "B": fundo(1.25, "b"), "Shade": s["Shade"], "Glow": s["return"], "Opacity": s["Opacity"]}, description="Fundo desviado", output_type=("tipo", 3), inputs=("entradas", ("R", "G", "B", "Shade", "Glow", "Opacity")),
+               code="return (float3(R, G, B) * Shade + Glow) * Opacity;")
     g.veu(cor, s["Opacity"])
     return g
 
@@ -261,7 +261,7 @@ def raio():
     g = _somado("M_Bolt", RUIDO)
     d, uv = _dados(g), g.uv()
     g.liga(g.codigo("MindSpell.ush", "MindBoltOffset", 3, {"Noise": g.imagem("noise_tex"), "Uv": uv, "WorldPosition": _parado(g), "Pivot": g.pivo(), "CameraPosition": _camera(g), "Time": d["Time"], "Clock": d["Clock"], "Shape": d["Shape"], "Reach": _alcance(g)})["return"], "WORLD_POSITION_OFFSET")
-    g.aceso(g.codigo("MindSpell.ush", "MindBolt", 3, {"Uv": uv, **d, "Energy": g.ajuste("Energy", 6.0)}))
+    g.aceso(g.codigo("MindSpell.ush", "MindBolt", 3, {"Uv": uv, "Distance": g.no("PixelDepth"), **d, "Energy": g.ajuste("Energy", 6.0)}))
     return g
 
 

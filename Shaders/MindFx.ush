@@ -343,10 +343,11 @@ float3 MindGhost(float3 Normal, float3 ToCamera, float NoiseWide, float NoiseFin
 	return lerp(Tint.rgb * (F * 1.1 + Veil), F, 0.18 * F) * Energy * Keep * Life;
 }
 
-/** shock.gdshader: quanto o anel desvia o que está atrás, em fração da tela, e a luz do fio dele. `Shape`: raio, força, pureza da cor e 1 para deitado. */
-float3 MindShock(float2 Uv, float Noise, float3 AxisX, float3 AxisY, float4 Tint, float Time, float4 Clock, float4 Shape, out float2 Bend, out float Opacity)
+/** shock.gdshader: quanto o anel desvia o que está atrás, em fração da tela, e a luz do fio dele. `Shape`: raio, força, pureza da cor e 1 para deitado. `Shade` escurece o que se vê por ele. */
+float3 MindShock(float2 Uv, float Noise, float3 AxisX, float3 AxisY, float4 Tint, float Time, float4 Clock, float4 Shape, out float2 Bend, out float Opacity, out float Shade)
 {
-	const float K = 1.0 - pow(1.0 - MindProgress(Clock, Time), 2.2);
+	const float Left = 1.0 - MindProgress(Clock, Time);
+	const float K = 1.0 - pow(Left, 2.2);
 	const float2 P = (Uv - 0.5) * 2.0;
 	const float R = length(P);
 	const float Radius = K * 0.94;
@@ -360,6 +361,8 @@ float3 MindShock(float2 Uv, float Noise, float3 AxisX, float3 AxisY, float4 Tint
 	const float Thin = (R - Radius - Width * 0.35) / (Width * 0.22);
 	const float Edge = exp(-Thin * Thin);
 	Opacity = saturate(Band * 2.2) * (R < 1.0 && Band * Fade > 0.004 ? 1.0 : 0.0);
+	// deitado, também tira o reflexo do chão molhado: só com a luz, ele some sobre pedra clara
+	Shade = lerp(1.0, 0.25, Shape.w * saturate(Band * 2.0) * saturate(Left * 5.0));
 	return lerp(Tint.rgb, 1.0, Edge * 0.5 * (1.0 - Shape.z)) * (Edge * lerp(1.9, 0.9, Shape.z) + Band * 0.35 * Noise) * Fade * Tint.a;
 }
 
