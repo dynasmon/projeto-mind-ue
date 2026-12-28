@@ -3,6 +3,8 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/LightComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/MindStage.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Engine/DirectionalLight.h"
@@ -10,6 +12,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 
@@ -23,6 +26,8 @@ namespace
 	/** Ondas guardadas ao mesmo tempo em MPC_World. */
 	constexpr int32 MaxRipples = 8;
 	constexpr double FirstBolt = 9.0;
+	/** Parâmetro de M_Sky que multiplica só o céu visto, e não a luz que vem dele. */
+	const FName DomeName = TEXT("ThroughFog");
 }
 
 FVector UMindWeather::GetWind(const UWorld* World, const FVector& At)
@@ -67,6 +72,11 @@ void UMindWeather::FindLights()
 		{
 			Flames.Add({ Light, Light->Intensity });
 		}
+		if (Actor->ActorHasTag(TEXT("Ambiente/Ceu")))
+		{
+			Dome = Actor->FindComponentByClass<UStaticMeshComponent>()->CreateDynamicMaterialInstance(0);
+			Dome->GetScalarParameterValue(DomeName, DomeForce);
+		}
 	}
 }
 
@@ -92,17 +102,21 @@ void UMindWeather::Strike()
 	OnStruck.Broadcast(FMath::FRandRange(0.5, 1.8));
 }
 
-void UMindWeather::ShowFlash()
+void UMindWeather::ShowSky()
 {
 	Send(TEXT("Flash"), Bolt);
 	if (Moon.Light.IsValid())
 	{
-		Moon.Light->SetIntensity(Moon.Intensity * (1.0 + 2.2 * Bolt));
+		Moon.Light->SetIntensity(Moon.Intensity * (1.0 + 2.2 * Bolt) * (1.0 - 0.80 * Dusk));
 	}
 	if (Sky)
 	{
-		// clareia também os reflexos do chão molhado
-		Sky->SetIntensity(1.0 + 1.7 * Bolt);
+		// muda também os reflexos do chão molhado
+		Sky->SetIntensity((1.0 + 1.7 * Bolt) * (1.0 - 0.55 * Dusk));
+	}
+	if (Dome)
+	{
+		Dome->SetScalarParameterValue(DomeName, DomeForce * (1.0 - 0.70 * Dusk));
 	}
 }
 
@@ -151,7 +165,12 @@ void UMindWeather::Tick(float DeltaTime)
 	{
 		// um único pulso com cauda, sem piscar: segurança para quem é sensível à luz
 		Bolt = FMath::Max(0.0, Bolt - DeltaTime * (2.6 + Bolt * 2.0));
-		ShowFlash();
+		ShowSky();
+	}
+	if (const double Wanted = UMindStage::Get(*GetWorld()).Dusk; Wanted != Dusk)
+	{
+		Dusk = Wanted;
+		ShowSky();
 	}
 }
 

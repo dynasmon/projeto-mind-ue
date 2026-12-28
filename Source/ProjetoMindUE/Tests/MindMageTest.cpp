@@ -9,12 +9,14 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MindMath.h"
+#include "Core/MindPresentation.h"
 #include "Core/MindStage.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
 #include "Data/MindWeaponData.h"
 #include "Enemies/MindEnemy.h"
 #include "Engine/World.h"
+#include "Fx/MindFx.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Horde/MindHorde.h"
 #include "Player/MindHero.h"
@@ -763,6 +765,75 @@ bool FMindEclipseTest::RunTest(const FString&)
 			Arena.Check(Hero.GetFeet().Z > 50.0, TEXT("e o herói volta a obedecer"));
 		}
 	}
+	return true;
+}
+
+/** Nenhuma magia deixa luz, selo ou corpo aceso: nem no fim, nem interrompida. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindMageFxTest, "ProjetoMind.Mago.Efeitos", MindGameTestFlags)
+bool FMindMageFxTest::RunTest(const FString&)
+{
+	// o que some sozinho, como o sangue no chão, já se foi muito antes disto; o resto está aceso para sempre
+	constexpr double Forever = 120.0;
+	FMindArena Arena(*this, 30.0, false);
+	AMindHero& Hero = *Arena.Hero;
+	UMindFx& Fx = *Arena.World().GetSubsystem<UMindFx>();
+	Arena.World().GetSubsystem<UMindPresentation>()->Follow(Hero);
+	UMindTarget& Target = AddStatue(Arena, FVector(0.0, -300.0, 0.0)).GetTarget();
+	const auto Begin = [&](FName Focus)
+	{
+		Arena.Reset(StartFeet);
+		Hero.Equip(Focus);
+		Hero.Combat().AddPoints(1000.0);
+		LookAt(Hero, Target.GetCenter());
+	};
+	const auto IsOver = [&] { return Hero.Mage().GetLive().IsEmpty() && !Hero.Combat().IsInSpecial() && !Hero.Combat().IsBusy(); };
+	const auto CheckDark = [&](const FString& What)
+	{
+		Arena.Run(0.2);
+		const int32 Left = Fx.CountActive(Forever);
+		Arena.Check(Left == 0, What, FString::Printf(TEXT("%d peças acesas"), Left));
+	};
+	int32 Most = 0;
+	for (const FName Focus : FocusIds)
+	{
+		const FString Name = Focus.ToString();
+		for (const EMindSkill Skill : { EMindSkill::Launcher, EMindSkill::Spin, EMindSkill::Barrage, EMindSkill::Wave, EMindSkill::Special })
+		{
+			const FString Which = FString::Printf(TEXT("%s, botão %d: "), *Name, static_cast<int32>(Skill));
+			Begin(Focus);
+			Hero.Combat().PressSkill(Skill);
+			Arena.Run(0.6);
+			Arena.Check(Fx.CountActive() > 0, Which + TEXT("a magia aparece"));
+			Most = FMath::Max(Most, Fx.CountActive(Forever));
+			Arena.RunUntil(IsOver, 12.0);
+			CheckDark(Which + TEXT("no fim não sobra nada aceso"));
+
+			// recomeço, troca de foco ou de classe no meio dela
+			Begin(Focus);
+			Hero.Combat().PressSkill(Skill);
+			Arena.Run(Skill == EMindSkill::Special ? 2.2 : 0.6);
+			Skill == EMindSkill::Special ? Hero.SetHeroClass(EMindHeroClass::Warrior) : Hero.Revive();
+			CheckDark(Which + TEXT("interrompida também não"));
+			Hero.SetHeroClass(EMindHeroClass::Mage);
+		}
+		Begin(Focus);
+		Hero.Combat().bTrigger = true;
+		Arena.Run(1.0);
+		Arena.Check(Fx.CountActive() > 0, Name + TEXT(": a magia de segurar aparece"));
+		Hero.Combat().bTrigger = false;
+		Arena.RunUntil(IsOver, 12.0);
+		CheckDark(Name + TEXT(": e apaga quando se solta o botão"));
+
+		Begin(Focus);
+		for (int32 Click = 0; Click < 16; ++Click)
+		{
+			Hero.Combat().PressAttack();
+			Arena.Run(0.15);
+		}
+		Arena.RunUntil(IsOver, 12.0);
+		CheckDark(Name + TEXT(": o combo não deixa nada aceso"));
+	}
+	Arena.Check(Most > 4, TEXT("o teste enxerga as peças que esperam ser soltas"), FString::FromInt(Most));
 	return true;
 }
 

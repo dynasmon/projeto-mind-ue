@@ -4,6 +4,7 @@
 #include "MindWeather.generated.h"
 
 class ULightComponent;
+class UMaterialInstanceDynamic;
 class UMaterialParameterCollectionInstance;
 class USkyLightComponent;
 
@@ -53,7 +54,8 @@ private:
 
 	void MoveRain(double Delta);
 	void Flicker();
-	void ShowFlash();
+	/** O relâmpago clareia a praça e a Missa do Eclipse a apaga. */
+	void ShowSky();
 	void Send(FName Name, double Value);
 
 	UPROPERTY(Transient)
@@ -62,11 +64,18 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USkyLightComponent> Sky;
 
+	/** O que se vê do céu, com a força que ele tem numa noite normal. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Dome;
+	float DomeForce = 1.0f;
+
 	FLamp Moon;
 	TArray<FLamp> Flames;
 	/** Caminho que a chuva já fez, em cm. */
 	FVector Drift = FVector::ZeroVector;
 	double Bolt = 0.0;
+	/** Quanto o céu já se apagou (UMindStage::Dusk). */
+	double Dusk = 0.0;
 	double NextBolt = 9.0;
 	int32 NextRipple = 0;
 };

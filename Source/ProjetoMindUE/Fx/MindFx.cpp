@@ -321,7 +321,7 @@ void UMindFx::Hand(const FVector& At, double Yaw, const FLinearColor& Color, dou
 
 // --- luzes --------------------------------------------------------------------------------------
 
-FMindFxHandle UMindFx::Light(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Time)
+FMindFxHandle UMindFx::Light(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Time, double Fog)
 {
 	FLamp* Free = Lamps.FindByPredicate([&](const FLamp& Lamp) { return Lamp.Until <= Now() && Lamp.Light.IsValid(); });
 	if (!Free && Lamps.Num() >= MaxLamps)
@@ -334,7 +334,6 @@ FMindFxHandle UMindFx::Light(const FVector& At, const FLinearColor& Color, doubl
 		UPointLightComponent* Bulb = Attach<UPointLightComponent>(GetHolder());
 		Bulb->CastShadows = false;
 		Bulb->IntensityUnits = ELightUnits::Candelas;
-		Bulb->VolumetricScatteringIntensity = 0.6f;
 		Bulb->bAffectReflection = false;
 		Bulb->RegisterComponent();
 		Free = &Lamps.AddDefaulted_GetRef();
@@ -348,6 +347,7 @@ FMindFxHandle UMindFx::Light(const FVector& At, const FLinearColor& Color, doubl
 	Free->Light->SetWorldLocation(At);
 	Free->Light->SetLightColor(Color);
 	Free->Light->SetAttenuationRadius(Range);
+	Free->Light->SetVolumetricScatteringIntensity(Fog);
 	Free->Light->SetIntensity(Free->Peak);
 	Free->Light->SetVisibility(true);
 	return Give(Lamps, *Free, EPool::Lamp);
@@ -358,9 +358,9 @@ void UMindFx::Flash(const FVector& At, const FLinearColor& Color, double Energy,
 	Light(At, Color, Energy, Range, Time);
 }
 
-FMindFxHandle UMindFx::HoldLamp(const FVector& At, const FLinearColor& Color, double Energy, double Range)
+FMindFxHandle UMindFx::HoldLamp(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Fog)
 {
-	return Light(At, Color, Energy, Range, 0.0);
+	return Light(At, Color, Energy, Range, 0.0, Fog);
 }
 
 // --- chão ---------------------------------------------------------------------------------------
@@ -785,9 +785,9 @@ void UMindFx::Tick(float DeltaTime)
 	}
 }
 
-int32 UMindFx::CountActive() const
+int32 UMindFx::CountActive(double Ahead) const
 {
-	const double Time = Now();
+	const double Time = Now() + Ahead;
 	const auto Count = [Time](const auto& Pool) { return static_cast<int32>(Algo::CountIf(Pool, [Time](const auto& Entry) { return Entry.Until > Time; })); };
 	return Count(Pieces) + Count(Swarms) + Count(Lamps) + Count(Stains) + Count(Tails) + Count(Ghosts);
 }

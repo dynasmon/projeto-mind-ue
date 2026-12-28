@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Fx/MindMageView.h"
+#include "Fx/MindEclipseView.h"
 #include "Fx/MindRequiemView.h"
 #include "Fx/MindSpellView.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -89,6 +90,7 @@ private:
 	FMindSpellView Spells;
 	FMindMageView Magic;
 	FMindRequiemView Requiem;
+	FMindEclipseView Eclipse;
 
 	/** Ponta da lâmina no quadro anterior. */
 	FVector LastTip = FVector::ZeroVector;

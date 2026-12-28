@@ -112,6 +112,8 @@ class PROJETOMINDUE_API UMindFx : public UTickableWorldSubsystem
 {
 	GENERATED_BODY()
 
+	static constexpr double LampFog = 0.6;
+
 public:
 	// --- somem sozinhas ---
 
@@ -147,7 +149,8 @@ public:
 
 	/** Jato que não para. As partículas ficam para trás quando a fonte anda. */
 	FMindFxHandle Stream(FName Key, const FVector& At, const FLinearColor& Tint, double Amount, double Reach = 0.0);
-	FMindFxHandle HoldLamp(const FVector& At, const FLinearColor& Color, double Energy, double Range);
+	/** `Fog`: quanto ela acende a neblina em volta. */
+	FMindFxHandle HoldLamp(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Fog = LampFog);
 	/** Malha com um material dos efeitos: `mesh_skull` com `skull`, `mesh_ball` com `orb`, `mesh_moon` com `body_moon`. */
 	FMindFxHandle HoldMesh(FName Mesh, FName Material, const FTransform& At, const FLinearColor& Color, const FVector4f& Shape = FVector4f(ForceInitToZero));
 	/** Arco de energia que voa. Depois de `Stay` segundos, some em `Fade`. */
@@ -190,8 +193,8 @@ public:
 	virtual TStatId GetStatId() const override;
 	virtual bool DoesSupportWorldType(const EWorldType::Type Type) const override { return Type == EWorldType::Game || Type == EWorldType::PIE; }
 
-	/** Peças em uso agora, para medir. */
-	int32 CountActive() const;
+	/** Peças em uso, para medir. `Ahead`: só as que ainda estarão acesas daqui a tantos segundos. */
+	int32 CountActive(double Ahead = 0.0) const;
 	/** Altura do chão embaixo do ponto; muito abaixo dele se não houver. */
 	double GetFloor(const FVector& At) const;
 
@@ -255,7 +258,7 @@ private:
 	/** Uma malha livre, já no lugar, com cor, relógio e forma. */
 	FMindFxHandle Place(FName Mesh, UMaterialInterface* Material, const FTransform& At, const FLook& Look, double Seconds);
 	FMindFxHandle Group(FName Mesh, FName Material, TArrayView<const FMindCopy> Copies, const FLook& Look, double Seconds);
-	FMindFxHandle Light(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Time);
+	FMindFxHandle Light(const FVector& At, const FLinearColor& Color, double Energy, double Range, double Time, double Fog = LampFog);
 	/** Um decalque livre, no chão, com o material de mancha ou o de selo. */
 	FStain& Stamp(bool bSigil, const FVector& At, double Radius, double Seconds);
 	FStain& Seal(const FMindSigil& Sigil);

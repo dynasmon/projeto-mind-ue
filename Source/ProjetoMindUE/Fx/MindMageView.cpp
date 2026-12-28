@@ -36,7 +36,7 @@ namespace
 	FQuat Turned(const FVector& Axis, double Angle) { return FQuat(Axis, Angle); }
 	/** Chega depressa e assenta: de 0 a 1 em `Whole` segundos. */
 	double Settle(double Time, double Whole, double Power) { return 1.0 - FMath::Pow(1.0 - FMath::Clamp(Time / Whole, 0.0, 1.0), Power); }
-	/** Seis segundos depois de `Every`, outra vez: verdadeiro de tantos em tantos segundos. */
+	/** Verdadeiro a cada `Every` segundos; quem chama desconta o tempo de `Clock`. */
 	bool Beats(double& Clock, double Every)
 	{
 		if (Clock > 0.0)

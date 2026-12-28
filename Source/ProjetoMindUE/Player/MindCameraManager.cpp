@@ -11,6 +11,7 @@
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
 #include "Data/MindUnits.h"
+#include "Data/MindWeaponData.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -133,6 +134,9 @@ void AMindCameraManager::UpdateScreen(FMinimalViewInfo& View)
 	}
 	Screen->SetVectorParameterValue(TEXT("Force"), FLinearColor(Force.X, Force.Y, Force.Z, Force.W));
 	Screen->SetVectorParameterValue(TEXT("HitColor"), Stage.GetHitColor());
+	// a cor que o preto e branco poupa, na escala da tela: o sangue ou o foco do mago
+	const AMindHero* Hero = PCOwner ? Cast<AMindHero>(PCOwner->GetPawn()) : nullptr;
+	Screen->SetVectorParameterValue(TEXT("Keep"), (Hero && Hero->IsMage() ? Hero->GetWeapon().Color.ToFColorSRGB() : FColor(0xff, 0x15, 0x30)).ReinterpretAsLinear());
 	View.PostProcessSettings.AddBlendable(Screen, 1.0f);
 	View.PostProcessBlendWeight = 1.0f;
 }

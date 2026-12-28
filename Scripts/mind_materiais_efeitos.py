@@ -326,9 +326,9 @@ def selo():
     g = _material("M_Sigil", {"runes_tex": ("weapons/runes", "LINEAR_COLOR"), **RUIDO}, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
     lugar, centro, tempo, estilo = g.posicao(), g.ajuste("Center", (0.0, 0.0, 0.0, 100.0)), g.tempo(), g.ajuste("Style", 1.0)
     # nascimento, duração, segundos para abrir e giro; `Fill` manda na abertura do aviso de perigo; `Fade`: hora de sumir e em quantos segundos
-    entradas = {"Time": tempo, "Clock": g.ajuste("Clock", (0.0, 1.0, 0.25, 0.6)), "Fill": g.ajuste("Fill", -1.0), "Fade": g.canais(g.ajuste("Fade", (1e9, 1.0)), "rg"), "Alpha": g.ajuste("Alpha", 1.0)}
+    entradas = {"Time": tempo, "Clock": g.ajuste("Clock", (0.0, 1.0, 0.25, 0.6)), "Fill": g.ajuste("Fill", -1.0), "Fade": g.canais(g.ajuste("Fade", (1e9, 1.0)), "rg")}
     andamento = g.no("Custom", entradas, description="Abertura, giro e fim", output_type=("tipo", 3), inputs=("entradas", tuple(entradas)),
-                     code="const float T = Time - Clock.x;\nconst float Open = Fill >= 0.0 ? Fill : T / max(Clock.z, 1e-3);\nconst float Life = (1.0 - smoothstep(0.62, 1.0, T / max(Clock.y, 1e-3))) * (1.0 - saturate((Time - Fade.x) / max(Fade.y, 1e-3))) * Alpha;\n"
+                     code="const float T = Time - Clock.x;\nconst float Open = Fill >= 0.0 ? Fill : T / max(Clock.z, 1e-3);\nconst float Life = (1.0 - smoothstep(0.62, 1.0, T / max(Clock.y, 1e-3))) * (1.0 - saturate((Time - Fade.x) / max(Fade.y, 1e-3)));\n"
                           "return float3(clamp(Open, 0.02, 1.0), T * Clock.w, Life);")
     ponto = g.codigo("MindSpell.ush", "MindSigilPoint", 2, {"WorldPosition": lugar, "Center": centro})
     runas = g.amostra("runes_tex", g.codigo("MindSpell.ush", "MindRunesUv", 2, {"P": ponto, "Turn": g.canais(andamento, "g"), "Style": estilo}), nivel=g.valor(1.0))
@@ -338,7 +338,8 @@ def selo():
         "WorldPosition": lugar, "Center": centro, "CameraPosition": _camera(g), "Runes": g.canais(runas["RGB"], "rg"), "Noise": ruido, "Tint": g.canais(g.ajuste("Tint", (1.0, 0.1, 0.15)), "rgb"), "Style": estilo,
         "Open": g.canais(andamento, "r"), "Life": g.canais(andamento, "b"), "Turn": g.canais(andamento, "g"), "Pure": g.ajuste("Pure", 0.0), "Time": tempo, "Energy": g.ajuste("Energy", 3.0)}, {"Opacity": 1})
     preto = g.no("SubstrateShadingModels", {"BaseColor": g.valor((0.0, 0.0, 0.0)), "Metallic": g.valor(0.0), "Specular": g.valor(0.5), "Roughness": g.valor(0.6), "Emissive Color": s["return"]})
-    g.liga(g.no("SubstrateConvertToDecal", {"DecalMaterial": preto, "Coverage": s["Opacity"]}), "FRONT_MATERIAL")
+    # a corrosão segue a vida do selo; `Alpha` só enfraquece o que sobrou
+    g.liga(g.no("SubstrateConvertToDecal", {"DecalMaterial": preto, "Coverage": g.no("Multiply", {"A": s["Opacity"], "B": g.ajuste("Alpha", 1.0)})}), "FRONT_MATERIAL")
     return g
 
 

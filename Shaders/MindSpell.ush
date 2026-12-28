@@ -217,9 +217,9 @@ float3 MindSigil(
 	const float2 P = MindSigilPoint(WorldPosition, Center);
 	const float R = length(P);
 	const float Meters = Center.w * 0.01;
-	// só pinta o que está deitado: pernas e paredes ficam de fora
+	// paredes e a frente dos degraus ficam de fora; os lados das pedras do chão, que têm relevo de verdade, não
 	const float3 Face = normalize(cross(ddx(WorldPosition), ddy(WorldPosition)) + 1e-5);
-	const float Up = (1.0 - smoothstep(20.0, 36.0, abs(WorldPosition.z - Center.z - 5.0))) * smoothstep(0.35, 0.65, abs(Face.z));
+	const float Up = (1.0 - smoothstep(20.0, 36.0, abs(WorldPosition.z - Center.z - 5.0))) * smoothstep(0.04, 0.22, abs(Face.z));
 	const float Pixel = clamp(distance(WorldPosition, CameraPosition) * 0.000016 / Meters, 0.0015, 0.03);
 	const float Thin = 0.0045 + 0.010 / max(Meters, 1.0);
 	const float2 A1 = MindSpin(P, Turn);

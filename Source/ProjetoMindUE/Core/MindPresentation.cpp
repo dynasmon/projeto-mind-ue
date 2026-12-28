@@ -5,6 +5,7 @@
 #include "Combat/MindDummy.h"
 #include "Combat/MindGuns.h"
 #include "Combat/MindMage.h"
+#include "Combat/MindEclipse.h"
 #include "Combat/MindRequiem.h"
 #include "Combat/MindTarget.h"
 #include "Components/AudioComponent.h"
@@ -128,7 +129,7 @@ void UMindPresentation::FollowMovement()
 		UMindStage::Get(*GetWorld()).Rush();
 		Shake(0.0, 5.0);
 	});
-	Hero->OnAfterimage.AddWeakLambda(this, [this] { Fx().Ghost(Hero->Parts, MindEffects::Hex(TEXT("6ea8ff")), 0.26); });
+	Hero->OnAfterimage.AddWeakLambda(this, [this] { Fx().Ghost(Hero->Parts, Hero->IsMage() ? Hero->GetWeapon().Color : MindEffects::Hex(TEXT("6ea8ff")), 0.26); });
 	Hero->OnLatched.AddWeakLambda(this, [this](const FVector&)
 	{
 		Audio().PlayAt(TEXT("latch"), Hero->GetChest());
@@ -403,6 +404,36 @@ void UMindPresentation::FollowSpecial()
 		case EMindRequiemBeat::Click:
 			UMindStage::Get(*GetWorld()).Break();
 			Shake(0.8);
+			break;
+		default:
+			break;
+		}
+	});
+	Hero->Eclipse().OnBeat.AddWeakLambda(this, [this](EMindEclipseBeat Beat, int32 Which)
+	{
+		Eclipse.Handle(Fx(), *Hero, Beat, Which);
+		const FVector& Home = Hero->Eclipse().GetHome();
+		switch (Beat)
+		{
+		case EMindEclipseBeat::Started:
+			Audio().Play(TEXT("eclipse_start"));
+			Shake(0.0, 8.0);
+			break;
+		case EMindEclipseBeat::Bell:
+			Audio().Play(TEXT("bell"));
+			break;
+		case EMindEclipseBeat::Ring:
+			// cada anel ronca mais grave que o anterior
+			Audio().PlayAt(TEXT("spires"), Home, 0.0, 1.08 - 0.08 * Which);
+			Shake(0.32);
+			break;
+		case EMindEclipseBeat::Drag:
+			Audio().PlayAt(TEXT("eclipse_pull"), Home + FVector(0.0, 0.0, 400.0), 3.0);
+			break;
+		case EMindEclipseBeat::Fall:
+			Audio().Play(TEXT("eclipse_final"));
+			UMindStage::Get(*GetWorld()).Break(0.8);
+			Shake(1.0);
 			break;
 		default:
 			break;
@@ -703,6 +734,7 @@ void UMindPresentation::Tick(float DeltaTime)
 		Spells.Update(Fx(), *Hero);
 		Magic.Update(Fx(), *Hero);
 		Requiem.Update(Fx(), GetWorld()->GetTimeSeconds());
+		Eclipse.Update(Fx(), Hero->Eclipse());
 	}
 }
 
