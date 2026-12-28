@@ -17,9 +17,10 @@ PASTA = "/Game/Mind/UI"
 # e, das duas que têm eixo de peso, os pesos que a interface usa: o motor só mostraria o padrão
 LETRAS = {"NewRocker": (), "Grenze": (500, 700), "GrenzeGotisch": (500, 650, 850), "UnifrakturCook": ()}
 PECAS = {**{nome: f"gothic/{nome}.png" for nome in ("arch", "bar", "card", "crest", "dagger", "gem_off", "gem_on", "key", "medal", "panel", "plaque", "rule", "slot")},
-         **{nome: f"weapons/{nome}.png" for nome in ("sword_1m", "sword_2m", "sword_heavy", "pistols")}}
+         **{nome: f"weapons/{nome}.png" for nome in ("sword_1m", "sword_2m", "sword_heavy", "pistols")},
+         **{nome: f"weapons/{arquivo}.png" for nome, arquivo in {"staff": "cajado", "ring": "anel", "glove": "luva"}.items()}}
 # feitas por nós: a foto da praça nova, tirada com um ensaio, e os ícones do original, que são .svg, desenhados em 128 pixels
-NOSSAS = {"plaza": "carregamento.jpg", **{f"icon_{nome}": f"icones/{nome}.png" for nome in ("s1", "s2", "s3", "sq", "dash", "requiem", "eclipse", "classe_guerreiro", "classe_mago")}}
+NOSSAS = {"plaza": "carregamento.jpg", **{f"icon_{nome}": f"icones/{nome}.png" for nome in ("s1", "s2", "s3", "sq", "dash", "requiem", "eclipse", "classe_guerreiro", "classe_mago", *(f"{foco}{i}" for foco in "mbt" for i in range(1, 5)))}}
 
 
 def principal():

@@ -30,7 +30,8 @@ JA_NO_JSON = {"transform", "mesh", "shape", "light_color", "light_energy", "ligh
 SHADERS = ("coals", "env_pbr", "flame", "ground", "lamp_glass", "light_cone", "sky", "skyline", "stained_glass", "window",
            "hero_skin", "hero_cloth", "hero_hair", "weapon", "monster", "monster_eye", "dummy")
 # modelo: arquivo em godot/assets
-MODELOS = {"hero": "hero/hero", "hero_anims": "hero/hero_anims", "weapons": "weapons/weapons", "dummies": "env/dummies", "portal": "magic/portal", "shapes": "magic/shapes",
+MODELOS = {"hero": "hero/hero", "hero_anims": "hero/hero_anims", "hero_magic_anims": "hero/hero_magic_anims", "weapons": "weapons/weapons", "mage_staff": "weapons/mage_staff", "mage_hands": "weapons/mage_hands",
+           "dummies": "env/dummies", "portal": "magic/portal", "shapes": "magic/shapes", "hand": "magic/hand",
            **{nome: f"monsters/{nome}" for nome in ("goblin_ladino", "goblin_lanceiro", "goblin_xama", "goblin_anims", "ork_bruto", "ork_berserker", "ork_chefe", "orc_anims")}}
 
 # o material comum da Godot não tem arquivo de shader: os parâmetros usados, com o valor padrão do manual

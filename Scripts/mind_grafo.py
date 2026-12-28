@@ -192,7 +192,9 @@ class Grafo:
         if atual(caminho, assinatura):
             return False
         material = abrir_ou_criar(caminho, unreal.Material, unreal.MaterialFactoryNew())
-        mel.delete_all_material_expressions(material)
+        # o motor apaga da lista enquanto anda por ela: cada chamada deixa metade
+        while mel.get_num_material_expressions(material):
+            mel.delete_all_material_expressions(material)
         for chave, valor in self.propriedades.items():
             material.set_editor_property(chave, self._converter(valor))
         nos = []

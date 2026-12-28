@@ -123,7 +123,7 @@ namespace
 					for (const TSharedPtr<FJsonValue>& Material : Part.Value->AsObject()->GetArrayField(TEXT("materiais")))
 					{
 						// as formas das magias recebem o material só na hora
-						if (Material->AsString() != TEXT("fx_mesh"))
+						if (Material->AsString() != TEXT("fx_mesh") && Material->AsString() != TEXT("abismo"))
 						{
 							Worn.Add(Material->AsString());
 						}
@@ -676,6 +676,9 @@ bool FMindCharacterMaterialsTest::RunTest(const FString&)
 		Check.Material(Key, Check.MaterialData(Key));
 		Expected.Add(TEXT("MI_") + Key);
 	}
+	TestEqual(TEXT("materiais"), Expected.Num(), 25);
+	// a cor das runas de cada foco do mago: ProjetoMind.Personagens.Modelos confere
+	Expected.Append({ TEXT("MI_cajado_weapon"), TEXT("MI_anel_weapon"), TEXT("MI_luva_weapon") });
 	for (const FString& Key : KeysOf(*Check.Enemies))
 	{
 		Check.EnemyClass(Key, FMindLeaves(Check.Enemies->TryGetField(Key)));
@@ -684,7 +687,6 @@ bool FMindCharacterMaterialsTest::RunTest(const FString&)
 	Check.Leftovers(CharacterFolder / TEXT("Materials"), TEXT("MI_"), Expected.Union(Check.Classes));
 	Check.Leftovers(CharacterFolder / TEXT("Textures"), TEXT("T_"), Check.Images);
 	Check.Report(*this);
-	TestEqual(TEXT("materiais"), Expected.Num(), 25);
 	AddInfo(FString::Printf(TEXT("%d valores conferidos em %d texturas"), Check.NumValues, Check.Images.Num()));
 	return true;
 }

@@ -5,6 +5,7 @@
 #include "Engine/StaticMesh.h"
 #include "Import/MindAssets.h"
 #include "Import/MindJson.h"
+#include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
 #include "Tests/MindCheck.h"
 
@@ -21,13 +22,19 @@ namespace
 		const TCHAR* Folder;
 		const TCHAR* Prefix;
 		const TCHAR* Catalog;
+		/** O objeto que, no arquivo, segura o osso raiz. */
+		const TCHAR* Rig = TEXT("Rig");
 	};
 	/** Osso solto que o exportador do Blender deixa nos arquivos de clipes. Nada está preso a ele. */
 	const FString Leftover = TEXT("neutral_bone");
 
 	const FModel Models[] = {
-		{ TEXT("hero"), TEXT("Hero/Meshes"), TEXT("SK_"), TEXT("Hero") },
-		{ TEXT("hero_anims"), TEXT("Hero/Animations"), TEXT("A_"), TEXT("Hero") },
+		{ TEXT("hero"), TEXT("Hero/Meshes"), TEXT("SK_"), TEXT("Hero"), TEXT("HeroRig") },
+		{ TEXT("hero_anims"), TEXT("Hero/Animations"), TEXT("A_"), TEXT("Hero"), TEXT("HeroRig") },
+		{ TEXT("hero_magic_anims"), TEXT("Hero/Animations"), TEXT("A_"), TEXT("Hero"), TEXT("HeroRig") },
+		{ TEXT("mage_hands"), TEXT("Hero/Meshes"), TEXT("SK_"), TEXT("Hero"), TEXT("HeroRig") },
+		{ TEXT("mage_staff"), TEXT("Weapons"), TEXT("SM_"), TEXT("Weapons") },
+		{ TEXT("hand"), TEXT("Hand/Meshes"), TEXT("SK_"), TEXT("Hand"), TEXT("Mao") },
 		{ TEXT("goblin_ladino"), TEXT("Goblin/Meshes"), TEXT("SK_"), TEXT("Goblin") },
 		{ TEXT("goblin_lanceiro"), TEXT("Goblin/Meshes"), TEXT("SK_"), TEXT("Goblin") },
 		{ TEXT("goblin_xama"), TEXT("Goblin/Meshes"), TEXT("SK_"), TEXT("Goblin") },
@@ -43,7 +50,9 @@ namespace
 	};
 
 	/** As formas das magias recebem o material de cada magia só na hora. */
-	const FString Bare = TEXT("fx_mesh");
+	const TSet<FString> Bare = { TEXT("fx_mesh"), TEXT("abismo") };
+	/** Focos do mago: cada um tem a cor de runa dele (hero_visual.gd). */
+	const TMap<FString, FLinearColor> Foci = { { TEXT("cajado"), FLinearColor(0.42f, 0.62f, 1.0f) }, { TEXT("luva"), FLinearColor(0.52f, 0.20f, 1.0f) }, { TEXT("anel"), FLinearColor(1.0f, 0.05f, 0.10f) } };
 
 	/** Compara as malhas, os ossos e os clipes importados com personagens.json, medido nos arquivos originais. */
 	class FCharacterCheck : public FMindCheck
@@ -87,15 +96,20 @@ namespace
 				for (; Data.Has(FString::Printf(TEXT("%s.materiais.%d"), *Path, Count)); ++Count)
 				{
 					const FString Material = Data.Text(FString::Printf(TEXT("%s.materiais.%d"), *Path, Count));
-					// cada classe de inimigo tem as cores dela
-					const FString Asset = Enemies->HasField(Model.Key) ? FString::Printf(TEXT("MI_%s_%s"), Model.Key, *Material) : TEXT("MI_") + Material;
-					True(TEXT("material ") + Material, Material == Bare || Actual->Materials.Contains(Asset));
+					// cada classe de inimigo e cada foco do mago têm as cores deles
+					const FString Asset = Enemies->HasField(Model.Key) || Foci.Contains(Key) ? FString::Printf(TEXT("MI_%s_%s"), *Key, *Material) : TEXT("MI_") + Material;
+					True(TEXT("material ") + Material, Bare.Contains(Material) || Actual->Materials.Contains(Asset));
 				}
 				Near(TEXT("quantidade de materiais"), Actual->Materials.Num(), Count, 0.0);
+				if (const FLinearColor* Rune = Foci.Find(Key))
+				{
+					const UMaterialInterface* Dyed = MindAssets::Find<UMaterialInterface>(FString::Printf(TEXT("/Game/Mind/Characters/Materials/MI_%s_weapon"), *Key));
+					FLinearColor Color;
+					True(TEXT("cor das runas"), Dyed && Dyed->GetVectorParameterValue(FName(TEXT("RuneColor")), Color) && Color.Equals(MindUnits::Color(*Rune), 1e-3f));
+				}
 			}
 
 			const USkeleton* Skeleton = MindAssets::Find<USkeleton>(FString::Printf(TEXT("/Game/Mind/Characters/%s/SKEL_%s"), Model.Catalog, Model.Catalog));
-			const FString Rig = FString(Model.Catalog) == TEXT("Hero") ? TEXT("HeroRig") : TEXT("Rig");
 			for (const auto& Bone : Source.GetObjectField(TEXT("ossos"))->Values)
 			{
 				const FString Key(*Bone.Key);
@@ -116,7 +130,7 @@ namespace
 				const int32 Parent = Bones.GetParentIndex(Index);
 				const FString Expected = Data.Text(Path + TEXT(".pai"));
 				// no arquivo, a raiz ainda fica dentro de um objeto que não é osso
-				Same(TEXT("pai"), Parent == INDEX_NONE ? Rig : Bones.GetBoneName(Parent).ToString(), Expected);
+				Same(TEXT("pai"), Parent == INDEX_NONE ? Model.Rig : Bones.GetBoneName(Parent).ToString(), Expected);
 				const FTransform& Rest = Bones.GetRefBonePose()[Index];
 				Near(TEXT("posição"), Rest.GetLocation(), MindUnits::Position(Data.Vector(Path + TEXT(".posicao_m"))), 0.01);
 				Near(TEXT("giro"), Rest.GetRotation(), MindUnits::Rotation(Data.Quat(Path + TEXT(".giro"))), 1e-4);

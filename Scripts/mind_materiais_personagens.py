@@ -113,7 +113,7 @@ def metal():
 
 
 def arma():
-    g = Grafo("M_Weapon", "weapon", {"runes_tex": ("weapons/runes", "LINEAR_COLOR"), "detail_normal": ("weapons/metal_normal", "NORMAL"), "detail_orm": ("weapons/metal_orm", "MASKS"), "water_tex": ("fx/noise", "LINEAR_COLOR")}, usos=(), pasta=PASTA, **MASCARADO)
+    g = Grafo("M_Weapon", "weapon", {"runes_tex": ("weapons/runes", "LINEAR_COLOR"), "detail_normal": ("weapons/metal_normal", "NORMAL"), "detail_orm": ("weapons/metal_orm", "MASKS"), "water_tex": ("fx/noise", "LINEAR_COLOR")}, usos=OSSOS, pasta=PASTA, **MASCARADO)
     uv, detalhe, parada, tempo = g.uv(), g.uv(6.0), g.parada(), g.tempo()
     agua = lambda codigo: g.no("Custom", {"Local": parada, "Time": tempo}, description="Água na lâmina", output_type=("tipo", 2), code=f"return {codigo};", inputs=("entradas", ("Local", "Time")))
     paleta = _paleta(g, MATERIAIS_JSON["weapon"]["parametros"])
@@ -247,6 +247,11 @@ def da_classe(modelo, nome, dado):
     if pele:
         valores |= {"Tint": linear({c: base[c] * dado["tint"][c] for c in "rgba"}).to_tuple(), "Paint": float(dado["paint"]), "PaintColor": linear(dado["paint_color"]).to_tuple()}
     return gravar_instancia(f"{PASTA}/MI_{modelo}_{nome}", f"{PASTA}/MI_{nome}", {chave: valor for chave, valor in valores.items() if chave != "GlowColor" or not pele})
+
+
+def do_foco(parte, cor):
+    """MI_<malha>_weapon: a cor das runas de cada foco do mago."""
+    return gravar_instancia(f"{PASTA}/MI_{parte}_weapon", f"{PASTA}/MI_weapon", {"RuneColor": linear(cor).to_tuple()})
 
 
 def perfil_de_pele():
