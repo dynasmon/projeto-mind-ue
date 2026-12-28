@@ -4,6 +4,7 @@
 #include "Algo/Count.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindGuns.h"
+#include "Combat/MindMage.h"
 #include "Core/MindMath.h"
 #include "Data/MindEnemyData.h"
 #include "Data/MindWeaponData.h"
@@ -33,6 +34,31 @@ namespace
 	constexpr double CrowdRange = 500.0;
 	/** Abaixo disto o corpo é pesado: não é lançado por inteiro. */
 	constexpr double HeavyWeight = 0.5;
+
+	/** De onde se luta com cada arma. */
+	struct FStance
+	{
+		/** A distância que procura, e quanto pode passar dela antes de andar. */
+		double Want = 0.0;
+		double Slack = 40.0;
+		/** Mais perto que isto, recua. */
+		double Near = 0.0;
+		/** Alcance dos golpes. */
+		double Reach = 0.0;
+
+		static FStance Of(const UMindWeaponData& Weapon, const AMindEnemy& Foe)
+		{
+			if (Weapon.Id == MindFocus::Staff || Weapon.Id == MindFocus::Ring)
+			{
+				return { .Want = 700.0, .Slack = 500.0, .Near = 400.0, .Reach = 1500.0 };
+			}
+			if (Weapon.Id == MindFocus::Glove)
+			{
+				return { .Want = 260.0, .Reach = 340.0 };
+			}
+			return { .Want = Weapon.AttackRange * 0.7, .Reach = Weapon.AttackRange + Foe.GetData().Radius };
+		}
+	};
 }
 
 bool MindRobot::IsPlaying()
@@ -106,13 +132,12 @@ void FMindBot::Think(AMindHero& Hero)
 	{
 		Combat.PressSkill(EMindSkill::Special);
 	}
-	const double Reach = Hero.GetWeapon().AttackRange;
-	const double Want = Reach * 0.7;
-	Way.X = Distance > Want + 40.0 ? 1.0 : 0.0;
-	bRun = Distance > Want + 600.0;
+	const FStance Stance = FStance::Of(Hero.GetWeapon(), *Nearest);
+	Way.X = Distance > Stance.Want + Stance.Slack ? 1.0 : Distance < Stance.Near ? -1.0 : 0.0;
+	bRun = Distance > Stance.Want + 600.0;
 
-	const bool bInReach = Distance < Reach + Nearest->GetData().Radius;
-	if (Distance < Reach + Nearest->GetData().Radius + 200.0 && Combat.GetBusyTime() <= ThinkTime)
+	const bool bInReach = Distance < Stance.Reach;
+	if (Distance < Stance.Reach + 200.0 && Combat.GetBusyTime() <= ThinkTime)
 	{
 		const int64 Crowd = Algo::CountIf(Horde.Living, [&](const AMindEnemy* Enemy) { return FVector::Dist(Enemy->GetFeet(), Nearest->GetFeet()) < CrowdRange; });
 		for (int32 Index = 0; Index < UMindCombat::SkillCount; ++Index)

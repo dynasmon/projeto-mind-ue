@@ -528,9 +528,18 @@ FVector AMindHero::GetChest() const
 
 FVector AMindHero::FindGround() const
 {
+	const FCollisionObjectQueryParams Scenery(ECC_WorldStatic);
+	const FVector Deep(0.0, 0.0, -4000.0);
 	const FVector Feet = GetFeet();
+	const FVector At = GetActorLocation();
+	// um fio mais magro que o corpo, para descer rente à parede sem começar encostado nela
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 1.0f;
 	FHitResult Floor;
-	return GetWorld()->LineTraceSingleByObjectType(Floor, Feet + FVector(0.0, 0.0, 30.0), Feet - FVector(0.0, 0.0, 4000.0), FCollisionObjectQueryParams(ECC_WorldStatic)) ? Floor.ImpactPoint : Feet;
+	if (GetWorld()->SweepSingleByObjectType(Floor, At, At + Deep, FQuat::Identity, Scenery, FCollisionShape::MakeCapsule(GetCapsuleComponent()->GetScaledCapsuleRadius() - 1.0f, Half)) && !Floor.bStartPenetrating)
+	{
+		return Floor.Location - FVector(0.0, 0.0, Half);
+	}
+	return GetWorld()->LineTraceSingleByObjectType(Floor, Feet + FVector(0.0, 0.0, 30.0), Feet + Deep, Scenery) ? Floor.ImpactPoint : Feet;
 }
 
 float AMindHero::GetAirGravityScale() const

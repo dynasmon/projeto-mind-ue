@@ -52,6 +52,50 @@ namespace
 		return Foe;
 	}
 
+	/** Um campo cercado, com postes, muretas, degraus e muralhas ao acaso. */
+	struct FRuins
+	{
+		static constexpr double Half = 1200.0;
+
+		FMindArena& Arena;
+		FRandomStream Random = FRandomStream(22);
+		const FVector Middle = FVector(-6000.0, 0.0, 0.0);
+
+		explicit FRuins(FMindArena& InArena)
+			: Arena(InArena)
+		{
+			for (const FVector2D& Turn : { FVector2D(1.0, 0.0), FVector2D(-1.0, 0.0), FVector2D(0.0, 1.0), FVector2D(0.0, -1.0) })
+			{
+				const FVector Out(Turn, 0.0);
+				Arena.AddBox(Middle + Out * (Half + 20.0), FVector(FMath::Abs(Turn.X) > 0.5 ? 40.0 : 2.0 * Half + 80.0, FMath::Abs(Turn.Y) > 0.5 ? 40.0 : 2.0 * Half + 80.0, 900.0), TEXT("PracaParede"));
+			}
+			for (int32 Index = 0; Index < 70; ++Index)
+			{
+				const FVector At = Pick(0.0);
+				const bool bPost = Index % 3 == 0;
+				const double Tall = Index % 5 == 0 ? Random.FRandRange(10.0, 60.0) : Random.FRandRange(60.0, 420.0);
+				Arena.AddBox(At, bPost ? FVector(16.0, 16.0, 420.0) : FVector(Random.FRandRange(30.0, 260.0), Random.FRandRange(30.0, 260.0), Tall), TEXT("Praca"));
+			}
+		}
+
+		FVector Pick(double Height)
+		{
+			return Middle + FVector(Random.FRandRange(-Half, Half), Random.FRandRange(-Half, Half), Height);
+		}
+
+		/** O corpo do herói cabe inteiro com os pés aqui. Encostar não conta. */
+		bool Fits(const FVector& Feet) const { return !Touches(Feet, 1.0f); }
+		/** Os pés apoiados em algo. */
+		bool IsHeld(const FVector& Feet) const { return Touches(Feet - FVector(0.0, 0.0, 10.0), 0.0f); }
+
+		bool Touches(const FVector& Feet, float Slack) const
+		{
+			const UCapsuleComponent& Capsule = *Arena.Hero->GetCapsuleComponent();
+			const FCollisionShape Body = FCollisionShape::MakeCapsule(Capsule.GetScaledCapsuleRadius() - Slack, Capsule.GetScaledCapsuleHalfHeight() - Slack);
+			return Arena.World().OverlapAnyTestByObjectType(Feet + FVector(0.0, 0.0, Capsule.GetScaledCapsuleHalfHeight() + UMindHeroMovement::GetFloorGap()), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), Body);
+		}
+	};
+
 	/** O mesmo, parado como estátua: nada o tira do lugar, para contar só o dano. */
 	AMindEnemy& AddStatue(FMindArena& Arena, const FVector& Feet)
 	{
@@ -614,27 +658,7 @@ bool FMindThunderStepTest::RunTest(const FString&)
 	// ao acaso, entre postes, muretas, degraus e muralhas
 	FMindArena Arena(*this, 60.0);
 	AMindHero& Hero = *Arena.Hero;
-	FRandomStream Random(22);
-	const FVector Field(-6000.0, 0.0, 0.0);
-	constexpr double Half = 1200.0;
-	for (const FVector2D& Turn : { FVector2D(1.0, 0.0), FVector2D(-1.0, 0.0), FVector2D(0.0, 1.0), FVector2D(0.0, -1.0) })
-	{
-		const FVector Out(Turn, 0.0);
-		Arena.AddBox(Field + Out * (Half + 20.0), FVector(FMath::Abs(Turn.X) > 0.5 ? 40.0 : 2.0 * Half + 80.0, FMath::Abs(Turn.Y) > 0.5 ? 40.0 : 2.0 * Half + 80.0, 900.0), TEXT("PracaParede"));
-	}
-	for (int32 Index = 0; Index < 70; ++Index)
-	{
-		const FVector At = Field + FVector(Random.FRandRange(-Half, Half), Random.FRandRange(-Half, Half), 0.0);
-		const bool bPost = Index % 3 == 0;
-		const double Tall = Index % 5 == 0 ? Random.FRandRange(10.0, 60.0) : Random.FRandRange(60.0, 420.0);
-		Arena.AddBox(At, bPost ? FVector(16.0, 16.0, 420.0) : FVector(Random.FRandRange(30.0, 260.0), Random.FRandRange(30.0, 260.0), Tall), TEXT("Praca"));
-	}
-	const UCapsuleComponent& Capsule = *Hero.GetCapsuleComponent();
-	const FCollisionShape Body = FCollisionShape::MakeCapsule(Capsule.GetScaledCapsuleRadius() - 1.0f, Capsule.GetScaledCapsuleHalfHeight() - 1.0f);
-	const auto Fits = [&](const FVector& Feet)
-	{
-		return !Arena.World().OverlapAnyTestByObjectType(Feet + FVector(0.0, 0.0, Capsule.GetScaledCapsuleHalfHeight() + UMindHeroMovement::GetFloorGap()), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), Body);
-	};
+	FRuins Ruins(Arena);
 	int32 Uses = 0;
 	int32 Inside = 0;
 	int32 Escaped = 0;
@@ -642,19 +666,18 @@ bool FMindThunderStepTest::RunTest(const FString&)
 	double Travelled = 0.0;
 	while (Uses < 1500)
 	{
-		const FVector Feet = Field + FVector(Random.FRandRange(-Half, Half), Random.FRandRange(-Half, Half), Uses % 7 == 0 ? 200.0 : 0.0);
-		if (!Fits(Feet))
+		const FVector Feet = Ruins.Pick(Uses % 7 == 0 ? 200.0 : 0.0);
+		if (!Ruins.Fits(Feet))
 		{
 			continue;
 		}
 		++Uses;
 		Hero.MoveTo(Feet);
-		const FVector End = Hero.Movement().FindBlink(FRotator(0.0, Random.FRandRange(0.0, 360.0), 0.0).Vector(), 800.0);
+		const FVector End = Hero.Movement().FindBlink(FRotator(0.0, Ruins.Random.FRandRange(0.0, 360.0), 0.0).Vector(), 800.0);
 		Hero.MoveTo(End);
-		FHitResult Floor;
-		Inside += !Fits(End);
-		Escaped += FMath::Max(FMath::Abs(End.X - Field.X), FMath::Abs(End.Y - Field.Y)) > Half;
-		Hanging += !Arena.World().SweepSingleByObjectType(Floor, Capsule.GetComponentLocation(), Capsule.GetComponentLocation() - FVector(0.0, 0.0, 10.0), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), Capsule.GetCollisionShape());
+		Inside += !Ruins.Fits(End);
+		Escaped += FMath::Max(FMath::Abs(End.X - Ruins.Middle.X), FMath::Abs(End.Y - Ruins.Middle.Y)) > FRuins::Half;
+		Hanging += !Ruins.IsHeld(End);
 		Travelled += FVector::Dist2D(Feet, End);
 	}
 	Arena.Check(Inside == 0 && Escaped == 0 && Hanging == 0, TEXT("1500 passos ao acaso: nenhum termina dentro do cenário, além dele ou no ar"), FString::Printf(TEXT("%d dentro, %d além, %d no ar"), Inside, Escaped, Hanging));
@@ -764,6 +787,46 @@ bool FMindEclipseTest::RunTest(const FString&)
 			Arena.Run(0.2);
 			Arena.Check(Hero.GetFeet().Z > 50.0, TEXT("e o herói volta a obedecer"));
 		}
+	}
+	return true;
+}
+
+/** Os especiais usados no ar descem ao chão, e nunca para dentro do que houver embaixo (CORRECOES.md, nº 15). */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindSpecialPlaceTest, "ProjetoMind.Mago.Pouso", MindGameTestFlags)
+bool FMindSpecialPlaceTest::RunTest(const FString&)
+{
+	FMindArena Arena(*this, 60.0);
+	AMindHero& Hero = *Arena.Hero;
+	FRuins Ruins(Arena);
+	int32 Uses = 0;
+	int32 Inside = 0;
+	int32 Hanging = 0;
+	while (Uses < 1500)
+	{
+		const FVector Feet = Ruins.Pick(Ruins.Random.FRandRange(0.0, 500.0));
+		if (!Ruins.Fits(Feet))
+		{
+			continue;
+		}
+		++Uses;
+		Hero.MoveTo(Feet);
+		const FVector Ground = Hero.FindGround();
+		Inside += !Ruins.Fits(Ground);
+		Hanging += !Ruins.IsHeld(Ground);
+	}
+	Arena.Check(Inside == 0 && Hanging == 0, TEXT("1500 lugares ao acaso: o corpo sempre acha onde pousar"), FString::Printf(TEXT("%d dentro do cenário, %d no ar"), Inside, Hanging));
+
+	// rente a uma caixa baixa: o meio do corpo passa ao lado dela, o ombro não
+	Arena.AddBox(FVector(0.0, 300.0, 0.0), FVector(200.0, 200.0, 60.0), TEXT("Praca"));
+	for (const EMindHeroClass Class : { EMindHeroClass::Warrior, EMindHeroClass::Mage })
+	{
+		Arena.Reset(FVector(125.0, 300.0, 300.0));
+		Hero.SetHeroClass(Class);
+		Hero.Combat().AddPoints(1000.0);
+		Hero.Combat().PressSkill(EMindSkill::Special);
+		Inside = 0;
+		const bool bEnded = Arena.RunUntil([&] { Inside += !Ruins.Fits(Hero.GetFeet()); return !Hero.Combat().IsInSpecial(); }, 9.0);
+		Arena.Check(bEnded && Inside == 0, Class == EMindHeroClass::Mage ? TEXT("a Missa ao lado de uma caixa não entra nela") : TEXT("o Réquiem ao lado de uma caixa não entra nela"), FString::Printf(TEXT("%d quadros dentro"), Inside));
 	}
 	return true;
 }

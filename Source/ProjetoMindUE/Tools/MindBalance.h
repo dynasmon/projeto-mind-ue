@@ -6,7 +6,7 @@
 
 /**
  * Joga as hordas em tempo acelerado e escreve no registro uma linha por partida, no formato de `equilibrio_referencia.txt`
- * (tools/balance.gd). Só existe com `-MindEquilibrio=armas:dificuldades:partidas:reflexo` na linha de comando, por exemplo
+ * (tools/balance.gd). Só existe com `-MindEquilibrio=armas:dificuldades:partidas:reflexo:primeira` na linha de comando, por exemplo
  * `-MindEquilibrio=sword_1m,sword_2m:0,1:2:0.6`. Com `-MindImortal` o robô não cai: serve para ver a partida inteira.
  */
 UCLASS()
@@ -40,6 +40,12 @@ private:
 	/** Mais inimigos em campo ao mesmo tempo. */
 	int32 Most = 0;
 	FString Waves;
-	/** Dano por tipo de golpe. */
+	/** Dano causado por tipo de golpe e sofrido por ataque de cada inimigo. */
 	TMap<FName, int32> Shares;
+	TMap<FName, int32> Wounds;
+	/** Quadros com inimigo em campo, a distância somada do mais próximo, e em quantos ele estava colado ou o herói golpeava. */
+	int32 Frames = 0;
+	double Gaps = 0.0;
+	int32 Close = 0;
+	int32 Busy = 0;
 };

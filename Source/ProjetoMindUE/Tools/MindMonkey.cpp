@@ -3,8 +3,10 @@
 #include "Algo/Count.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/MindCombat.h"
+#include "Combat/MindEclipse.h"
 #include "Combat/MindRequiem.h"
 #include "Combat/MindTarget.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MindLoading.h"
 #include "Core/MindMatch.h"
@@ -15,6 +17,7 @@
 #include "Data/MindRules.h"
 #include "Enemies/MindEnemy.h"
 #include "Engine/World.h"
+#include "Fx/MindFx.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/PlatformMisc.h"
@@ -64,6 +67,14 @@ namespace
 	{
 		static const TArray<FKey> Keys = { EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Escape, EKeys::Gamepad_FaceButton_Right, EKeys::G };
 		return Keys;
+	}
+
+	/** O corpo atravessa o cenário. Com folga: encostar não conta. */
+	bool IsBuried(const AMindHero& Hero)
+	{
+		const UCapsuleComponent& Capsule = *Hero.GetCapsuleComponent();
+		const FCollisionShape Core = FCollisionShape::MakeCapsule(Capsule.GetScaledCapsuleRadius() - 12.0f, Capsule.GetScaledCapsuleHalfHeight() - 25.0f);
+		return Hero.GetWorld()->OverlapAnyTestByObjectType(Capsule.GetComponentLocation(), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), Core);
 	}
 
 	bool IsLost(const FVector& At)
@@ -159,7 +170,7 @@ void UMindMonkey::Mash()
 void UMindMonkey::ShakeUp()
 {
 	UMindMatch& Match = UMindMatch::Get(*GetWorld());
-	const TCHAR* Swords[] = { TEXT("sword_1m"), TEXT("sword_2m"), TEXT("sword_heavy") };
+	const TCHAR* Weapons[] = { TEXT("sword_1m"), TEXT("sword_2m"), TEXT("sword_heavy"), TEXT("staff"), TEXT("ring"), TEXT("glove") };
 	// no treino não há com quem lutar: volta logo aos portões
 	const bool bIdle = Match.GetScene() == EMindScene::Practice && Random.FRand() < 0.7f;
 	switch (bIdle ? 3 : Random.RandHelper(14))
@@ -185,8 +196,8 @@ void UMindMonkey::ShakeUp()
 		Match.Practice();
 		break;
 	case 5:
-		Note(TEXT("espada"));
-		GetHero().Equip(Swords[Random.RandHelper(3)]);
+		Note(TEXT("arma"));
+		GetHero().Equip(Weapons[Random.RandHelper(UE_ARRAY_COUNT(Weapons))]);
 		break;
 	case 6:
 		// a onda toda cai de uma vez, para a partida andar
@@ -261,6 +272,7 @@ void UMindMonkey::Inspect(double Delta)
 	Watch(TEXT("o cursor do mouse ficou na luta"), Player.ShouldShowMouseCursor() && !Menu.IsOpen(), 0.5, Delta);
 	Watch(TEXT("o herói não obedece"), bRunning && Match.GetScene() != EMindScene::Result && !Hero.bControlEnabled, 1.0, Delta);
 	Watch(TEXT("o herói ficou intocável sem especial"), bRunning && Hero.IsGhost() && !bSpecial, 1.0, Delta);
+	Watch(TEXT("o herói entrou no cenário"), bRunning && IsBuried(Hero), 0.3, Delta);
 	Watch(TEXT("o corpo do herói sumiu"), bRunning && !Hero.Parts[0]->IsVisible() && !bSpecial, 1.0, Delta);
 	Watch(TEXT("a onda acabou e a próxima não vem"), bRunning && Horde.GetPhase() == EMindPhase::Fight && Horde.GetLeft() == 0, 1.0, Delta);
 	Watch(TEXT("a pausa entre ondas não acaba"), bRunning && Horde.GetPhase() == EMindPhase::Breath && Horde.GetWait() <= 0.0, 1.0, Delta);
@@ -297,7 +309,10 @@ void UMindMonkey::Inspect(double Delta)
 
 void UMindMonkey::Finish()
 {
-	Release();
+	if (const int32 Lit = GetWorld()->GetSubsystem<UMindFx>()->CountActive(120.0))
+	{
+		Fail(TEXT("efeitos esquecidos acesos"), FString::FromInt(Lit));
+	}
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
 	int32 Total = 0;
 	for (const auto& [What, Count] : Failures)
@@ -320,6 +335,7 @@ void UMindMonkey::Tick(float DeltaTime)
 	{
 		FirstActors = GetWorld()->GetActorCount();
 		GetHero().Requiem().OnBeat.AddWeakLambda(this, [this](EMindRequiemBeat Beat, const FVector&, const FVector&) { Specials += Beat == EMindRequiemBeat::Started; });
+		GetHero().Eclipse().OnBeat.AddWeakLambda(this, [this](EMindEclipseBeat Beat, int32) { Specials += Beat == EMindEclipseBeat::Started; });
 		++Fights;
 		UMindMatch::Get(*GetWorld()).Fight(Random.RandHelper(4));
 	}
@@ -329,7 +345,14 @@ void UMindMonkey::Tick(float DeltaTime)
 	const bool bOpen = GetHud().GetMenu().IsOpen();
 	Screens += bOpen && !bWasOpen;
 	bWasOpen = bOpen;
-	if (bOpen)
+	if (Stopped > 0.0)
+	{
+		if (Clock >= Stopped + Rest)
+		{
+			Finish();
+		}
+	}
+	else if (bOpen)
 	{
 		// a tela que abre solta as teclas: aqui também
 		Held.Reset();
@@ -345,9 +368,11 @@ void UMindMonkey::Tick(float DeltaTime)
 			ShakeUp();
 		}
 	}
-	if (Clock >= Limit)
+	if (Clock >= Limit && Stopped == 0.0 && !bOpen)
 	{
-		Finish();
+		Stopped = Clock;
+		Release();
+		UMindMatch::Get(*GetWorld()).Practice();
 	}
 }
 

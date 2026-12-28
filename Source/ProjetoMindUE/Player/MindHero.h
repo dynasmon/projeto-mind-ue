@@ -106,7 +106,7 @@ public:
 	void Face(double Yaw);
 	FVector GetFeet() const;
 	FVector GetChest() const;
-	/** O chão logo abaixo do corpo. */
+	/** Onde o corpo inteiro pousa se cair daqui: no chão ou em cima do que houver embaixo, nunca dentro. */
 	FVector FindGround() const;
 	float GetAirGravityScale() const;
 	/** Do punho à ponta da lâmina, em cm. */

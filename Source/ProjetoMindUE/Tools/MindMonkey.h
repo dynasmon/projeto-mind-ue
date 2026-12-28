@@ -45,10 +45,15 @@ private:
 	void Note(const FString& What);
 	void Finish();
 
+	/** Sozinho no treino e sem mexer em nada, até tudo o que se apaga por conta própria se apagar. */
+	static constexpr double Rest = 6.0;
+
 	FRandomStream Random;
 	int32 Seed = 1;
 	double Limit = 120.0;
 	double Clock = 0.0;
+	/** Quando parou de jogar. Zero: ainda joga. */
+	double Stopped = 0.0;
 	double NextShake = 4.0;
 	/** Quantas vezes cada falha aconteceu. */
 	TMap<FName, int32> Failures;
