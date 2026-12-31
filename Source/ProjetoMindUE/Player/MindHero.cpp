@@ -440,7 +440,7 @@ bool AMindHero::TakeHit(double Amount, EMindHitKind Kind, const FVector& From, d
 	}
 	if (UMindHeroAnim* Animator = Anim())
 	{
-		Animator->PlayHurt(bHeavy);
+		Animator->PlayHurt(bHeavy, Away);
 	}
 	return true;
 }
@@ -620,8 +620,9 @@ void AMindHero::UpdateMesh(double Delta)
 	}
 	else if (bGrounded && !IsStunned() && !IsAttacking() && !bGhost)
 	{
-		Target.X = FMath::Clamp(Acceleration.X * 0.0035, -0.10, 0.10) + Speed * 0.004;
-		Target.Y = FMath::Clamp(Acceleration.Y * 0.004, -0.13, 0.13);
+		// mais que no original: o corpo se joga na arrancada, na freada e na curva
+		Target.X = FMath::Clamp(Acceleration.X * 0.0050, -0.15, 0.15) + Speed * 0.006;
+		Target.Y = FMath::Clamp(Acceleration.Y * 0.0055, -0.18, 0.18);
 	}
 	Lean = MindMath::Approach(Lean, Target, 9.0, Delta);
 

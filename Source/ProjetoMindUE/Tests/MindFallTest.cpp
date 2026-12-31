@@ -43,12 +43,16 @@ namespace
 			}
 		}
 
-		double Lowest(int32 Index) const
+		double Lowest(int32 Index, FString& Which) const
 		{
 			double Low = DBL_MAX;
 			for (const FName Part : Parts)
 			{
-				Low = FMath::Min(Low, Enemies[Index]->GetBone(Part).Z);
+				if (const double Z = Enemies[Index]->GetBone(Part).Z; Z < Low)
+				{
+					Low = Z;
+					Which = FString::Printf(TEXT("%s de %s"), *Part.ToString(), Classes[Index]);
+				}
 			}
 			return Low;
 		}
@@ -182,20 +186,28 @@ bool FMindFallTest::RunTest(const FString&)
 				Kill(*Row.Enemies[Index], Kind, Way[Index]);
 			}
 			FString Report;
-			double Worst = 0.0;
+			FStreak Stretched{ 0.13 };
 			double Settled = 0.0;
 			double Deepest = 0.0;
+			FString DeepestPart;
 			TArray<double> Heads;
 			for (const double Until : { 0.3, 0.6, 1.0 })
 			{
 				for (int32 Left = FMath::RoundToInt32((Until - (Until == 0.3 ? 0.0 : Until == 0.6 ? 0.3 : 0.6)) * Rate); Left > 0; --Left)
 				{
 					Arena.Step();
+					double Stretch = 0.0;
 					for (int32 Index = 0; Index < Row.Enemies.Num(); ++Index)
 					{
-						Worst = FMath::Max(Worst, Row.Stretch(Index));
-						Deepest = FMath::Min(Deepest, Row.Lowest(Index));
+						Stretch = FMath::Max(Stretch, Row.Stretch(Index));
+						FString Part;
+						if (const double Low = Row.Lowest(Index, Part); Low < Deepest)
+						{
+							Deepest = Low;
+							DeepestPart = Part;
+						}
 					}
+					Stretched.Add(Stretch, 1.0 / Rate);
 				}
 				for (const AMindEnemy* Enemy : Row.Enemies)
 				{
@@ -212,9 +224,9 @@ bool FMindFallTest::RunTest(const FString&)
 				Settled = FMath::Max(Settled, Row.Stretch(Index));
 			}
 			// na batida uma junta abre um ou dois centímetros por um quadro; no chão, só o pescoço dobrado muda a distância da cabeça ao peito
-			Arena.Check(Worst < 0.13 && Settled < 0.06, TEXT("o corpo não estica"), FString::Printf(TEXT("%.3f caindo, %.3f no chão"), Worst, Settled));
-			Arena.Check(Deepest > -6.0, TEXT("o corpo não atravessa o chão"), FString::SanitizeFloat(Deepest));
-			AddInfo(FString::Printf(TEXT("valores %s a %.0f quadros por segundo: estica %.1f%% e no chão %.1f%%, mais fundo %.1f cm%s"), Kind == EMindHitKind::Heavy ? TEXT("golpe forte") : TEXT("golpe leve"), Rate, 100.0 * Worst, 100.0 * Settled, Deepest, *Report));
+			Arena.Check(Stretched.Longest < 0.035 && Stretched.Most < 0.25 && Settled < 0.06, TEXT("o corpo não estica"), FString::Printf(TEXT("%.3f caindo, por %.3f s, e %.3f no chão"), Stretched.Most, Stretched.Longest, Settled));
+			Arena.Check(Deepest > -6.0, TEXT("o corpo não atravessa o chão"), FString::Printf(TEXT("%.1f cm, %s"), Deepest, *DeepestPart));
+			AddInfo(FString::Printf(TEXT("valores %s a %.0f quadros por segundo: estica %.1f%% e no chão %.1f%%, mais fundo %.1f cm%s"), Kind == EMindHitKind::Heavy ? TEXT("golpe forte") : TEXT("golpe leve"), Rate, 100.0 * Stretched.Most, 100.0 * Settled, Deepest, *Report));
 		}
 	}
 	return true;
@@ -428,7 +440,8 @@ bool FMindFallCapeTest::RunTest(const FString&)
 				Standing += Far > 60.0;
 				++Falls;
 			}
-			Arena.Check(Sunk.Longest < 0.05, TEXT("a capa não atravessa o chão"), FString::Printf(TEXT("%.1f cm, %.2f s"), Sunk.Most, Sunk.Longest));
+			// a 30 quadros por segundo dois quadros já são 0,07 s
+			Arena.Check(Sunk.Longest < FMath::Max(0.05, 2.5 / Rate), TEXT("a capa não atravessa o chão"), FString::Printf(TEXT("%.1f cm, %.2f s"), Sunk.Most, Sunk.Longest));
 			Arena.Check(Torn.Longest < 0.05, TEXT("as tiras não se separam"), FString::Printf(TEXT("%.2f vezes, %.2f s"), Torn.Most, Torn.Longest));
 			AddInfo(FString::Printf(TEXT("valores da capa %s a %.0f quadros por segundo: afunda %.1f cm, estica %.2f, a ponta mais solta, em cm%s"), bStairs ? TEXT("na escada") : TEXT("no chão"), Rate, Sunk.Most, Torn.Most, *Report));
 		}

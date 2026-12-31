@@ -50,7 +50,9 @@ public:
 	/** `Grounds`: o corpo está caído, e esta é a altura do chão embaixo de cada ponta, na ordem de `GetPoints`. Vazio: está de pé, no chão dos pés. */
 	void Simulate(FMindPose& Pose, const FTransform& ToWorld, const FVector& Wind, double Delta, TConstArrayView<double> Grounds = {});
 	/** A ponta de cada elo no mundo, fio por fio, como ficou no último quadro. */
-	TArray<FVector> GetPoints() const;
+	TArray<FVector> GetPoints() const { return GetPoints(0.0); }
+	/** O mesmo, daqui a tantos segundos, se nada a segurar. */
+	TArray<FVector> GetPoints(double Ahead) const;
 
 private:
 	struct FStrand

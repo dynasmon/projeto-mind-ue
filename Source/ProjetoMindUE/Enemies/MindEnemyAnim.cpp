@@ -60,13 +60,18 @@ void FMindEnemyAnimProxy::PreEvaluateAnimation(UAnimInstance* Instance)
 	Grounds.Reset();
 	if (bCape && Owner.bLoose)
 	{
+		const double Frame = Owner.GetWorld()->GetDeltaSeconds();
 		for (const FName Name : HolderNames)
 		{
-			Fallen.Add(Foresee(*Owner.GetSkelMeshComponent(), Name, Owner.GetWorld()->GetDeltaSeconds()));
+			Fallen.Add(Foresee(*Owner.GetSkelMeshComponent(), Name, Frame));
 		}
-		for (const FVector& Point : Cape.GetPoints())
+		// rolando a escada a ponta muda de degrau num quadro só: vale o mais alto entre onde ela está e onde vai estar
+		const TArray<FVector> Now = Cape.GetPoints();
+		const TArray<FVector> Next = Cape.GetPoints(Frame);
+		for (int32 Index = 0; Index < Now.Num(); ++Index)
 		{
-			Grounds.Add(FMindRagdoll::FindFloor(*Owner.GetWorld(), Point + FVector(0.0, 0.0, 50.0), ToWorld.GetTranslation().Z));
+			const auto Under = [&](const FVector& Point) { return FMindRagdoll::FindFloor(*Owner.GetWorld(), FVector(Point.X, Point.Y, Now[Index].Z + 50.0), ToWorld.GetTranslation().Z); };
+			Grounds.Add(FMath::Max(Under(Now[Index]), Under(Next[Index])));
 		}
 	}
 	Owner.Flex.Kick = FVector::ZeroVector;

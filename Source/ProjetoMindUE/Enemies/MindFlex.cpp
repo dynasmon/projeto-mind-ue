@@ -8,7 +8,8 @@ namespace
 {
 	constexpr double Damping = 11.0;
 	constexpr double MaxSpeed = 14.0;
-	constexpr double MaxStep = 1.0 / 120.0;
+	/** Até onde o tronco passa do ponto num golpe, em radianos. */
+	constexpr double MaxCarry = 0.22;
 }
 
 void FMindFlex::FindBones(const FBoneContainer& Bones)
@@ -18,29 +19,27 @@ void FMindFlex::FindBones(const FBoneContainer& Bones)
 	{
 		Spine.Add(FMindPose::Find(Bones, Bone.Bone));
 	}
+	Chest = FMindPose::Find(Bones, TEXT("spine_03"));
 }
 
 void FMindFlex::Apply(FCompactPose& Pose, const FMindFlexInput& Input, double Delta)
 {
 	if (Input.bCalm)
 	{
-		Angle = Speed = FVector::ZeroVector;
+		Blow.Stop();
+		Carry.Stop();
 		Look = FVector2D::ZeroVector;
 		Lean = 0.0;
 	}
-	Speed = (Speed + Input.Kick).GetClampedToMaxSize(MaxSpeed);
-	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Delta / MaxStep), 1, 12);
-	for (int32 Step = 0; Step < Steps; ++Step)
-	{
-		Speed += (-Angle * Input.Stiffness - Speed * Damping) * Delta / Steps;
-		Angle += Speed * Delta / Steps;
-	}
+	Blow.Speed = (Blow.Speed + Input.Kick).GetClampedToMaxSize(MaxSpeed);
+	Blow.Advance(FVector::ZeroVector, Input.Stiffness, Damping, Delta);
 	Look = MindMath::Approach(Look, Input.Look, 7.0, Delta);
 	Lean = MindMath::Approach(Lean, Input.Lean, 16.0, Delta);
 
 	const FMindFlexRules& Rules = MindData::Rules().Flex;
 	const auto Share = [](const TArray<float>& Shares, int32 Index) { return Shares.IsValidIndex(Index) ? Shares[Index] : 0.0f; };
 	FMindPose Body(Pose);
+	const FVector Angle = Blow.At + (Chest.IsValid() ? Carry.Follow(Body.Get(Chest).GetRotation(), Input.Carry, MaxCarry, Delta).ToRotationVector() : FVector::ZeroVector);
 	for (int32 Index = 0; Index < Spine.Num(); ++Index)
 	{
 		if (Spine[Index].IsValid())

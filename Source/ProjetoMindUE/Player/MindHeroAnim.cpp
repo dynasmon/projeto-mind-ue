@@ -34,6 +34,32 @@ namespace
 	const FName Gestures[] = { TEXT("idle_shakeoff"), TEXT("idle_foldarms"), TEXT("idle_subtle") };
 	const FName Settles[] = { TEXT("jump_land"), TEXT("land_three_point"), TEXT("hit_chest"), TEXT("hit_head") };
 
+	/** Trancos no corpo: quadril em cm/s (frente em +Y) e tronco em rad/s (X negativo curva para a frente). */
+	const FVector StrikeHip(0.0, 34.0, -165.0);
+	const FVector StrikeChest(-1.5, 0.0, 0.0);
+	const FVector LandChest(-3.2, 0.0, 0.0);
+	const FVector ShotChest(0.55, 0.0, 0.30);
+	constexpr double LandHip = 0.20;
+	constexpr double MaxLandHip = 340.0;
+	constexpr double HurtChest = 5.0;
+	/** Quanto o corpo exagera o clipe fora dos golpes: na corrida o balanço já vem do clipe. */
+	constexpr double CalmVigor = 0.30;
+
+	double BlowOf(EMindHitKind Kind)
+	{
+		switch (Kind)
+		{
+		case EMindHitKind::Heavy:
+			return 1.0;
+		case EMindHitKind::Starter:
+			return 0.8;
+		case EMindHitKind::Normal:
+			return 0.5;
+		default:
+			return 0.0;
+		}
+	}
+
 	template <typename TArrayType>
 	FName Pick(const TArrayType& Names, int32 Count) { return Names[FMath::RandHelper(Count)]; }
 }
@@ -41,7 +67,14 @@ namespace
 void FMindHeroAnimProxy::PreEvaluateAnimation(UAnimInstance* Instance)
 {
 	Super::PreEvaluateAnimation(Instance);
-	Input = CastChecked<UMindHeroAnim>(Instance)->RigInput;
+	FMindRigInput& Asked = CastChecked<UMindHeroAnim>(Instance)->RigInput;
+	if (!CastChecked<UMindHeroAnim>(Instance)->bWeight)
+	{
+		Asked.HipKick = Asked.ChestKick = FVector::ZeroVector;
+		Asked.Vigor = Asked.WeaponMass = 0.0;
+	}
+	Input = Asked;
+	Asked.HipKick = Asked.ChestKick = FVector::ZeroVector;
 }
 
 // --- pedidos ------------------------------------------------------------------------------------
@@ -62,7 +95,12 @@ void UMindHeroAnim::PlayAttack(const FMindAttack& Attack, double HitDelay, doubl
 	HitTime = Attack.ClipHit;
 	RecoverTime = Attack.Recover;
 	RecoverAge = 0.0;
-	WindupSpeed = (Attack.ClipHit - Attack.ClipFrom) / FMath::Max(HitDelay, 0.02);
+	WindupAge = 0.0;
+	WindupTime = FMath::Max(HitDelay, 0.02);
+	WindupSpeed = (Attack.ClipHit - Attack.ClipFrom) / WindupTime;
+	Blow = BlowOf(Attack.Kind);
+	// num golpe em volta toda quem acelera é o corpo: as duas curvas juntas dariam mais de meia volta entre dois quadros
+	bEased = bWeight && Attack.BodySpin == 0.0f;
 	RecoverSpeed = (Attack.ClipTo - Attack.ClipHit) / FMath::Max(Attack.Recover, 0.05f);
 	Play(Attack.Clip, 0.05, WindupSpeed, Attack.ClipFrom, Attack.ClipTo);
 	if (Attack.BodySpin != 0.0f)
@@ -98,6 +136,9 @@ void UMindHeroAnim::PlayJump(EMindJump Kind, bool bDirected)
 
 void UMindHeroAnim::PlayLanding(double Impact)
 {
+	const double Fall = FMath::Min(Impact * LandHip, MaxLandHip);
+	RigInput.HipKick.Z -= Fall;
+	RigInput.ChestKick += LandChest * (Fall / MaxLandHip);
 	if (IsAttacking() || bReacting)
 	{
 		return;
@@ -112,8 +153,10 @@ void UMindHeroAnim::PlayLanding(double Impact)
 	}
 }
 
-void UMindHeroAnim::PlayHurt(bool bHeavy)
+void UMindHeroAnim::PlayHurt(bool bHeavy, const FVector& Away)
 {
+	// o peito é jogado para o lado do golpe, com os pés no lugar
+	RigInput.ChestKick += FVector::CrossProduct(FVector::UpVector, GetSkelMeshComponent()->GetComponentTransform().InverseTransformVectorNoScale(Away)) * HurtChest;
 	if (bHeavy)
 	{
 		Cancel();
@@ -125,6 +168,11 @@ void UMindHeroAnim::PlayHurt(bool bHeavy)
 		OneShot(FMath::RandBool() ? TEXT("hit_chest") : TEXT("hit_head"), 0.05, 1.25, 0.0, 0.34);
 		bReacting = true;
 	}
+}
+
+void UMindHeroAnim::PlayRecoil(int32 Side)
+{
+	RigInput.ChestKick += FVector(ShotChest.X, 0.0, Side == 0 ? -ShotChest.Z : ShotChest.Z);
 }
 
 void UMindHeroAnim::PlayDeath()
@@ -194,6 +242,15 @@ void UMindHeroAnim::Decide(double Delta)
 	if (Phase == EPhase::Windup && Clips.GetTime() >= HitTime - 0.004)
 	{
 		Phase = EPhase::Recover;
+		RigInput.HipKick += StrikeHip * Blow;
+		RigInput.ChestKick += StrikeChest * Blow;
+	}
+	else if (Phase == EPhase::Windup && Delta > 0.0)
+	{
+		// arranca devagar e chega ao impacto acelerando, na mesma hora de sempre
+		const double Before = WindupAge / WindupTime;
+		WindupAge += Delta;
+		Clips.Rate = bEased ? (MindWeight::Windup(WindupAge / WindupTime) - MindWeight::Windup(Before)) * WindupTime / Delta : 1.0;
 	}
 	if (Phase == EPhase::Recover)
 	{
@@ -363,6 +420,9 @@ void UMindHeroAnim::UpdateRig(const AMindHero& Hero, double Delta)
 		RigInput.AimWeight[Side] = bMage ? Mage.GetWeight(Side) : Guns.GetWeight(Side);
 		RigInput.Recoil[Side] = bMage ? Mage.GetRecoil(Side) : Guns.GetRecoil(Side);
 	}
+
+	RigInput.Vigor = MindMath::Approach(RigInput.Vigor, IsAttacking() || bReacting ? 1.0 : CalmVigor, 14.0, Delta);
+	RigInput.WeaponMass = MindMath::Approach(RigInput.WeaponMass, !bInHand ? 0.0 : Weapon.bHeavy ? 1.0 : Weapon.bTwoHanded ? 0.7 : 0.45, 14.0, Delta);
 
 	const bool bLooks = bCalm && !Movement.IsLatched() && !Hero.IsAttacking();
 	RigInput.LookWeight = MindMath::MoveToward(RigInput.LookWeight, bLooks ? 0.8 : 0.0, Delta * 4.0);

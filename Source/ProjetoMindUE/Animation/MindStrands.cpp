@@ -257,12 +257,15 @@ void FMindStrands::Settle(FStrand& Strand, const FVector& From, double Delta) co
 	}
 }
 
-TArray<FVector> FMindStrands::GetPoints() const
+TArray<FVector> FMindStrands::GetPoints(double Ahead) const
 {
 	TArray<FVector> Result;
 	for (const FStrand& Strand : Strands)
 	{
-		Result.Append(Strand.Points);
+		for (int32 Index = 0; Index < Strand.Points.Num(); ++Index)
+		{
+			Result.Add(Strand.Points[Index] + (Strand.Speeds[Index] + Strand.Frame) * Ahead);
+		}
 	}
 	return Result;
 }

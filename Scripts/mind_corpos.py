@@ -1,6 +1,6 @@
 """O corpo físico de quem morre: que partes caem, quanto pesam e até onde cada junta vai. O jogo o solta em Enemies/MindRagdoll.
 
-No original eram três quedas prontas. As medidas das cápsulas saem dos vértices de cada malha; aqui fica só o que a malha não diz.
+No original eram três quedas prontas. As medidas das cápsulas saem da pele de cada malha; aqui fica só o que a malha não diz.
 Espaço da malha: frente +Y, cima +Z, esquerda +X. As partes de um lado só são escritas para o esquerdo e espelhadas.
 """
 import unreal
@@ -10,7 +10,7 @@ from mind_comum import atual, carregar, editor, gravar, marca
 DEDOS = [f"{dedo}_0{n}" for dedo in ("thumb", "index", "middle", "ring", "pinky") for n in (1, 2, 3)]
 CAPA = [f"capa_{tira}_{elo}" for tira in range(3) for elo in range(4)]
 
-# forma: ossos cujos vértices ela cobre e para onde aponta ("lado": atravessa o corpo; None: o lado mais comprido). Um número a mais é até onde ela conta, em cm;
+# forma: ossos cuja pele ela cobre e para onde aponta ("lado": atravessa o corpo; None: o lado mais comprido). Um número a mais é até onde ela conta, em cm;
 # "enfeite" só serve para o motor saber o tamanho na tela: chifres, orelhas e a capa, que tem a própria simulação de pano
 CENTRO = [
     dict(osso="pelvis", ponta="spine_01", massa=16, formas=[(["pelvis"], "lado")]),
@@ -69,7 +69,7 @@ def _parte(p):
 def montar(pasta, modelo, arquivo):
     """Refaz o corpo se a malha de origem ou estas partes mudaram. Devolve 1 se refez."""
     malha, caminho = carregar(f"{pasta}/SK_{modelo}"), f"{pasta}/PHYS_{modelo}"
-    assinatura = marca(arquivo, PARTES, 1)
+    assinatura = marca(arquivo, PARTES, 2)
     if atual(caminho, assinatura) and malha.get_editor_property("physics_asset") == carregar(caminho):
         return 0
     corpo = unreal.MindCharacterLibrary.build_ragdoll(malha, caminho, [_parte(p) for p in PARTES])

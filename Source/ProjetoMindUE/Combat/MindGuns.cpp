@@ -6,6 +6,7 @@
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
 #include "Player/MindHero.h"
+#include "Player/MindHeroAnim.h"
 #include "Player/MindHeroMovement.h"
 
 namespace
@@ -85,6 +86,10 @@ void UMindGuns::Fire(FName Attack)
 	const FMindAim Aim = Owner.Combat().AimRay(Rules.PistolRange, Rules.PistolAssist);
 	AimPoint = FVector::Dist(Aim.Origin, Aim.Point) > MinAim ? Aim.Point : Aim.Origin + Aim.Direction * NearAim;
 	Recoil[Side] = 1.0;
+	if (UMindHeroAnim* Animator = Owner.Anim())
+	{
+		Animator->PlayRecoil(Side);
+	}
 	OnShot.Broadcast(Side, Owner.GetMuzzle(Side), Aim);
 	if (Aim.Target)
 	{

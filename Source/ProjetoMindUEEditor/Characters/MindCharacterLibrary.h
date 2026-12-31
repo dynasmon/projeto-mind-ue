@@ -9,7 +9,7 @@ class USkeletalMesh;
 class UStaticMesh;
 class UTexture2DArray;
 
-/** Uma cápsula, medida nos vértices que estes ossos levam. */
+/** Uma cápsula, medida na pele que estes ossos levam. */
 USTRUCT(BlueprintType)
 struct FMindRagdollShape
 {
@@ -26,7 +26,7 @@ struct FMindRagdollShape
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mind")
 	bool bAcross = false;
 
-	/** Só contam os vértices até esta distância do primeiro osso, em cm. Zero: todos. */
+	/** Só conta a pele até esta distância do primeiro osso, em cm. Zero: todos. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mind")
 	float Reach = 0.0f;
 
@@ -86,7 +86,7 @@ class UMindCharacterLibrary : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	/** Monta o corpo físico da malha, com cada cápsula medida nos vértices dela, e o liga a ela. Partes sem carne nesta malha ficam de fora. */
+	/** Monta o corpo físico da malha, com cada cápsula medida na pele dela, e o liga a ela. Partes sem carne nesta malha ficam de fora. */
 	UFUNCTION(BlueprintCallable, Category = "Mind|Personagens")
 	static UPhysicsAsset* BuildRagdoll(USkeletalMesh* Mesh, const FString& Package, const TArray<FMindRagdollPart>& Parts);
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Animation/MindStrands.h"
+#include "Animation/MindWeight.h"
 
 /** O que o jogo pede ao corpo neste quadro, além do clipe. Posições no espaço da malha, em cm. */
 struct FMindRigInput
@@ -25,6 +26,12 @@ struct FMindRigInput
 	double GuardTwist = 0.0;
 	/** Vento no mundo, em cm/s. */
 	FVector Wind = FVector::ZeroVector;
+	/** Peso do corpo: quanto ele exagera o próprio movimento (1 num golpe) e o quanto a arma na mão puxa o pulso, 0 sem arma. */
+	double Vigor = 0.0;
+	double WeaponMass = 0.0;
+	/** Trancos desde a última pose: quadril em cm/s e tronco em rad/s. */
+	FVector HipKick = FVector::ZeroVector;
+	FVector ChestKick = FVector::ZeroVector;
 };
 
 /** O que o corpo devolve ao jogo. */
@@ -38,7 +45,7 @@ struct FMindRigOutput
 
 /**
  * Camada procedural do herói (scripts/player/procedural_rig.gd): olhar, mira das pistolas, guarda da espada pesada, segunda mão no cabo,
- * pés no relevo e cabelo.
+ * pés no relevo e cabelo. O peso não existia no original: tronco e lâmina passam do ponto e assentam, e as pernas cedem no tranco.
  * Trabalha no espaço da malha: frente em +Y, alto em +Z, esquerda em +X.
  */
 class FMindHeroRig
@@ -48,6 +55,8 @@ public:
 	void Apply(FCompactPose& Pose, const FTransform& ToWorld, const FMindRigInput& Input, double Delta, FMindRigOutput& Output);
 
 private:
+	/** O tronco e o pulso levam adiante o giro do clipe. */
+	void Carry(FMindPose& Pose, const FMindRigInput& Input, double Delta);
 	void Look(FMindPose& Pose, const FMindRigInput& Input, double Delta);
 	/** O tronco sobe e desce com a mira e torce na guarda. */
 	void Torso(FMindPose& Pose, const FMindRigInput& Input);
@@ -88,6 +97,12 @@ private:
 	/** Giro da mão em torno do cabo escolhido no quadro anterior: só troca por um bem melhor. */
 	int32 GripTurn = 0;
 	double PelvisDrop = 0.0;
+	FMindCarry ChestCarry;
+	FMindCarry SwordCarry;
+	FMindSpring ChestSway;
+	FMindSpring HipSway;
+	/** O giro a mais da arma, aplicado depois da guarda. */
+	FQuat Wrist = FQuat::Identity;
 	double FootOffset[2] = { 0.0, 0.0 };
 	FVector FootNormal[2] = { FVector::UpVector, FVector::UpVector };
 	bool bFootDown[2] = { true, true };

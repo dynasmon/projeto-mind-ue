@@ -18,12 +18,14 @@
 
 namespace
 {
-	/** Parte dos vértices de cada ponta que não conta: uma tira de couro solta não estica nem engorda a cápsula. */
+	/** Pontos por cm² de pele em que os corpos são medidos. */
+	constexpr double PointsPerArea = 2.0;
+	/** Parte da pele de cada ponta que não conta: uma tira de couro solta não estica nem engorda a cápsula. */
 	constexpr double SkipLength = 0.03;
 	constexpr double SkipWidth = 0.08;
 	constexpr double MinRadius = 1.5;
 	/** Abaixo disto não há carne: é um osso de apoio. */
-	constexpr int32 MinVertices = 12;
+	constexpr int32 MinPoints = 24;
 	/** Uma dobradiça também cede um pouco para os outros lados. */
 	constexpr float HingeSlack = 4.0f;
 	/** Freio do ar e das juntas, em 1/s: um corpo não balança como corda. */
@@ -32,7 +34,7 @@ namespace
 
 	const FVector Lateral = FVector::XAxisVector;
 
-	/** Malha na pose de descanso: onde cada osso está e os vértices que ele leva mais que os outros. */
+	/** Malha na pose de descanso: onde cada osso está e os pontos da pele que ele leva mais que os outros. */
 	struct FFlesh
 	{
 		explicit FFlesh(const USkeletalMesh& Mesh) : Bones(Mesh.GetRefSkeleton())
@@ -47,7 +49,7 @@ namespace
 			const FSkeletalMeshConstAttributes Attributes(*Source);
 			const TVertexAttributesConstRef<FVector3f> Positions = Attributes.GetVertexPositions();
 			const FSkinWeightsVertexAttributesConstRef Weights = Attributes.GetVertexSkinWeights();
-			for (const FVertexID Vertex : Source->Vertices().GetElementIDs())
+			const auto Owner = [&](FVertexID Vertex)
 			{
 				int32 Bone = INDEX_NONE;
 				float Most = 0.0f;
@@ -59,9 +61,33 @@ namespace
 						Bone = Weight.GetBoneIndex();
 					}
 				}
-				if (Of.IsValidIndex(Bone))
+				return Bone;
+			};
+			// pontos espalhados por igual na pele: contar vértices daria mais peso a uma unha detalhada que à palma lisa
+			double Owed = 0.0;
+			int32 Count = 0;
+			for (const FTriangleID Triangle : Source->Triangles().GetElementIDs())
+			{
+				const TArrayView<const FVertexID> Corners = Source->GetTriangleVertices(Triangle);
+				const FVector A(Positions[Corners[0]]);
+				const FVector B(Positions[Corners[1]]);
+				const FVector C(Positions[Corners[2]]);
+				for (Owed += FVector::CrossProduct(B - A, C - A).Size() / 2.0 * PointsPerArea; Owed >= 1.0; Owed -= 1.0)
 				{
-					Of[Bone].Add(FVector(Positions[Vertex]));
+					// sequência de Roberts: cobre o triângulo sem sorteio, e a malha dá sempre o mesmo corpo
+					++Count;
+					double U = FMath::Frac(0.5 + Count * 0.7548776662466927);
+					double V = FMath::Frac(0.5 + Count * 0.5698402909980532);
+					if (U + V > 1.0)
+					{
+						U = 1.0 - U;
+						V = 1.0 - V;
+					}
+					const int32 Nearest = 1.0 - U - V > FMath::Max(U, V) ? 0 : U > V ? 1 : 2;
+					if (const int32 Bone = Owner(Corners[Nearest]); Of.IsValidIndex(Bone))
+					{
+						Of[Bone].Add(A + (B - A) * U + (C - A) * V);
+					}
 				}
 			}
 		}
@@ -106,7 +132,7 @@ namespace
 			const FVector From = Flesh.At(Shape.Bones[0]);
 			Points.RemoveAll([&](const FVector& Point) { return FVector::Dist(Point, From) > Shape.Reach; });
 		}
-		if (Points.Num() < MinVertices)
+		if (Points.Num() < MinPoints)
 		{
 			return false;
 		}

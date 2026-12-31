@@ -274,6 +274,13 @@ bool FMindEnemyAttackTest::RunTest(const FString&)
 			{
 				Time += Frame;
 				Arena.Step();
+				if (Strikes.Num() == 1 && Strikes[0] == Time)
+				{
+					// a curva da queda muda o jeito, não a hora: no quadro do dano a arma está no ponto do impacto
+					const double Clip = CastChecked<UMindEnemyAnim>(Goblin.GetMesh()->GetAnimInstance())->GetClipTime();
+					const double Slack = 1.6 * Frame * (Attack.ClipTo - Attack.ClipHit) / Attack.Recover + 0.002;
+					Arena.Check(Clip >= Attack.ClipHit - 0.002 && Clip <= Attack.ClipHit + Slack, FString::Printf(TEXT("%s, %s: a arma no ponto do impacto"), Case.Class, Case.Id), FString::Printf(TEXT("%.3f, esperado %.3f"), Clip, Attack.ClipHit));
+				}
 				Top = FMath::Max(Top, Goblin.GetTarget().Height);
 				Closest = FMath::Min(Closest, FVector::Dist2D(Goblin.GetFeet(), Arena.Hero->GetFeet()));
 			}

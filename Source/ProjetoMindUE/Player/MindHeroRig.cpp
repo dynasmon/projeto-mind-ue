@@ -22,6 +22,21 @@ namespace
 	/** Parte da inclinação da mira que cabe ao tronco. */
 	constexpr double AimLean = 0.45;
 	constexpr int32 HairStrands = 7;
+	/** Giro a mais do tronco e do pulso, em radianos por rad/s, e até onde vão. */
+	constexpr double ChestGain = 0.034;
+	constexpr double ChestLimit = 0.24;
+	constexpr double WristGain = 0.020;
+	constexpr double WristLimit = 0.30;
+	/** Molas dos trancos: o quadril afunda e volta em um quarto de segundo; o tronco é o mesmo das criaturas. */
+	constexpr double HipStiffness = 190.0;
+	constexpr double HipDamping = 17.0;
+	constexpr double ChestStiffness = 150.0;
+	constexpr double ChestDamping = 13.0;
+	constexpr double MaxHipSway = 16.0;
+	constexpr double MaxChestSpeed = 9.0;
+	/** As pernas já cedem inteiras com este tanto de `FootWeight`: num pouso o tranco vem antes de os pés assentarem no relevo. */
+	constexpr double SwayFoot = 0.3;
+	const double SpineShares[] = { 0.2, 0.3, 0.5 };
 }
 
 FMindHeroRig::FLimb FMindHeroRig::FindLimb(const FBoneContainer& Bones, FName Root, FName Middle, FName End)
@@ -75,14 +90,39 @@ void FMindHeroRig::FindBones(const FBoneContainer& Bones)
 void FMindHeroRig::Apply(FCompactPose& InPose, const FTransform& ToWorld, const FMindRigInput& Input, double Delta, FMindRigOutput& Output)
 {
 	FMindPose Pose(InPose);
+	Carry(Pose, Input, Delta);
 	Look(Pose, Input, Delta);
 	Torso(Pose, Input);
 	Aim(Pose, Input, 0);
 	Aim(Pose, Input, 1);
 	Guard(Pose, Input);
+	if (!Wrist.IsIdentity(1e-4))
+	{
+		Pose.Rotate(Arms[1].End, Wrist);
+	}
 	Grip(Pose, Input, Delta);
 	Feet(Pose, Input, Delta, Output);
 	Hair.Simulate(Pose, ToWorld, Input.Wind, Delta);
+}
+
+void FMindHeroRig::Carry(FMindPose& Pose, const FMindRigInput& Input, double Delta)
+{
+	// mirando, a mão obedece à mira e não ao corpo
+	const double Loose = 1.0 - FMath::Max(Input.AimWeight[0], Input.AimWeight[1]);
+	const FQuat Turn = ChestCarry.Follow(Pose.Get(Spine[2]).GetRotation(), ChestGain * Input.Vigor * Loose, ChestLimit, Delta);
+	Wrist = SwordCarry.Follow(Pose.Get(Sword).GetRotation(), WristGain * Input.WeaponMass * Loose, WristLimit * Input.WeaponMass, Delta);
+	ChestSway.Speed = (ChestSway.Speed + Input.ChestKick).GetClampedToMaxSize(MaxChestSpeed);
+	ChestSway.Advance(FVector::ZeroVector, ChestStiffness, ChestDamping, Delta);
+	HipSway.Speed += Input.HipKick;
+	HipSway.Advance(FVector::ZeroVector, HipStiffness, HipDamping, Delta);
+	const FVector Extra = Turn.ToRotationVector() + ChestSway.At;
+	if (Extra.SizeSquared() > 1e-8)
+	{
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Spine); ++Index)
+		{
+			Pose.Rotate(Spine[Index], FQuat::MakeFromRotationVector(Extra * SpineShares[Index]));
+		}
+	}
 }
 
 void FMindHeroRig::Look(FMindPose& Pose, const FMindRigInput& Input, double Delta)
@@ -220,13 +260,14 @@ void FMindHeroRig::Feet(FMindPose& Pose, const FMindRigInput& Input, double Delt
 	}
 	const double Weight = Input.FootWeight;
 	PelvisDrop = MindMath::Approach(PelvisDrop, FMath::Min3(FootOffset[0], FootOffset[1], 0.0) * Weight, 12.0, Delta);
-	if (FMath::Abs(PelvisDrop) < 0.2 && FMath::Max(FMath::Abs(FootOffset[0]), FMath::Abs(FootOffset[1])) * Weight < 0.4 && FMath::Min(FootNormal[0].Z, FootNormal[1].Z) > 0.999)
+	const FVector Sway = HipSway.At.GetClampedToMaxSize(MaxHipSway) * FMath::Min(Weight / SwayFoot, 1.0);
+	if (FMath::Abs(PelvisDrop) < 0.2 && Sway.SizeSquared() < 0.01 && FMath::Max(FMath::Abs(FootOffset[0]), FMath::Abs(FootOffset[1])) * Weight < 0.4 && FMath::Min(FootNormal[0].Z, FootNormal[1].Z) > 0.999)
 	{
 		return;
 	}
 
 	FTransform Hips = Pose.Get(Pelvis);
-	Hips.AddToTranslation(FVector(0.0, 0.0, PelvisDrop));
+	Hips.AddToTranslation(FVector(0.0, 0.0, PelvisDrop) + Sway);
 	Pose.Set(Pelvis, Hips);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{

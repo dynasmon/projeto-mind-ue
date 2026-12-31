@@ -61,6 +61,16 @@ namespace
 	/** Uniforms que não viram parâmetro: um escolhe o mestre, outro só serve ao antisserrilhado da Godot e o brilho alongado do cabelo já vem do modelo de luz. */
 	const TSet<FString> Unused = { TEXT("use_palette"), TEXT("tex_size"), TEXT("aniso") };
 
+	/** O que a arte definitiva trocou, por shader: o metal das armas tem o próprio acabamento em vez da textura miúda repetida. */
+	const TMap<FString, TSet<FString>> Replaced = {
+		{ TEXT("res://shaders/weapon.gdshader"), { TEXT("detail_normal"), TEXT("detail_orm") } },
+	};
+	bool IsReplaced(const FString& Shader, const FString& Field)
+	{
+		const TSet<FString>* Fields = Replaced.Find(Shader);
+		return Fields && Fields->Contains(Field);
+	}
+
 	/** Posição de cada valor que o jogo passa por ator, nos materiais e em `MindPrimitiveData`. */
 	const TMap<FString, int32> PerActor = {
 		{ TEXT("Flash"), MindPrimitiveData::Flash }, { TEXT("FlashColor"), MindPrimitiveData::FlashColor }, { TEXT("Dissolve"), MindPrimitiveData::Dissolve },
@@ -184,7 +194,7 @@ namespace
 			for (const auto& Uniform : Shaders->GetObjectField(Key)->Values)
 			{
 				const FString Field(*Uniform.Key);
-				if (Unused.Contains(Field))
+				if (Unused.Contains(Field) || IsReplaced(Key, Field))
 				{
 					Data.Drop(Field);
 					continue;
@@ -718,7 +728,11 @@ bool FMindPlazaArtSensitivityTest::RunTest(const FString&)
 	}
 	for (const FString& Key : KeysOf(*Check.Shaders))
 	{
-		Changed += Check.TryEachValue(*this, Key, Check.ShaderData(Key), [&](const FMindLeaves& Wrong) { Check.Shader(Key, Wrong); }, Discarded);
+		Changed += Check.TryEachValue(*this, Key, Check.ShaderData(Key), [&](const FMindLeaves& Wrong) { Check.Shader(Key, Wrong); }, [&](const FString& Leaf)
+		{
+			FString Field;
+			return Discarded(Leaf) || (Leaf.Split(TEXT("."), &Field, nullptr) && IsReplaced(Key, Field));
+		});
 	}
 	for (const FString& Key : Check.Used.Union(Check.Worn))
 	{

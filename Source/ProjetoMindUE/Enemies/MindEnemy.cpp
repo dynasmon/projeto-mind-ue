@@ -53,6 +53,13 @@ namespace
 	/** Nem o mais pesado tomba mais devagar que isto, em rad/s. */
 	constexpr double ToppleLeast = 1.0;
 
+	/** A arma cai acelerando, e o corpo se recompõe cada vez mais devagar: expoentes da curva de cada parte. */
+	constexpr double FallCurve = 1.55;
+	constexpr double RestCurve = 1.5;
+	/** Quanto o tronco leva adiante o próprio giro, em radianos por rad/s: num golpe e fora dele. */
+	constexpr double AttackCarry = 0.030;
+	constexpr double CalmCarry = 0.010;
+
 	// --- fúria ---
 	constexpr double FurySpeed = 1.25;
 	constexpr double FuryDamage = 1.15;
@@ -1020,9 +1027,13 @@ double AMindEnemy::GetClipTime(double At) const
 	}
 	if (At < Windup)
 	{
-		return FMath::Lerp(Peak, static_cast<double>(Attack->ClipHit), (At - Windup + Falling) / Falling);
+		// a arma cai acelerando e chega ao alvo na hora do dano; num salto a queda é a do corpo, que segue o relógio
+		const double K = (At - Windup + Falling) / Falling;
+		return FMath::Lerp(Peak, static_cast<double>(Attack->ClipHit), Attack->LungeFrom > 0.0f ? K : FMath::Pow(K, FallCurve));
 	}
-	return FMath::Lerp(static_cast<double>(Attack->ClipHit), static_cast<double>(Attack->ClipTo), FMath::Min((At - Windup) / Attack->Recover, 1.0));
+	const double K = FMath::Min((At - Windup) / Attack->Recover, 1.0);
+	// o embalo do golpe acaba logo e ele demora a se recompor; quem ainda vai bater de novo segue o relógio
+	return FMath::Lerp(static_cast<double>(Attack->ClipHit), static_cast<double>(Attack->ClipTo), Attack->ExtraHits.IsEmpty() ? 1.0 - FMath::Pow(1.0 - K, RestCurve) : K);
 }
 
 FVector AMindEnemy::TickAttack(double Delta)
@@ -1178,6 +1189,7 @@ void AMindEnemy::UpdateGaze()
 	FMindFlexInput& Flex = Anim().Flex;
 	Flex.Stiffness = Data->Weight > 0.5 ? 150.0 : 190.0;
 	Flex.Look = FVector2D::ZeroVector;
+	Flex.Carry = State == EMindEnemyState::Attack ? AttackCarry : CalmCarry;
 	Flex.Lean = State == EMindEnemyState::Attack && Clock < Windup + 0.12 ? FMath::DegreesToRadians(Attack->AimUp) : 0.0;
 	if (State != EMindEnemyState::Hunt && State != EMindEnemyState::Attack)
 	{

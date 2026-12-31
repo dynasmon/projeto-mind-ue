@@ -47,7 +47,10 @@ public:
 	void PlayJump(EMindJump Kind, bool bDirected);
 	/** `Impact` em cm/s. */
 	void PlayLanding(double Impact);
-	void PlayHurt(bool bHeavy);
+	/** `Away`: para onde o golpe empurra, no mundo. */
+	void PlayHurt(bool bHeavy, const FVector& Away);
+	/** O coice de um tiro: 0 é a mão esquerda, 1 a direita. */
+	void PlayRecoil(int32 Side);
 	void PlayDeath();
 	/** Pose parada do especial: a arrancada antes de sumir, ou ajoelhado na volta. */
 	void PlayRequiem(bool bKneeling);
@@ -63,6 +66,8 @@ public:
 
 	/** Os pés procuram o chão. Desligar só para comparar. */
 	bool bFootIk = true;
+	/** O corpo e a arma pesam. Desligar só para comparar. */
+	bool bWeight = true;
 
 	virtual void NativePostEvaluateAnimation() override;
 
@@ -85,6 +90,12 @@ private:
 	/** Velocidade do clipe na preparação e na finalização. */
 	double WindupSpeed = 1.0;
 	double RecoverSpeed = 1.0;
+	double WindupAge = 0.0;
+	double WindupTime = 0.0;
+	/** A preparação acelera até o impacto. */
+	bool bEased = true;
+	/** O tranco do impacto, de 0 a 1. */
+	double Blow = 0.0;
 	double HitTime = 0.0;
 	double RecoverTime = 0.0;
 	double RecoverAge = 0.0;
