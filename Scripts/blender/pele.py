@@ -5,7 +5,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from heroi import ORIGINAL, Glb
+from heroi import ORIGINAL, PECAS, Glb
 from mapas import *
 from oficina import *
 from ruido import *
@@ -32,23 +32,29 @@ def traco(P, pontos, largura, perto=None):
 
 
 def sombra_de_contato(partes):
-    """Quanto céu cada vértice vê, com os olhos no lugar."""
+    """Quanto céu cada vértice vê, com os olhos no lugar, e quanto disso sobra com o cabelo por cima."""
     limpar()
-    P = np.concatenate([p["P"] for p in partes])
+
+    def por(nome, P, F):
+        me = bpy.data.meshes.new(nome)
+        me.from_pydata(P.tolist(), [], F.tolist())
+        me.materials.append(bpy.data.materials.new("m"))
+        me.update()
+        o = bpy.data.objects.new(nome, me)
+        bpy.context.scene.collection.objects.link(o)
+        return o
     base, F = 0, []
     for p in partes:
         F.append(p["F"] + base)
         base += len(p["P"])
-    me = bpy.data.meshes.new("corpo")
-    me.from_pydata(P.tolist(), [], np.concatenate(F).tolist())
-    me.materials.append(bpy.data.materials.new("m"))
-    me.update()
-    o = bpy.data.objects.new("corpo", me)
-    bpy.context.scene.collection.objects.link(o)
+    o = por("corpo", np.concatenate([p["P"] for p in partes]), np.concatenate(F))
     a = oclusao(o, .07, 96)
+    cabelo = np.load(f"{PECAS}/hair_long.npz", allow_pickle=True)
+    fios = por("cabelo", cabelo["P"], cabelo["F"])
+    c = oclusao(o, .14, 128, [fios]) / np.maximum(oclusao(o, .14, 128), .05)
     base = 0
     for p in partes:
-        p["luz"] = a[base:base + len(p["P"])]
+        p["luz"], p["cabelo"] = a[base:base + len(p["P"])], c[base:base + len(p["P"])]
         base += len(p["P"])
 
 
@@ -62,6 +68,8 @@ def pele():
     sombra_de_contato(partes)
     m = Mapa(partes, LADO)
     P, N, luz, mao = m.ler("P"), m.ler("N"), m.ler("luz"), m.ler("dedos")
+    # os fios têm vãos que a malha não tem: a sombra deles pesa menos do que a conta diz
+    fios = np.clip(m.ler("cabelo"), 0, 1) ** .7
     log("mapa", f"{len(m.onde) / LADO ** 2:.0%} coberto")
     x, y, z = P.T
     ax = np.abs(x)
@@ -191,7 +199,8 @@ def pele():
     n = m.relevo(h, 1.0)
     gravar_imagem(m.imagem(cor), f"{DEPOIS}/skin_albedo.png")
     gravar_imagem(cor_da_normal(m.imagem(n)), f"{DEPOIS}/skin_normal.png")
-    gravar_imagem(metade(m.imagem(np.stack([a, np.clip(asp, .25, .85), np.zeros_like(a)], 1))), f"{DEPOIS}/skin_orm.png")
+    gravar_imagem(metade(m.imagem(np.stack([a, np.clip(asp, .25, .85), fios], 1))), f"{DEPOIS}/skin_orm.png")
+    log("cabelo", "sombra na testa, na bochecha e no pescoço", *[float(np.median(fios[monte3(P, c, r) > .5])).__round__(2) for c, r in (((.02, -.155, 1.79), .012), ((.040, -.14, 1.70), .012), ((.05, -.06, 1.58), .015))])
     log("pele", "inclinação média do relevo", round(float(np.abs(n[s, :2]).mean()), 3), "lábios", int((labio > .5).sum()), "cor média", cor[cabeca > .5].mean(0).round(3))
 
 

@@ -1,0 +1,25 @@
+{
+ "imagem_final": {
+  "vignette_intensity": 0.4
+ },
+ "cores_finais": {
+  "color_gain_shadows": [
+   0.94,
+   0.99,
+   1.07,
+   1.0
+  ],
+  "color_gain_highlights": [
+   1.05,
+   1.01,
+   0.94,
+   1.0
+  ],
+  "color_contrast_midtones": [
+   1.05,
+   1.05,
+   1.05,
+   1.0
+  ]
+ }
+}

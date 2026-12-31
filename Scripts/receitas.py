@@ -112,6 +112,8 @@ MONSTROS = {
 # o herói: mesmos nomes, mapas novos. A roupa toda divide um mapa só
 HEROI = {nome: {"parametros": {f"{mapa}_tex": f"res://assets/acervo/hero/{nome}_{mapa}.png" for mapa in mapas}}
          for nome, mapas in {"skin": ("albedo", "normal", "orm"), "casual": ("albedo", "normal", "orm"), "boots": ("albedo", "normal", "orm"), "hair_long": ("albedo", "normal")}.items()} | {"eye": {"parametros": {"albedo_texture": "res://assets/acervo/hero/eye_albedo.png"}}}
+# sob a lua o rosto ficava do mesmo branco da camisa
+HEROI["skin"]["parametros"]["tint"] = cor(0.86, 0.78, 0.74)
 
 # as armas dele, forjadas de novo: a superfície vem do acabamento comum e as cores são as mesmas, com o ouro e o aço um pouco mais polidos
 ARMAS = {"weapon": {"parametros": {"sem": ["detail_normal", "detail_orm"], **paleta(
@@ -158,6 +160,38 @@ PECAS = {
 }
 
 
+# a luz final: quanto cada tipo de luz ganha de força e de alcance sobre o original. Só as que não fazem sombra crescem muito no alcance: elas quase não custam
+LUZES = {
+    "Foco": (2.6, 14.0 / 9.5),
+    "Halo": (2.4, 12.0 / 11.0),
+    "LuzBeco": (3.5, 9.0 / 6.5),
+    "LuzChama": (2.0, 14.0 / 11.0),
+}
+
+# e o tratamento da imagem: sombras puxadas para o azul, luzes para o âmbar, bordas um pouco mais escuras
+IMAGEM = {
+    "imagem_final": {"vignette_intensity": 0.40},
+    "cores_finais": {"color_gain_shadows": [0.94, 0.99, 1.07, 1.0], "color_gain_highlights": [1.05, 1.01, 0.94, 1.0], "color_contrast_midtones": [1.05, 1.05, 1.05, 1.0]},
+}
+
+
+def luzes():
+    acesas = {}
+    for objeto in ler("praca.json")["objetos"]:
+        forca, alcance = LUZES.get(objeto["nome"].split("/")[-1], (None, None))
+        if forca:
+            luz = objeto["luz"]
+            if luz["cor"]["g"] < 0.4 and "Lampiao" in objeto["nome"]:
+                forca *= 0.6  # o lampião vermelho enche os olhos com menos
+            acesas[objeto["nome"]] = {"luz": {"energia": round(luz["energia"] * forca, 3), "alcance_m": round(luz["alcance_m"] * alcance, 3)}}
+        if objeto["nome"].endswith("/Foco"):
+            # o foco ficava dentro do telhado da lanterna, que só deixava passar uma roda pequena de luz: vai para baixo dela, do lado da praça
+            x, y, z = objeto["godot"]["pos"]
+            y, z = y - 0.73, z + (0.30 if z < 0 else -0.30)
+            acesas[objeto["nome"]] |= {"godot": {"pos": [x, y, z]}, "unreal": {"pos_cm": [round(v * 100, 4) for v in (x, z, y)]}}
+    return acesas
+
+
 def pracas(medidas):
     """As peças a mais, e os materiais de cada objeto cuja malha foi refeita."""
     trocas = {}
@@ -184,7 +218,8 @@ if __name__ == "__main__":
     gravar("materiais.json", MATERIAIS | aderecos() | MONSTROS | HEROI | ARMAS)
     gravar("personagens.json", refeitos)
     gravar("malhas.json", medidas)
-    gravar("praca.json", {"objetos": pracas(medidas)})
+    gravar("praca.json", {"objetos": pracas(medidas) | luzes()})
+    gravar("iluminacao.json", IMAGEM)
     # camada 2: recebe os focos da fachada e não faz sombra da lua
     gravar("praca_extra.json", {nome: {"layers": 2.0} for nome, dado in PECAS.items() if dado["malha"] in medidas})
     print("materiais", len(MATERIAIS), "malhas", len(medidas), "peças a mais", len(PECAS), "personagens", {nome: sum(p["triangulos"] for p in m["partes"].values()) for nome, m in refeitos.items()})

@@ -683,7 +683,14 @@
   "parametros": {
    "albedo_tex": "res://assets/acervo/hero/skin_albedo.png",
    "normal_tex": "res://assets/acervo/hero/skin_normal.png",
-   "orm_tex": "res://assets/acervo/hero/skin_orm.png"
+   "orm_tex": "res://assets/acervo/hero/skin_orm.png",
+   "tint": {
+    "r": 0.86,
+    "g": 0.78,
+    "b": 0.74,
+    "a": 1.0,
+    "hex": "dbc7bdff"
+   }
   }
  },
  "casual": {

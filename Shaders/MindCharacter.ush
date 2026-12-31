@@ -58,7 +58,8 @@ float3 MindSkin(
 	// 0,30 na Godot dava uma pele de cera sob a luz fria; aqui a mesma força vira cobertura do perfil de pele
 	Opacity = saturate(Sss * 3.0);
 	Emissive = FlashColor * Flash * 1.6;
-	return Albedo * Tint * lerp(1.0, 0.90, Wet);
+	// azul do mapa: a sombra que o cabelo faz no rosto. Nem toda luz da praça faz sombra, e a vermelha atravessava os fios
+	return Albedo * Tint * lerp(1.0, 0.90, Wet) * lerp(1.0, Orm.b, 0.60);
 }
 
 float3 MindCloth(

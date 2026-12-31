@@ -216,10 +216,11 @@ def ambiente():
     for chave, valor in dict(
             auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False,
             auto_exposure_bias=math.log2(1.2 * AMBIENTE["tonemap_exposure"]),  # a exposição da Unreal divide por 1,2
-            bloom_intensity=AMBIENTE["glow_intensity"], bloom_threshold=AMBIENTE["glow_hdr_threshold"], vignette_intensity=0.0, motion_blur_amount=0.0, lens_flare_intensity=0.0, scene_fringe_intensity=0.0,
+            bloom_intensity=AMBIENTE["glow_intensity"], bloom_threshold=AMBIENTE["glow_hdr_threshold"], motion_blur_amount=0.0, lens_flare_intensity=0.0, scene_fringe_intensity=0.0,
             local_exposure_highlight_contrast_scale=1.0, local_exposure_shadow_contrast_scale=1.0,
             color_saturation=unreal.Vector4(saturacao, saturacao, saturacao, 1.0), color_contrast=unreal.Vector4(contraste, contraste, contraste, 1.0),
-            **LUZ["curva_de_tons"]).items():  # a curva do filme no lugar da AgX da Godot
+            # a curva do filme no lugar da AgX da Godot e, por cima, o tratamento da arte definitiva (Scripts/receitas.py)
+            **LUZ["curva_de_tons"], **LUZ["imagem_final"], **{chave: unreal.Vector4(*valor) for chave, valor in LUZ["cores_finais"].items()}).items():
         ajustar(ajustes, **{"override_" + chave: True, chave: valor})
     ajustar(imagem, settings=ajustes)
 

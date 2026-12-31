@@ -163,13 +163,18 @@ namespace
 			Near(TEXT("curva de tons do original"), Data.Number(TEXT("tonemap_mode")), 4.0, 0.0);
 			for (const FString& Key : Choices.Keys())
 			{
-				FString Field = Key;
-				if (Field.RemoveFromStart(TEXT("curva_de_tons.")))
+				FString Group, Field, Channel;
+				Key.Split(TEXT("."), &Group, &Field);
+				if (Group == TEXT("curva_de_tons") || Group == TEXT("imagem_final"))
 				{
 					Near(Key, Setting(Settings, Field.Replace(TEXT("_"), TEXT(""))), Choices.Number(Key), 1e-5);
 				}
+				else if (Group == TEXT("cores_finais") && Field.Split(TEXT("."), &Field, &Channel))
+				{
+					Near(Key, Tint(Settings, Field.Replace(TEXT("_"), TEXT("")))[FCString::Atoi(*Channel)], Choices.Number(Key), 1e-5);
+				}
 			}
-			for (const TCHAR* Off : { TEXT("VignetteIntensity"), TEXT("MotionBlurAmount"), TEXT("LensFlareIntensity"), TEXT("SceneFringeIntensity") })
+			for (const TCHAR* Off : { TEXT("MotionBlurAmount"), TEXT("LensFlareIntensity"), TEXT("SceneFringeIntensity") })
 			{
 				Near(FString(Off) + TEXT(", que o original não tem"), Setting(Settings, Off), 0.0, 0.0);
 			}
@@ -182,6 +187,16 @@ namespace
 			const FBoolProperty* Override = FindFProperty<FBoolProperty>(FPostProcessSettings::StaticStruct(), *(TEXT("bOverride_") + Field));
 			True(Field + TEXT(": ajuste ligado"), Value && Override && Override->GetPropertyValue_InContainer(&Settings));
 			return Value ? Value->GetPropertyValue_InContainer(&Settings) : 0.0;
+		}
+
+		/** Um ajuste de cor da imagem pelo nome, com os quatro canais. */
+		FVector4 Tint(const FPostProcessSettings& Settings, const FString& Field)
+		{
+			const FStructProperty* Value = FindFProperty<FStructProperty>(FPostProcessSettings::StaticStruct(), *Field);
+			const FBoolProperty* Override = FindFProperty<FBoolProperty>(FPostProcessSettings::StaticStruct(), *(TEXT("bOverride_") + Field));
+			const bool bFound = Value && Value->Struct == TBaseStructure<FVector4>::Get() && Override && Override->GetPropertyValue_InContainer(&Settings);
+			True(Field + TEXT(": ajuste de cor ligado"), bFound);
+			return bFound ? *Value->ContainerPtrToValuePtr<FVector4>(&Settings) : FVector4(ForceInitToZero);
 		}
 
 		double Scalar(const UMaterialInterface* Material, const TCHAR* Parameter)
