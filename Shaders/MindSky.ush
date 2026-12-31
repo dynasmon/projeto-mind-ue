@@ -63,24 +63,31 @@ float MindSkylineHash(float3 P)
 	return frac((P.x + P.y) * P.z);
 }
 
-// skyline.gdshader: prédios distantes em caixas, com janelas calculadas no espaço do mundo.
-float3 MindSkyline(float3 WorldPosition, float3 VertexNormal, float3 Base, float3 Warm, float3 Cold, float Energy, float Lit)
+// skyline.gdshader: prédios distantes. No original as janelas eram retângulos lisos numa grade do mundo; aqui a UV conta as janelas e os
+// andares de cada parede, e cada vão tem arco, caixilho, cortina e a lâmpada lá dentro. Telhados e chaminés ficam na UV (0, 0): parede cega.
+float3 MindSkyline(float2 Grid, float3 Base, float3 Warm, float3 Cold, float Energy, float Lit)
 {
-	const float3 P = MindMeters(WorldPosition);
-	const float3 N = MindAxes(VertexNormal);
-	const bool bAlongZ = abs(N.x) > abs(N.z);
-	const float2 Grid = float2((bAlongZ ? P.z : P.x) / 1.9, P.y / 3.1);
-	const float2 Edge = fwidth(Grid);
-	if (abs(N.y) >= 0.25 || P.y <= 2.0)
-	{
-		return 0.0;
-	}
 	const float2 Id = floor(Grid);
 	const float2 F = Grid - Id;
-	const float Side = floor((bAlongZ ? P.x : P.z) * 0.35);
-	const float Window = smoothstep(0.28 - Edge.x, 0.28 + Edge.x, F.x) * smoothstep(0.72 + Edge.x, 0.72 - Edge.x, F.x)
-		* smoothstep(0.25 - Edge.y, 0.25 + Edge.y, F.y) * smoothstep(0.78 + Edge.y, 0.78 - Edge.y, F.y);
-	const float On = step(1.0 - Lit, MindSkylineHash(float3(Id, Side)));
-	const float3 Color = lerp(Warm, Cold, step(0.8, MindSkylineHash(float3(Id.yx, Side + 3.0)))) * (0.35 + 0.65 * MindSkylineHash(float3(Id, Side + 9.0)));
-	return Color * Window * On * Energy + Base * Window * 0.5;
+	const float2 Edge = max(fwidth(Grid), 1e-4);
+	const float Rnd = MindSkylineHash(float3(Id, 1.0));
+	const float Rnd2 = MindSkylineHash(float3(Id.yx, 3.0));
+	const float Rnd3 = MindSkylineHash(float3(Id, 9.0));
+
+	const float2 Half = float2(0.21, 0.27);
+	const float2 Q = (F - float2(0.5, 0.50)) / Half;
+	const float2 Soft = Edge / Half;
+	const float Top = 1.0 - 0.30 * Q.x * Q.x;
+	const float Window = smoothstep(1.0 + Soft.x, 1.0 - Soft.x, abs(Q.x)) * smoothstep(-1.0 - Soft.y, -1.0 + Soft.y, Q.y) * smoothstep(Top + Soft.y, Top - Soft.y, Q.y);
+	// de longe o caixilho é mais fino que um ponto da tela: ele some aos poucos em vez de cintilar
+	const float2 Bar = float2(abs(Q.x), min(abs(Q.y - 0.22), abs(Q.y + 0.42)));
+	const float2 Lines = smoothstep(float2(0.10, 0.055) + Soft, float2(0.10, 0.055) - Soft, Bar) * saturate(1.5 - Soft * 4.0);
+	const float Glass = 1.0 - max(Lines.x, Lines.y) * 0.9;
+
+	const float2 Lamp = float2((Rnd2 - 0.5) * 0.8, 0.55);
+	const float Glow = lerp(0.30, 1.15, exp(-dot(Q - Lamp, (Q - Lamp) * float2(0.9, 0.6))));
+	const float Curtain = step(0.35, Rnd3) * smoothstep(0.30 + 0.5 * Rnd2 - Soft.x, 0.30 + 0.5 * Rnd2 + Soft.x, abs(Q.x));
+	const float3 Color = lerp(Warm, Cold, step(0.86, Rnd2)) * (0.30 + 0.70 * Rnd3) * Glow * lerp(1.0, float3(0.55, 0.30, 0.22), Curtain);
+	const float On = step(1.0 - Lit, Rnd);
+	return (Color * On * Energy * 1.15 + Base * 0.5) * Window * Glass;
 }

@@ -231,17 +231,13 @@ def ambiente():
 
 
 def calcada():
-    """A calçada que falta no original: a pedra que se vê e o chão em que se pisa."""
-    ator = avulso(unreal.StaticMeshActor, "CalcadaAMais")
-    ajustar(ator.static_mesh_component, static_mesh=carregar(f"{MALHAS}/SM_sidewalk_more"), lighting_channels=canais(0), can_ever_affect_navigation=False)
-    ator.static_mesh_component.set_collision_profile_name("NoCollision")
+    """O chão da calçada que falta no original. A pedra que se vê já vem na malha `sidewalk`: ver Scripts/blender/rua.py."""
     dado = AJUSTES["calcada_a_mais"]
     alto = dado["altura_m"] * CM
     for nome, (x0, z0, x1, z1) in dado["retangulos_m"].items():
         piso = avulso(unreal.BlockingVolume, "Calcada" + nome, ((x0 + x1) / 2 * CM, (z0 + z1) / 2 * CM, alto / 2))
         praca.set_box(piso, unreal.Vector((x1 - x0) * CM, (z1 - z0) * CM, alto))
         piso.brush_component.set_collision_profile_name("Praca")
-    return ator
 
 
 def degraus():
@@ -271,9 +267,9 @@ def cerca():
         ator.brush_component.set_collision_profile_name("PracaCamera")
 
 
-def chuva(feitos, *avulsos):
+def chuva(feitos):
     """A chuva para no que estiver mais alto em cada ponto: o mapa sai das malhas que acabaram de ser postas."""
-    seguram = [*(feitos[o["nome"]] for o in OBJETOS if o["tipo"] == "MeshInstance3D" and o["malha"] not in ATRAVESSA), *avulsos]
+    seguram = [feitos[o["nome"]] for o in OBJETOS if o["tipo"] == "MeshInstance3D" and o["malha"] not in ATRAVESSA]
     alturas = praca.bake_heights(seguram, f"{TEXTURAS}/T_plaza_heights", LADO_DO_MAPA_M, PONTOS_DO_MAPA)
     if not editor.save_loaded_asset(alturas, only_if_is_dirty=True):
         raise RuntimeError("não gravou o mapa de alturas")
@@ -300,7 +296,8 @@ for objeto in OBJETOS:
 ambiente()
 degraus()
 cerca()
-chuva(feitos, calcada())
+calcada()
+chuva(feitos)
 mundo = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 poligonos = praca.build_navigation(mundo)
 praca.set_first_view(mundo, *(unreal.Vector(x * CM, z * CM, y * CM) for x, y, z in (VISTA["pos"], VISTA["olhar"])))

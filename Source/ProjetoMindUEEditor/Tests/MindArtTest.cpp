@@ -610,13 +610,13 @@ namespace
 	}
 }
 
-/** As 36 malhas de malhas.json, medidas nos arquivos originais, contra as importadas. */
+/** As 38 malhas de malhas.json, medidas nos arquivos que as trouxeram, contra as importadas. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaMeshesTest, "ProjetoMind.Praca.Malhas", MindArtFlags)
 bool FMindPlazaMeshesTest::RunTest(const FString&)
 {
 	FArtCheck Check;
 	// o feixe falso dos postes e o plano do chão nascem no script de importação; o teste dos objetos confere o tamanho deles
-	TSet<FString> Expected = { TEXT("SM_light_cone"), TEXT("SM_ground_plane"), TEXT("SM_sidewalk_more") };
+	TSet<FString> Expected = { TEXT("SM_light_cone"), TEXT("SM_ground_plane") };
 	for (const FString& Key : KeysOf(*Check.Meshes))
 	{
 		Check.Mesh(Key, Check.MeshData(Key));
@@ -624,7 +624,7 @@ bool FMindPlazaMeshesTest::RunTest(const FString&)
 	}
 	Check.Leftovers(MeshFolder, TEXT("SM_"), Expected);
 	Check.Report(*this);
-	TestEqual(TEXT("malhas"), Expected.Num(), 39);
+	TestEqual(TEXT("malhas"), Expected.Num(), 40);
 	AddInfo(FString::Printf(TEXT("%d valores conferidos"), Check.NumValues));
 	return true;
 }

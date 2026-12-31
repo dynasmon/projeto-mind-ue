@@ -1,0 +1,437 @@
+{
+ "cath_wall": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/medieval_blocks_03_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/medieval_blocks_03_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/medieval_blocks_03_arm.jpg",
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "tint": {
+    "r": 0.74,
+    "g": 0.75,
+    "b": 0.82,
+    "a": 1.0,
+    "hex": "bdbfd1ff"
+   },
+   "desaturate": 0.55,
+   "normal_strength": 1.0,
+   "edge_wear": 0.25,
+   "grime": 0.75
+  }
+ },
+ "cath_trim": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/rock_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/rock_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/rock_01_arm.jpg",
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "tint": {
+    "r": 0.86,
+    "g": 0.86,
+    "b": 0.92,
+    "a": 1.0,
+    "hex": "dbdbebff"
+   },
+   "desaturate": 0.72,
+   "normal_strength": 1.0,
+   "edge_wear": 0.5,
+   "grime": 0.6
+  }
+ },
+ "cath_base": {
+  "tipo": "ShaderMaterial",
+  "shader": "res://shaders/env_pbr.gdshader",
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/stone_brick_wall_001_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/stone_brick_wall_001_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/stone_brick_wall_001_arm.jpg",
+   "noise_tex": "res://assets/fx/noise.png",
+   "tint": {
+    "r": 0.86,
+    "g": 0.86,
+    "b": 0.9,
+    "a": 1.0,
+    "hex": "dbdbe6ff"
+   },
+   "desaturate": 0.72,
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "normal_strength": 1.0,
+   "vertex_ao": 1.0,
+   "edge_wear": 0.35,
+   "grime": 0.55
+  }
+ },
+ "cath_statue": {
+  "tipo": "ShaderMaterial",
+  "shader": "res://shaders/env_pbr.gdshader",
+  "parametros": {
+   "albedo_tex": "res://assets/env/props/tex/pp_gothic_statue_diff.jpg",
+   "normal_tex": "res://assets/env/props/tex/pp_gothic_statue_nor.jpg",
+   "arm_tex": "res://assets/env/props/tex/pp_gothic_statue_arm.jpg",
+   "noise_tex": "res://assets/fx/noise.png",
+   "tint": {
+    "r": 1.0,
+    "g": 1.0,
+    "b": 1.06,
+    "a": 1.0,
+    "hex": "ffffffff"
+   },
+   "desaturate": 0.75,
+   "grime": 0.5,
+   "porosity": 0.45,
+   "wet_rough": 0.24
+  }
+ },
+ "st_slab": {
+  "tipo": "ShaderMaterial",
+  "shader": "res://shaders/env_pbr.gdshader",
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/rock_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/rock_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/rock_01_arm.jpg",
+   "noise_tex": "res://assets/fx/noise.png",
+   "tint": {
+    "r": 0.72,
+    "g": 0.72,
+    "b": 0.78,
+    "a": 1.0,
+    "hex": "b8b8c7ff"
+   },
+   "desaturate": 0.65,
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "vertex_ao": 1.0,
+   "grime": 0.1,
+   "porosity": 0.5,
+   "wet_rough": 0.12,
+   "normal_strength": 1.2,
+   "edge_wear": 0.25
+  }
+ },
+ "bld_brick": {
+  "tipo": "ShaderMaterial",
+  "shader": "res://shaders/env_pbr.gdshader",
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/castle_brick_07_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/castle_brick_07_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/castle_brick_07_arm.jpg",
+   "noise_tex": "res://assets/fx/noise.png",
+   "tint": {
+    "r": 0.62,
+    "g": 0.58,
+    "b": 0.6,
+    "a": 1.0,
+    "hex": "9e9499ff"
+   },
+   "desaturate": 0.45,
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "normal_strength": 1.1,
+   "vertex_ao": 1.0,
+   "edge_wear": 0.3,
+   "grime": 0.75
+  }
+ },
+ "bld_brick_fine": {
+  "tipo": "ShaderMaterial",
+  "shader": "res://shaders/env_pbr.gdshader",
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/church_bricks_03_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/church_bricks_03_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/church_bricks_03_arm.jpg",
+   "noise_tex": "res://assets/fx/noise.png",
+   "tint": {
+    "r": 0.52,
+    "g": 0.49,
+    "b": 0.52,
+    "a": 1.0,
+    "hex": "857d85ff"
+   },
+   "desaturate": 0.55,
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "normal_strength": 1.1,
+   "vertex_ao": 1.0,
+   "edge_wear": 0.3,
+   "grime": 0.75
+  }
+ },
+ "bld_plaster": {
+  "tipo": "ShaderMaterial",
+  "shader": "res://shaders/env_pbr.gdshader",
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/plastered_wall_04_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/plastered_wall_04_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/plastered_wall_04_arm.jpg",
+   "noise_tex": "res://assets/fx/noise.png",
+   "tint": {
+    "r": 0.5,
+    "g": 0.47,
+    "b": 0.5,
+    "a": 1.0,
+    "hex": "807880ff"
+   },
+   "desaturate": 0.3,
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "normal_strength": 1.0,
+   "vertex_ao": 1.0,
+   "edge_wear": 0.3,
+   "grime": 0.9
+  }
+ },
+ "bld_stone": {
+  "tipo": "ShaderMaterial",
+  "shader": "res://shaders/env_pbr.gdshader",
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/large_sandstone_blocks_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/large_sandstone_blocks_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/large_sandstone_blocks_arm.jpg",
+   "noise_tex": "res://assets/fx/noise.png",
+   "tint": {
+    "r": 0.88,
+    "g": 0.86,
+    "b": 0.9,
+    "a": 1.0,
+    "hex": "e0dbe6ff"
+   },
+   "desaturate": 0.55,
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "normal_strength": 1.0,
+   "vertex_ao": 1.0,
+   "edge_wear": 0.35,
+   "grime": 0.6
+  }
+ },
+ "cath_roof": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/roof_slates_03_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/roof_slates_03_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/roof_slates_03_arm.jpg",
+   "uv_scale": [
+    1.0,
+    1.0
+   ],
+   "tint": {
+    "r": 0.52,
+    "g": 0.56,
+    "b": 0.64,
+    "a": 1.0,
+    "hex": "858fa3ff"
+   },
+   "desaturate": 0.4,
+   "normal_strength": 1.0,
+   "edge_wear": 0.2
+  }
+ },
+ "fac_objects": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/fac_objects_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/fac_objects_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/fac_objects_arm.jpg"
+  }
+ },
+ "fac_trim1": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/fac_trim_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/fac_trim_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/fac_trim_01_arm.jpg"
+  }
+ },
+ "fac_trim2": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/env/fac_trim_02_diff.jpg",
+   "normal_tex": "res://assets/acervo/env/fac_trim_02_nor.jpg",
+   "arm_tex": "res://assets/acervo/env/fac_trim_02_arm.jpg"
+  }
+ },
+ "pp_barrel_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_barrel_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_barrel_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_barrel_01_arm.jpg"
+  }
+ },
+ "pp_cardboard_box_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_cardboard_box_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_cardboard_box_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_cardboard_box_01_arm.jpg"
+  }
+ },
+ "pp_covered_car": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_covered_car_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_covered_car_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_covered_car_arm.jpg"
+  }
+ },
+ "pp_exterior_aircon_unit_rusted_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_exterior_aircon_unit_rusted_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_exterior_aircon_unit_rusted_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_exterior_aircon_unit_rusted_01_arm.jpg"
+  }
+ },
+ "pp_fire_hydrant": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_fire_hydrant_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_fire_hydrant_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_fire_hydrant_arm.jpg"
+  }
+ },
+ "pp_gothic_statue": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_gothic_statue_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_gothic_statue_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_gothic_statue_arm.jpg"
+  }
+ },
+ "pp_industrial_wall_lamp": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_industrial_wall_lamp_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_industrial_wall_lamp_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_industrial_wall_lamp_arm.jpg"
+  }
+ },
+ "pp_korean_public_payphone_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_korean_public_payphone_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_korean_public_payphone_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_korean_public_payphone_01_arm.jpg"
+  }
+ },
+ "pp_large_castle_door": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_large_castle_door_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_large_castle_door_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_large_castle_door_arm.jpg"
+  }
+ },
+ "pp_large_iron_gate": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_large_iron_gate_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_large_iron_gate_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_large_iron_gate_arm.jpg"
+  }
+ },
+ "pp_metal_trash_can_rust": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_metal_trash_can_rust_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_metal_trash_can_rust_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_metal_trash_can_rust_arm.jpg"
+  }
+ },
+ "pp_modular_fire_escape_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_modular_fire_escape_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_modular_fire_escape_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_modular_fire_escape_01_arm.jpg"
+  }
+ },
+ "pp_modular_fire_escape_02": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_modular_fire_escape_02_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_modular_fire_escape_02_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_modular_fire_escape_02_arm.jpg"
+  }
+ },
+ "pp_old_tyre": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_old_tyre_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_old_tyre_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_old_tyre_arm.jpg"
+  }
+ },
+ "pp_security_light": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_security_light_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_security_light_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_security_light_arm.jpg"
+  }
+ },
+ "pp_street_lamp_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_street_lamp_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_street_lamp_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_street_lamp_01_arm.jpg"
+  }
+ },
+ "pp_trashbag": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_trashbag_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_trashbag_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_trashbag_arm.jpg"
+  }
+ },
+ "pp_utility_box_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_utility_box_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_utility_box_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_utility_box_01_arm.jpg"
+  }
+ },
+ "pp_water_manhole_cover": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_water_manhole_cover_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_water_manhole_cover_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_water_manhole_cover_arm.jpg"
+  }
+ },
+ "pp_wine_barrel_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_wine_barrel_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_wine_barrel_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_wine_barrel_01_arm.jpg"
+  }
+ },
+ "pp_wooden_crate_01": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_wooden_crate_01_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_wooden_crate_01_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_wooden_crate_01_arm.jpg",
+   "tint": {
+    "r": 0.8,
+    "g": 0.76,
+    "b": 0.72,
+    "a": 1.0,
+    "hex": "ccc2b8ff"
+   },
+   "desaturate": 0.45
+  }
+ },
+ "pp_wooden_crate_02": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/props/pp_wooden_crate_02_diff.jpg",
+   "normal_tex": "res://assets/acervo/props/pp_wooden_crate_02_nor.jpg",
+   "arm_tex": "res://assets/acervo/props/pp_wooden_crate_02_arm.jpg",
+   "tint": {
+    "r": 0.8,
+    "g": 0.76,
+    "b": 0.72,
+    "a": 1.0,
+    "hex": "ccc2b8ff"
+   },
+   "desaturate": 0.45
+  }
+ }
+}

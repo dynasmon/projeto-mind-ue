@@ -1,0 +1,1108 @@
+{
+ "objetos": {
+  "Cenario/sidewalk": {
+   "materiais": [
+    "res://materials/st_slab.tres",
+    "res://materials/cath_dark.tres"
+   ]
+  },
+  "Cenario/walls": {
+   "materiais": [
+    "res://materials/bld_brick.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/cath_base.tres",
+    "res://materials/cath_iron.tres"
+   ]
+  },
+  "Cenario/skyline": {
+   "materiais": [
+    "res://materials/st_skyline.tres"
+   ]
+  },
+  "Cenario/Predio_W1": {
+   "materiais": [
+    "res://materials/fac_objects.tres",
+    "res://materials/fac_glass.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/bld_stone.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/fac_trim1.tres",
+    "res://materials/bld_brick.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/bld_plaster.tres",
+    "res://materials/bld_brick_fine.tres"
+   ]
+  },
+  "Cenario/Predio_W2": {
+   "materiais": [
+    "res://materials/fac_objects.tres",
+    "res://materials/fac_glass.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/bld_stone.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/fac_trim1.tres",
+    "res://materials/bld_plaster.tres",
+    "res://materials/bld_brick.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/bld_brick_fine.tres"
+   ]
+  },
+  "Cenario/Predio_W3": {
+   "materiais": [
+    "res://materials/fac_objects.tres",
+    "res://materials/fac_glass.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/bld_stone.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/fac_trim1.tres",
+    "res://materials/bld_brick_fine.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/bld_brick.tres",
+    "res://materials/bld_plaster.tres"
+   ]
+  },
+  "Cenario/Predio_E1": {
+   "materiais": [
+    "res://materials/fac_objects.tres",
+    "res://materials/fac_glass.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/bld_stone.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/fac_trim1.tres",
+    "res://materials/bld_plaster.tres",
+    "res://materials/bld_brick.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/bld_brick_fine.tres"
+   ]
+  },
+  "Cenario/Predio_E2": {
+   "materiais": [
+    "res://materials/fac_objects.tres",
+    "res://materials/fac_glass.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/bld_stone.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/fac_trim1.tres",
+    "res://materials/bld_brick.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/bld_plaster.tres",
+    "res://materials/bld_brick_fine.tres"
+   ]
+  },
+  "Cenario/Predio_E3": {
+   "materiais": [
+    "res://materials/fac_objects.tres",
+    "res://materials/fac_glass.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/bld_stone.tres",
+    "res://materials/fac_trim1.tres",
+    "res://materials/bld_brick_fine.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/bld_brick.tres",
+    "res://materials/bld_plaster.tres"
+   ]
+  },
+  "Cenario/Predio_S1": {
+   "materiais": [
+    "res://materials/fac_objects.tres",
+    "res://materials/fac_glass.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/bld_stone.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/fac_trim1.tres",
+    "res://materials/bld_brick_fine.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/bld_brick.tres",
+    "res://materials/bld_plaster.tres"
+   ]
+  },
+  "Cenario/Predio_S2": {
+   "materiais": [
+    "res://materials/fac_objects.tres",
+    "res://materials/fac_glass.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/bld_stone.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/fac_trim1.tres",
+    "res://materials/bld_brick.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/bld_plaster.tres",
+    "res://materials/bld_brick_fine.tres"
+   ]
+  },
+  "Cenario/fire_escape": {
+   "materiais": [
+    "res://materials/pp_modular_fire_escape_02.tres",
+    "res://materials/pp_modular_fire_escape_01.tres"
+   ]
+  },
+  "Cenario/fire_escape2": {
+   "materiais": [
+    "res://materials/pp_modular_fire_escape_02.tres",
+    "res://materials/pp_modular_fire_escape_01.tres"
+   ]
+  },
+  "Cenario/Catedral": {
+   "materiais": [
+    "res://materials/cath_trim.tres",
+    "res://materials/cath_rose.tres",
+    "res://materials/cath_wall.tres",
+    "res://materials/cath_base.tres",
+    "res://materials/cath_roof.tres",
+    "res://materials/cath_dark.tres",
+    "res://materials/cath_iron.tres"
+   ]
+  },
+  "Cenario/PortaCentral": {
+   "materiais": [
+    "res://materials/pp_large_castle_door.tres"
+   ]
+  },
+  "Cenario/PortaLateral": {
+   "materiais": [
+    "res://materials/pp_large_castle_door.tres"
+   ]
+  },
+  "Cenario/PortaLateral2": {
+   "materiais": [
+    "res://materials/pp_large_castle_door.tres"
+   ]
+  },
+  "Cenario/pedestal": {
+   "materiais": [
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Estatua": {
+   "materiais": [
+    "res://materials/pp_gothic_statue.tres"
+   ]
+  },
+  "Cenario/PortaCentral2": {
+   "materiais": [
+    "res://materials/pp_large_castle_door.tres"
+   ]
+  },
+  "Cenario/PortaLateral3": {
+   "materiais": [
+    "res://materials/pp_large_castle_door.tres"
+   ]
+  },
+  "Cenario/PortaLateral4": {
+   "materiais": [
+    "res://materials/pp_large_castle_door.tres"
+   ]
+  },
+  "Cenario/pedestal2": {
+   "materiais": [
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Estatua2": {
+   "materiais": [
+    "res://materials/pp_gothic_statue.tres"
+   ]
+  },
+  "Cenario/Portao": {
+   "materiais": [
+    "res://materials/pp_large_iron_gate.tres"
+   ]
+  },
+  "Aderecos/Caixote": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_02.tres"
+   ]
+  },
+  "Aderecos/Caixote2": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_02.tres"
+   ]
+  },
+  "Aderecos/Caixote3": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_02.tres"
+   ]
+  },
+  "Aderecos/Caixote4": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_01.tres"
+   ]
+  },
+  "Aderecos/Caixote5": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_02.tres"
+   ]
+  },
+  "Aderecos/Caixote6": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_02.tres"
+   ]
+  },
+  "Aderecos/Caixote7": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_01.tres"
+   ]
+  },
+  "Aderecos/Caixote8": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_01.tres"
+   ]
+  },
+  "Aderecos/Caixote9": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_02.tres"
+   ]
+  },
+  "Aderecos/Caixote10": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_02.tres"
+   ]
+  },
+  "Aderecos/Caixote11": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_02.tres"
+   ]
+  },
+  "Aderecos/Caixote12": {
+   "materiais": [
+    "res://materials/pp_wooden_crate_01.tres"
+   ]
+  },
+  "Aderecos/Barril": {
+   "materiais": [
+    "res://materials/pp_wine_barrel_01.tres"
+   ]
+  },
+  "Aderecos/Barril2": {
+   "materiais": [
+    "res://materials/pp_wine_barrel_01.tres"
+   ]
+  },
+  "Aderecos/Barril3": {
+   "materiais": [
+    "res://materials/pp_barrel_01.tres"
+   ]
+  },
+  "Aderecos/Barril4": {
+   "materiais": [
+    "res://materials/pp_barrel_01.tres"
+   ]
+  },
+  "Aderecos/Barril5": {
+   "materiais": [
+    "res://materials/pp_barrel_01.tres"
+   ]
+  },
+  "Aderecos/Barril6": {
+   "materiais": [
+    "res://materials/pp_wine_barrel_01.tres"
+   ]
+  },
+  "Aderecos/Barril7": {
+   "materiais": [
+    "res://materials/pp_wine_barrel_01.tres"
+   ]
+  },
+  "Aderecos/CarroCoberto": {
+   "materiais": [
+    "res://materials/pp_covered_car.tres"
+   ]
+  },
+  "Aderecos/Hidrante": {
+   "materiais": [
+    "res://materials/pp_fire_hydrant.tres"
+   ]
+  },
+  "Aderecos/CaixaEletrica": {
+   "materiais": [
+    "res://materials/pp_utility_box_01.tres"
+   ]
+  },
+  "Aderecos/CaixaEletrica2": {
+   "materiais": [
+    "res://materials/pp_utility_box_01.tres"
+   ]
+  },
+  "Aderecos/CaixaEletrica3": {
+   "materiais": [
+    "res://materials/pp_utility_box_01.tres"
+   ]
+  },
+  "Aderecos/CaixaEletrica4": {
+   "materiais": [
+    "res://materials/pp_utility_box_01.tres"
+   ]
+  },
+  "Aderecos/Telefone": {
+   "materiais": [
+    "res://materials/pp_korean_public_payphone_01.tres"
+   ]
+  },
+  "Aderecos/Lixeira": {
+   "materiais": [
+    "res://materials/pp_metal_trash_can_rust.tres"
+   ]
+  },
+  "Aderecos/Lixeira2": {
+   "materiais": [
+    "res://materials/pp_metal_trash_can_rust.tres"
+   ]
+  },
+  "Aderecos/Lixeira3": {
+   "materiais": [
+    "res://materials/pp_metal_trash_can_rust.tres"
+   ]
+  },
+  "Aderecos/Lixeira4": {
+   "materiais": [
+    "res://materials/pp_metal_trash_can_rust.tres"
+   ]
+  },
+  "Aderecos/Lixeira5": {
+   "materiais": [
+    "res://materials/pp_metal_trash_can_rust.tres"
+   ]
+  },
+  "Aderecos/Lixeira6": {
+   "materiais": [
+    "res://materials/pp_metal_trash_can_rust.tres"
+   ]
+  },
+  "Aderecos/Lixeira7": {
+   "materiais": [
+    "res://materials/pp_metal_trash_can_rust.tres"
+   ]
+  },
+  "Aderecos/SacoLixo": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo2": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo3": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo4": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo5": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo6": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo7": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo8": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo9": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/SacoLixo10": {
+   "materiais": [
+    "res://materials/pp_trashbag.tres"
+   ]
+  },
+  "Aderecos/Papelao": {
+   "materiais": [
+    "res://materials/pp_cardboard_box_01.tres"
+   ]
+  },
+  "Aderecos/Papelao2": {
+   "materiais": [
+    "res://materials/pp_cardboard_box_01.tres"
+   ]
+  },
+  "Aderecos/Papelao3": {
+   "materiais": [
+    "res://materials/pp_cardboard_box_01.tres"
+   ]
+  },
+  "Aderecos/Papelao4": {
+   "materiais": [
+    "res://materials/pp_cardboard_box_01.tres"
+   ]
+  },
+  "Aderecos/Papelao5": {
+   "materiais": [
+    "res://materials/pp_cardboard_box_01.tres"
+   ]
+  },
+  "Aderecos/Pneu": {
+   "materiais": [
+    "res://materials/pp_old_tyre.tres"
+   ]
+  },
+  "Aderecos/Pneu2": {
+   "materiais": [
+    "res://materials/pp_old_tyre.tres"
+   ]
+  },
+  "Aderecos/TampaBueiro": {
+   "materiais": [
+    "res://materials/pp_water_manhole_cover.tres"
+   ]
+  },
+  "Aderecos/TampaBueiro2": {
+   "materiais": [
+    "res://materials/pp_water_manhole_cover.tres"
+   ]
+  },
+  "Aderecos/TampaBueiro3": {
+   "materiais": [
+    "res://materials/pp_water_manhole_cover.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado2": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado3": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado4": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado5": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado6": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado7": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado8": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado9": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/ArCondicionado10": {
+   "materiais": [
+    "res://materials/pp_exterior_aircon_unit_rusted_01.tres",
+    "res://materials/pp_exterior_aircon_unit_rusted_02.tres"
+   ]
+  },
+  "Aderecos/Arandela": {
+   "materiais": [
+    "res://materials/pp_industrial_wall_lamp.tres",
+    "res://materials/pp_industrial_wall_lamp_glass.tres"
+   ]
+  },
+  "Aderecos/Arandela2": {
+   "materiais": [
+    "res://materials/pp_industrial_wall_lamp.tres",
+    "res://materials/pp_industrial_wall_lamp_glass.tres"
+   ]
+  },
+  "Aderecos/Arandela3": {
+   "materiais": [
+    "res://materials/pp_industrial_wall_lamp.tres",
+    "res://materials/pp_industrial_wall_lamp_glass.tres"
+   ]
+  },
+  "Aderecos/Arandela4": {
+   "materiais": [
+    "res://materials/pp_industrial_wall_lamp.tres",
+    "res://materials/pp_industrial_wall_lamp_glass.tres"
+   ]
+  },
+  "Aderecos/Arandela5": {
+   "materiais": [
+    "res://materials/pp_industrial_wall_lamp.tres",
+    "res://materials/pp_industrial_wall_lamp_glass.tres"
+   ]
+  },
+  "Aderecos/Arandela6": {
+   "materiais": [
+    "res://materials/pp_industrial_wall_lamp.tres",
+    "res://materials/pp_industrial_wall_lamp_glass.tres"
+   ]
+  },
+  "Aderecos/Refletor": {
+   "materiais": [
+    "res://materials/pp_security_light.tres",
+    "res://materials/pp_security_light_bulb.tres",
+    "res://materials/pp_security_light_glass.tres"
+   ]
+  },
+  "Aderecos/Refletor2": {
+   "materiais": [
+    "res://materials/pp_security_light.tres",
+    "res://materials/pp_security_light_bulb.tres",
+    "res://materials/pp_security_light_glass.tres"
+   ]
+  },
+  "Aderecos/Refletor3": {
+   "materiais": [
+    "res://materials/pp_security_light.tres",
+    "res://materials/pp_security_light_bulb.tres",
+    "res://materials/pp_security_light_glass.tres"
+   ]
+  },
+  "Aderecos/Refletor4": {
+   "materiais": [
+    "res://materials/pp_security_light.tres",
+    "res://materials/pp_security_light_bulb.tres",
+    "res://materials/pp_security_light_glass.tres"
+   ]
+  },
+  "Luzes/Braseiro": {
+   "materiais": [
+    "res://materials/st_iron.tres",
+    "res://materials/st_coals.tres"
+   ]
+  },
+  "Luzes/Braseiro2": {
+   "materiais": [
+    "res://materials/st_iron.tres",
+    "res://materials/st_coals.tres"
+   ]
+  },
+  "Luzes/Lampiao1": {
+   "materiais": [
+    "res://materials/pp_street_lamp_01.tres",
+    "res://materials/pp_street_lamp_01_glass.tres",
+    "res://materials/pp_street_lamp_01_bulb.tres"
+   ]
+  },
+  "Luzes/Lampiao2": {
+   "materiais": [
+    "res://materials/pp_street_lamp_01.tres",
+    "res://materials/pp_street_lamp_01_glass.tres",
+    "res://materials/pp_street_lamp_01_bulb.tres"
+   ]
+  },
+  "Luzes/Lampiao3": {
+   "materiais": [
+    "res://materials/pp_street_lamp_01.tres",
+    "res://materials/pp_street_lamp_01_glass.tres",
+    "res://materials/pp_street_lamp_01_bulb.tres"
+   ]
+  },
+  "Luzes/Lampiao4": {
+   "materiais": [
+    "res://materials/pp_street_lamp_01.tres",
+    "res://materials/pp_street_lamp_01_glass.tres",
+    "res://materials/pp_street_lamp_01_bulb.tres"
+   ]
+  },
+  "Luzes/Lampiao5": {
+   "materiais": [
+    "res://materials/pp_street_lamp_01.tres",
+    "res://materials/pp_street_lamp_01_glass.tres",
+    "res://materials/pp_street_lamp_01_bulb.tres"
+   ]
+  },
+  "Luzes/Lampiao6": {
+   "materiais": [
+    "res://materials/pp_street_lamp_01.tres",
+    "res://materials/pp_street_lamp_01_glass.tres",
+    "res://materials/pp_street_lamp_01_bulb.tres"
+   ]
+  },
+  "Cenario/TorreOeste": {
+   "tipo": "MeshInstance3D",
+   "malha": "cathedral_tower",
+   "godot": {
+    "pos": [
+     -11.0,
+     0.0,
+     -24.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "escala": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     -1100.0,
+     -2400.0,
+     0.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     -0.0,
+     1.0
+    ],
+    "escala": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_wall.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/cath_rose.tres",
+    "res://materials/cath_base.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/cath_lancet.tres",
+    "res://materials/cath_dark.tres",
+    "res://materials/cath_roof.tres"
+   ]
+  },
+  "Cenario/TorreLeste": {
+   "tipo": "MeshInstance3D",
+   "malha": "cathedral_tower",
+   "godot": {
+    "pos": [
+     11.0,
+     0.0,
+     -24.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "escala": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     1100.0,
+     -2400.0,
+     0.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     -0.0,
+     1.0
+    ],
+    "escala": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_wall.tres",
+    "res://materials/cath_trim.tres",
+    "res://materials/cath_rose.tres",
+    "res://materials/cath_base.tres",
+    "res://materials/cath_iron.tres",
+    "res://materials/cath_lancet.tres",
+    "res://materials/cath_dark.tres",
+    "res://materials/cath_roof.tres"
+   ]
+  },
+  "Cenario/Rainha1": {
+   "tipo": "MeshInstance3D",
+   "malha": "statue_niche",
+   "godot": {
+    "pos": [
+     -6.5,
+     10.29,
+     -23.88
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.06104853953485687,
+     0.0,
+     0.9981347984218669
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     -650.0,
+     -2388.0,
+     1029.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     -0.06104853953485687,
+     0.9981347984218669
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_statue.tres",
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Rainha2": {
+   "tipo": "MeshInstance3D",
+   "malha": "statue_niche",
+   "godot": {
+    "pos": [
+     -5.5,
+     10.29,
+     -23.88
+    ],
+    "quat_xyzw": [
+     0.0,
+     -0.09584575252022398,
+     0.0,
+     0.9953961983671789
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     -550.0,
+     -2388.0,
+     1029.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     0.09584575252022398,
+     0.9953961983671789
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_statue.tres",
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Rainha3": {
+   "tipo": "MeshInstance3D",
+   "malha": "statue_niche",
+   "godot": {
+    "pos": [
+     -4.5,
+     10.29,
+     -23.88
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.03489949670250097,
+     0.0,
+     0.9993908270190958
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     -450.0,
+     -2388.0,
+     1029.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     -0.03489949670250097,
+     0.9993908270190958
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_statue.tres",
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Rainha4": {
+   "tipo": "MeshInstance3D",
+   "malha": "statue_niche",
+   "godot": {
+    "pos": [
+     -3.5,
+     10.29,
+     -23.88
+    ],
+    "quat_xyzw": [
+     0.0,
+     -0.052335956242943835,
+     0.0,
+     0.9986295347545738
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     -350.0,
+     -2388.0,
+     1029.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     0.052335956242943835,
+     0.9986295347545738
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_statue.tres",
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Rainha5": {
+   "tipo": "MeshInstance3D",
+   "malha": "statue_niche",
+   "godot": {
+    "pos": [
+     3.5,
+     10.29,
+     -23.88
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.10452846326765347,
+     0.0,
+     0.9945218953682733
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     350.0,
+     -2388.0,
+     1029.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     -0.10452846326765347,
+     0.9945218953682733
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_statue.tres",
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Rainha6": {
+   "tipo": "MeshInstance3D",
+   "malha": "statue_niche",
+   "godot": {
+    "pos": [
+     4.5,
+     10.29,
+     -23.88
+    ],
+    "quat_xyzw": [
+     0.0,
+     -0.026176948307873153,
+     0.0,
+     0.9996573249755573
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     450.0,
+     -2388.0,
+     1029.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     0.026176948307873153,
+     0.9996573249755573
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_statue.tres",
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Rainha7": {
+   "tipo": "MeshInstance3D",
+   "malha": "statue_niche",
+   "godot": {
+    "pos": [
+     5.5,
+     10.29,
+     -23.88
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.07845909572784494,
+     0.0,
+     0.996917333733128
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     550.0,
+     -2388.0,
+     1029.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     -0.07845909572784494,
+     0.996917333733128
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_statue.tres",
+    "res://materials/cath_trim.tres"
+   ]
+  },
+  "Cenario/Rainha8": {
+   "tipo": "MeshInstance3D",
+   "malha": "statue_niche",
+   "godot": {
+    "pos": [
+     6.5,
+     10.29,
+     -23.88
+    ],
+    "quat_xyzw": [
+     0.0,
+     -0.0697564737441253,
+     0.0,
+     0.9975640502598242
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "unreal": {
+    "pos_cm": [
+     650.0,
+     -2388.0,
+     1029.0
+    ],
+    "quat_xyzw": [
+     0.0,
+     0.0,
+     0.0697564737441253,
+     0.9975640502598242
+    ],
+    "escala": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   "materiais": [
+    "res://materials/cath_statue.tres",
+    "res://materials/cath_trim.tres"
+   ]
+  }
+ }
+}

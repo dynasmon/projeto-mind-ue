@@ -533,12 +533,12 @@ namespace
 	};
 }
 
-/** Os 244 objetos de praca.json, e o que o extrator tirou a mais da cena original, contra o nível. */
+/** Os 244 objetos de praca.json e os 10 da arte definitiva (Dados/arte), e o que o extrator tirou a mais da cena original, contra o nível. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindPlazaObjectsTest, "ProjetoMind.Praca.Objetos", MindPlazaFlags)
 bool FMindPlazaObjectsTest::RunTest(const FString&)
 {
 	FPlazaCheck Check(MindPlaza::Open(*this));
-	TestEqual(TEXT("objetos no JSON"), Check.Objects.Num(), 244);
+	TestEqual(TEXT("objetos no JSON"), Check.Objects.Num(), 254);
 	int32 Expected = 0;
 	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Check.Objects)
 	{

@@ -1,0 +1,32 @@
+{
+ "Cenario/TorreOeste": {
+  "layers": 2.0
+ },
+ "Cenario/TorreLeste": {
+  "layers": 2.0
+ },
+ "Cenario/Rainha1": {
+  "layers": 2.0
+ },
+ "Cenario/Rainha2": {
+  "layers": 2.0
+ },
+ "Cenario/Rainha3": {
+  "layers": 2.0
+ },
+ "Cenario/Rainha4": {
+  "layers": 2.0
+ },
+ "Cenario/Rainha5": {
+  "layers": 2.0
+ },
+ "Cenario/Rainha6": {
+  "layers": 2.0
+ },
+ "Cenario/Rainha7": {
+  "layers": 2.0
+ },
+ "Cenario/Rainha8": {
+  "layers": 2.0
+ }
+}

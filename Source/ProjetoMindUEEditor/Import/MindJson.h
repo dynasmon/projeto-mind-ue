@@ -14,7 +14,7 @@
 class FMindJson
 {
 public:
-	/** Lê `Dados/<arquivo>`. Nulo se não existir ou estiver malformado. */
+	/** Lê `Dados/<arquivo>` e soma a ele `Dados/arte/<arquivo>`, o que a arte definitiva troca. Nulo se não existir ou estiver malformado. */
 	static TSharedPtr<FJsonObject> Load(const FString& File);
 
 	/** A unidade que o campo declara em `Units` ou `Unidade`. Vazia se nenhuma. */

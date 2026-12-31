@@ -171,7 +171,7 @@ def horizonte():
     g = Grafo("M_Skyline", "skyline")
     base = g.parametro("base")
     s = g.codigo("MindSky.ush", "MindSkyline", 3, {
-        "WorldPosition": g.posicao(), "VertexNormal": g.no("VertexNormalWS"), "Base": base, "Warm": g.parametro("warm"), "Cold": g.parametro("cold"), "Energy": g.parametro("energy"), "Lit": g.parametro("lit")})
+        "Grid": g.uv(), "Base": base, "Warm": g.parametro("warm"), "Cold": g.parametro("cold"), "Energy": g.parametro("energy"), "Lit": g.parametro("lit")})
     g.superficie(BaseColor=base, Metallic=g.valor(0.0), Specular=g.valor(0.0), Roughness=g.valor(1.0), EmissiveColor=s["return"])
     return g
 

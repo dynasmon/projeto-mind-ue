@@ -11,19 +11,22 @@ import sys
 import unreal
 
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Scripts"))
-from mind_comum import C, MALHAS, MATERIAIS, PROJETO, TIPOS, atual, aviso, carregar, dados, gravar, importar, importar_texturas, ler, marca
+from mind_comum import C, FEITO, MALHAS, MATERIAIS, PROJETO, TIPOS, arte, atual, aviso, carregar, dados, editor, gravar, importar, importar_texturas, ler, marca
 from mind_glb import Glb
 from mind_grafo import SHADERS, colecao, instancia, shader_de
 import mind_materiais
 
 ORIGEM = " ".join(sys.argv[1:])  # o editor separa em cada espaço, e o nome da pasta pode ter algum
 PRACA = dados("praca.json")["objetos"]
-CALCADA_A_MAIS = dados("praca_ajustes.json")["calcada_a_mais"]
 MATERIAIS_JSON = dados("materiais.json")
 RESUMOS = dados("malhas.json")
+REFEITAS = arte("malhas.json")  # as que Scripts/blender faz
 
 # peças finas somem de longe se o Nanite não preservar a área delas
 FINAS = {"cables", "fire_escape", "large_iron_gate", "brazier", "street_lamp_01", "industrial_wall_lamp", "walls"}
+
+# triângulos da malha de reserva das peças refeitas, a que os reflexos e a luz indireta enxergam: sem limite, só a catedral custaria mais que o resto da praça
+RESERVA = 24000
 
 
 def materiais_da_praca():
@@ -75,20 +78,6 @@ def criar_chao():
     cantos = [z * (n + 1) + x for z in range(n) for x in range(n)]
     Glb.malha("ground_plane", posicoes, [(0.0, 1.0, 0.0)] * len(posicoes), [[(x + 0.5, z + 0.5) for x, _, z in posicoes]],
               [t for a in cantos for t in ((a, a + n + 1, a + 1), (a + 1, a + n + 1, a + n + 2))]).gravar(arquivo)
-    return arquivo
-
-
-def criar_calcada():
-    """A calçada que falta no original, com a pedra na mesma escala e no mesmo prumo da outra: lá a textura cobre 2 m e o canto dela cai em z = -2."""
-    posicoes, triangulos = [], []
-    for x0, z0, x1, z1 in CALCADA_A_MAIS["retangulos_m"].values():
-        colunas, linhas = (max(1, round((b - a) / 0.5)) for a, b in ((x0, x1), (z0, z1)))
-        inicio = len(posicoes)
-        posicoes += [(x0 + (x1 - x0) * c / colunas, CALCADA_A_MAIS["altura_m"], z0 + (z1 - z0) * l / linhas) for l in range(linhas + 1) for c in range(colunas + 1)]
-        n = colunas + 1
-        triangulos += [t for l in range(linhas) for c in range(colunas) for a in [inicio + l * n + c] for t in ((a, a + n, a + 1), (a + 1, a + n, a + n + 1))]
-    arquivo = os.path.join(PROJETO, "Intermediate", "sidewalk_more.glb")
-    Glb.malha("sidewalk_more", posicoes, [(0.0, 1.0, 0.0)] * len(posicoes), [[(x * 0.5, z * 0.5 + 1.0) for x, _, z in posicoes]], triangulos, (0.0, 1.0, 0.0, 1.0)).gravar(arquivo)
     return arquivo
 
 
@@ -144,11 +133,16 @@ def malhas():
                 raise RuntimeError(f"{nome}: objetos com materiais diferentes para a mesma malha")
     pedidos = {}
     for nome, certos in sorted(pedidas.items()):
-        arquivo = muros() if nome == "walls" else os.path.join(ORIGEM, "malhas_praca", f"{nome}.glb")
-        assinatura = marca(ler(arquivo), certos, nome in FINAS, 1)
+        if nome in REFEITAS:
+            arquivo = os.path.join(FEITO, "malhas", f"{nome}.glb")
+            if not os.path.exists(arquivo) and editor.does_asset_exist(f"{MALHAS}/SM_{nome}"):
+                continue  # o acervo não está neste computador: fica a que já foi importada
+        else:
+            arquivo = muros() if nome == "walls" else os.path.join(ORIGEM, "malhas_praca", f"{nome}.glb")
+        assinatura = marca(ler(arquivo), certos, nome in FINAS, 1, *([RESERVA] if nome in REFEITAS else []))
         if not atual(f"{MALHAS}/SM_{nome}", assinatura):
             pedidos[nome] = (arquivo, dict(zip(RESUMOS[nome]["materiais"], certos)), assinatura)
-    feitas = (("light_cone", criar_feixe(), "light_cone"), ("ground_plane", criar_chao(), "ground"), ("sidewalk_more", criar_calcada(), "st_granite"))
+    feitas = (("light_cone", criar_feixe(), "light_cone"), ("ground_plane", criar_chao(), "ground"))
     for nome, arquivo, material in feitas:
         assinatura = marca(ler(arquivo), 1)
         if not atual(f"{MALHAS}/SM_{nome}", assinatura):
@@ -163,6 +157,9 @@ def malhas():
         nanite.enabled = nome != "light_cone"
         if nome in FINAS:
             nanite.shape_preservation = unreal.NaniteShapePreservation.PRESERVE_AREA
+        if nome in REFEITAS:
+            nanite.fallback_target = unreal.NaniteFallbackTarget.PERCENT_TRIANGLES
+            nanite.fallback_percent_triangles = min(1.0, RESERVA / REFEITAS[nome]["triangulos"])
         malha.set_editor_property("nanite_settings", nanite)
         gravar(malha, assinatura)
     aviso(f"{len(pedidas) + len(feitas)} malhas, {len(pedidos)} importadas")

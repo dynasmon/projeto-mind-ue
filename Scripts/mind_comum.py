@@ -11,14 +11,34 @@ PASTA = "/Game/Mind/Environment"
 MALHAS, TEXTURAS, MATERIAIS = f"{PASTA}/Meshes", f"{PASTA}/Textures", f"{PASTA}/Materials"
 PERSONAGENS, EFEITOS = "/Game/Mind/Characters", "/Game/Mind/Fx"
 MARCA = "MindFonte"
+FEITO = os.environ.get("MIND_ACERVO", "C:/Dev/Acervo") + "/feito"  # o que Scripts/blender gera: fica fora do repositório
 
 editor = unreal.EditorAssetLibrary
 ferramentas = unreal.AssetToolsHelpers.get_asset_tools()
 
 
+def arte(nome):
+    """O que a arte definitiva troca em Dados/<nome>: ver Scripts/receitas.py."""
+    caminho = os.path.join(PROJETO, "Dados", "arte", nome)
+    if not os.path.exists(caminho):
+        return {}
+    with open(caminho, encoding="utf-8") as arquivo:
+        return json.load(arquivo)
+
+
+def somar(base, novo):
+    """Objeto com objeto, chave a chave; uma lista de peças recebe um objeto por nome; o resto é trocado. A mesma conta de FMindJson::Load."""
+    if isinstance(base, dict) and isinstance(novo, dict):
+        return {**base, **{chave: somar(base.get(chave), valor) for chave, valor in novo.items()}}
+    if isinstance(base, list) and isinstance(novo, dict):
+        nomes = {peca["nome"] for peca in base}
+        return [somar(peca, novo.get(peca["nome"], {})) for peca in base] + [{"nome": nome, **peca} for nome, peca in novo.items() if nome not in nomes]
+    return novo
+
+
 def dados(nome):
     with open(os.path.join(PROJETO, "Dados", nome), encoding="utf-8") as arquivo:
-        return json.load(arquivo)
+        return somar(json.load(arquivo), arte(nome))
 
 
 def pascal(chave):
@@ -122,7 +142,10 @@ def importar_texturas(origem, pedidos):
     """`pedidos`: caminho `res://` de cada imagem e as opções dela."""
     novas = {}
     for caminho, opcoes in sorted(pedidos.items()):
-        arquivo = os.path.join(origem, "godot", caminho.removeprefix("res://"))
+        nossa = caminho.startswith("res://assets/acervo/")
+        arquivo = os.path.join(FEITO, "texturas", caminho.removeprefix("res://assets/acervo/")) if nossa else os.path.join(origem, "godot", caminho.removeprefix("res://"))
+        if nossa and not os.path.exists(arquivo) and editor.does_asset_exist(textura(caminho)):
+            continue  # o acervo não está neste computador: fica a que já foi importada
         assinatura = marca(ler(arquivo), opcoes)
         if not atual(textura(caminho), assinatura):
             novas[textura(caminho)] = (arquivo, opcoes, assinatura)

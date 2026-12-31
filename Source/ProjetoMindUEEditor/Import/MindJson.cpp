@@ -81,6 +81,56 @@ namespace
 	{
 		return Json->Type == EJson::Boolean ? (Json->AsBool() ? TEXT("true") : TEXT("false")) : Json->AsString();
 	}
+
+	TSharedPtr<FJsonObject> ReadJson(const FString& File)
+	{
+		FString Text;
+		TSharedPtr<FJsonObject> Json;
+		if (FFileHelper::LoadFileToString(Text, *File, FFileHelper::EHashOptions::None, FILEREAD_Silent))
+		{
+			FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json);
+		}
+		return Json;
+	}
+
+	/** Objeto com objeto, chave a chave; uma lista de peças recebe um objeto por nome; o resto é trocado. A mesma conta de `somar`, em Scripts/mind_comum.py. */
+	TSharedPtr<FJsonValue> Overlay(const TSharedPtr<FJsonValue>& Base, const TSharedPtr<FJsonValue>& Ours)
+	{
+		const TSharedPtr<FJsonObject>* Changes = nullptr;
+		if (!Base || !Ours->TryGetObject(Changes))
+		{
+			return Ours;
+		}
+		const TSharedPtr<FJsonObject>* Original = nullptr;
+		if (Base->TryGetObject(Original))
+		{
+			for (const auto& Pair : (*Changes)->Values)
+			{
+				const FString Key(*Pair.Key);
+				(*Original)->SetField(Key, Overlay((*Original)->TryGetField(Key), Pair.Value));
+			}
+			return Base;
+		}
+		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+		if (!Base->TryGetArray(List))
+		{
+			return Ours;
+		}
+		TArray<TSharedPtr<FJsonValue>> Pieces = *List;
+		for (const auto& Pair : (*Changes)->Values)
+		{
+			const FString Name(*Pair.Key);
+			TSharedPtr<FJsonValue>* Known = Pieces.FindByPredicate([&Name](const TSharedPtr<FJsonValue>& Piece) { return Piece->AsObject()->GetStringField(TEXT("nome")) == Name; });
+			if (Known)
+			{
+				*Known = Overlay(*Known, Pair.Value);
+				continue;
+			}
+			Pair.Value->AsObject()->SetStringField(TEXT("nome"), Name);
+			Pieces.Add(Pair.Value);
+		}
+		return MakeShared<FJsonValueArray>(Pieces);
+	}
 }
 
 const FString& FMindJson::UnitName(const FProperty* Property)
@@ -90,13 +140,9 @@ const FString& FMindJson::UnitName(const FProperty* Property)
 
 TSharedPtr<FJsonObject> FMindJson::Load(const FString& File)
 {
-	FString Text;
-	TSharedPtr<FJsonObject> Json;
-	if (FFileHelper::LoadFileToString(Text, *(FPaths::ProjectDir() / TEXT("Dados") / File)))
-	{
-		FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json);
-	}
-	return Json;
+	const TSharedPtr<FJsonObject> Json = ReadJson(FPaths::ProjectDir() / TEXT("Dados") / File);
+	const TSharedPtr<FJsonObject> Ours = ReadJson(FPaths::ProjectDir() / TEXT("Dados/arte") / File);
+	return Json && Ours ? Overlay(MakeShared<FJsonValueObject>(Json), MakeShared<FJsonValueObject>(Ours))->AsObject() : Json;
 }
 
 int32 FMindJson::CountValues(const TSharedPtr<FJsonValue>& Json)

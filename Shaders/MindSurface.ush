@@ -46,7 +46,8 @@ float3 MindSurface(
 	const float R = clamp(Arm.g * RoughMul, 0.04, 1.0);
 	const float Near = Rain * smoothstep(26.0, 6.0, length(WorldPosition - CameraPosition) * 0.01);
 	// degraus, calçada e tampas: poças rasas, menos nas quinas gastas e no que absorve a água
-	const float Flat = smoothstep(0.90, 0.985, Up);
+	// debaixo de arco, beiral ou banco a chuva não empoça; nas molduras estreitas dos prédios também não
+	const float Flat = smoothstep(0.90, 0.985, Up) * smoothstep(0.25, 0.62, Ao) * smoothstep(3.2, 2.4, P.y);
 	const float Pool = Flat * Wetness * smoothstep(0.44, 0.60, PoolNoise.x * 0.7 + PoolNoise.y * 0.3) * (1.0 - saturate(Weights.r * EdgeWear * 3.0));
 	const float2 Rings = Flat * Near * (MindRipple(DropA, Time * 0.95, Rain) + MindRipple(DropB, Time * 1.12 + 0.3, Rain));
 	// paredes: fios de água nos caminhos que já são mais úmidos
