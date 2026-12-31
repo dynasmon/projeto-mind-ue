@@ -131,6 +131,11 @@ void UMindRehearsal::Do(const FString& What)
 			} },
 		{ TEXT("portoes"), [&] { CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD())->PressGates(); } },
 		{ TEXT("pausar"), [&] { CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD())->PressPause(); } },
+		{ TEXT("limpar"), [&]
+			{
+				AMindHud& Hud = *CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD());
+				Hud.bShowPanels = Hud.bShowFps = false;
+			} },
 		{ TEXT("treino"), [&] { UMindMatch::Get(*GetWorld()).Practice(); } } };
 	if (const TFunction<void()>* Action = Actions.Find(What))
 	{

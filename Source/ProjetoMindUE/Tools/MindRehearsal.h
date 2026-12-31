@@ -17,7 +17,8 @@ class FJsonObject;
  *   {"t": 0, "vista": [x, y, z, guinada, altura, campo]}   câmera livre; [] volta para a do herói
  *   {"t": 1, "andar": [frente, direita], "correr": true}
  *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, rajada, onda, requiem (já com os pontos), atirar e parar
- *                                                  (o gatilho fica preso), trocar (de espada), agachar, curar, imortal, cair (morto), matar (todos os inimigos), portoes (a escolha), pausar (ou voltar), treino, relampago
+ *                                                  (o gatilho fica preso), trocar (de espada), agachar, curar, imortal, cair (morto), matar (todos os inimigos), portoes (a escolha), pausar (ou voltar), treino, relampago,
+ *                                                  limpar (some com a interface)
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}   com "classe": "ork_bruto", outro inimigo; "calmos" não atacam; [x, y, z] fora do chão da praça
  *   {"t": 2, "ataca": "esmagar"}                   todos os que têm esse ataque o começam agora
  *   {"t": 2, "abate": [x, y, lançamento], "forte": true}   mata todos com um golpe nesta direção, que ainda os lança a tantos cm/s para cima
