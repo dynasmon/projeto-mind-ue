@@ -1,12 +1,16 @@
 #include "Animation/AnimSequence.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Data/MindCatalog.h"
+#include "Data/MindData.h"
 #include "Data/MindUnits.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2DArray.h"
 #include "Import/MindAssets.h"
 #include "Import/MindJson.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Tests/MindCheck.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -256,6 +260,59 @@ bool FMindCharacterModelsTest::RunTest(const FString&)
 }
 
 /** Teste do teste: com um único valor trocado por vez, a comparação tem de reclamar todas as vezes. */
+/** O que segura o custo das peças em alta: níveis de detalhe, reflexo com a malha simples e os acabamentos num conjunto só. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindCharacterLevelsTest, "ProjetoMind.Personagens.Niveis", MindCharacterFlags)
+bool FMindCharacterLevelsTest::RunTest(const FString&)
+{
+	struct FLevels
+	{
+		const TCHAR* Folder;
+		int32 Num;
+		int32 Reflected;
+	};
+	for (const FLevels& Levels : { FLevels{ TEXT("Hero"), 3, 2 }, FLevels{ TEXT("Goblin"), 4, 2 }, FLevels{ TEXT("Ork"), 4, 2 } })
+	{
+		TArray<FAssetData> Found;
+		IAssetRegistry::GetChecked().GetAssetsByPath(FName(FString(TEXT("/Game/Mind/Characters/")) / Levels.Folder / TEXT("Meshes")), Found);
+		int32 NumMeshes = 0;
+		for (const FAssetData& Asset : Found)
+		{
+			const USkeletalMesh* Mesh = Cast<USkeletalMesh>(Asset.GetAsset());
+			if (!Mesh)
+			{
+				continue;
+			}
+			++NumMeshes;
+			TestEqual(Mesh->GetName() + TEXT(": níveis"), Mesh->GetLODNum(), Levels.Num);
+			TestEqual(Mesh->GetName() + TEXT(": nível dos reflexos"), Mesh->GetRayTracingMinLOD(), Levels.Reflected);
+			TestFalse(Mesh->GetName() + TEXT(": Nanite"), Mesh->IsNaniteEnabled());
+			const FSkeletalMeshRenderData* Data = Mesh->GetResourceForRendering();
+			for (int32 Level = 1; Data && Level < Data->LODRenderData.Num(); ++Level)
+			{
+				TestTrue(FString::Printf(TEXT("%s: o nível %d é mais leve que o anterior"), *Mesh->GetName(), Level), Data->LODRenderData[Level].GetTotalFaces() < Data->LODRenderData[Level - 1].GetTotalFaces());
+			}
+		}
+		TestTrue(FString(Levels.Folder) + TEXT(" tem malhas"), NumMeshes > 0);
+	}
+
+	// as partes do herói não têm corpo físico: a caixa da primeira vale para todas e precisa cobrir uma passada larga e um salto
+	if (const USkeletalMesh* Body = MindData::Catalog(TEXT("Hero")).Find<USkeletalMesh>(TEXT("body__h0")))
+	{
+		const FBox Box = Body->GetBounds().GetBox();
+		TestTrue(TEXT("a caixa do herói cobre o corpo em movimento: ") + Box.ToString(), Box.IsInsideOrOn(FVector(-75.0, -75.0, -5.0)) && Box.IsInsideOrOn(FVector(75.0, 75.0, 195.0)));
+	}
+
+	const UTexture2DArray* Finish = LoadObject<UTexture2DArray>(nullptr, TEXT("/Game/Mind/Characters/Textures/TA_Finish.TA_Finish"));
+	if (TestNotNull(TEXT("conjunto de acabamentos"), Finish))
+	{
+		TestEqual(TEXT("acabamentos"), Finish->Source.GetNumSlices(), 8);
+		TestEqual(TEXT("lado de cada acabamento"), static_cast<int32>(Finish->Source.GetSizeX()), 1024);
+		TestFalse(TEXT("acabamento é medida, não cor"), Finish->SRGB);
+		TestEqual(TEXT("compressão dos acabamentos"), static_cast<int32>(Finish->CompressionSettings), static_cast<int32>(TC_BC7));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindCharacterSensitivityTest, "ProjetoMind.Personagens.PercebeCadaValor", MindCharacterFlags)
 bool FMindCharacterSensitivityTest::RunTest(const FString&)
 {

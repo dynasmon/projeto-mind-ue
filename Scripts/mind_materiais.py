@@ -14,7 +14,7 @@ def _plano(g, posicao, tempo, escala, x=0.0, y=0.0, por_segundo=0.0):
 
 
 def cenario():
-    g = Grafo("M_Surface", "env_pbr", {"albedo_tex": ("stone_wall_diff", "COLOR"), "normal_tex": ("stone_wall_nor", "NORMAL"), "arm_tex": ("stone_wall_arm", "MASKS"), "noise_tex": ("noise", "LINEAR_COLOR"), "ripple_tex": ("ripples", "LINEAR_COLOR")})
+    g = Grafo("M_Surface", "env_pbr", {"albedo_tex": ("rock_01_diff", "COLOR"), "normal_tex": ("rock_01_nor", "NORMAL"), "arm_tex": ("rock_01_arm", "MASKS"), "noise_tex": ("noise", "LINEAR_COLOR"), "ripple_tex": ("ripples", "LINEAR_COLOR")})
     uv = g.no("Multiply", {"A": g.uv(), "B": g.parametro("uv_scale")})
     posicao, tempo = g.posicao(), g.tempo()
     escorre = g.codigo("MindSurface.ush", "MindRunUv", 4, {"WorldPosition": posicao, "Time": tempo})

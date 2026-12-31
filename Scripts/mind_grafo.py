@@ -4,7 +4,7 @@ Os valores padrão dos parâmetros vêm de Dados/shaders.json e os de cada inst�
 """
 import unreal
 
-from mind_comum import MATERIAIS, abrir_ou_criar, atual, carregar, dados, gravar, linear, marca, pascal, textura
+from mind_comum import MATERIAIS, PERSONAGENS, abrir_ou_criar, atual, carregar, dados, gravar, linear, marca, pascal, textura
 
 mel = unreal.MaterialEditingLibrary
 
@@ -21,6 +21,7 @@ def shader_de(material):
 
 SHADERS = {nome_curto(caminho): valores for caminho, valores in dados("shaders.json").items()}
 COLECAO = f"{MATERIAIS}/MPC_World"
+ACABAMENTO = f"{PERSONAGENS}/Textures/TA_Finish"  # o conjunto que Scripts/blender/acabamento.py desenha
 PONTILHADO = "InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.StateFrameIndexMod8)"
 # água no chão, chuva, relâmpago e relógio das nuvens: g_sky_time vira SkyTime
 GLOBAIS = {pascal(chave.removeprefix("g_")): valor for chave, valor in dados("globais.json").items()}
@@ -121,6 +122,10 @@ class Grafo:
             extra["mip_value_mode"] = unreal.TextureMipValueMode.TMVM_MIP_LEVEL
         return self.no("TextureSampleParameter2D", liga, parameter_name=pascal(chave), texture=("asset", textura(arquivo)),
                        sampler_type=getattr(unreal.MaterialSamplerType, "SAMPLERTYPE_" + amostrador), **extra)
+
+    def acabamento(self, uv):
+        """Uma camada do conjunto de acabamentos: inclinação em RG, aspereza em B e tom em A. `uv`: três números, o último é a camada."""
+        return self.no("TextureSampleParameter2DArray", {"UVs": uv}, parameter_name="Finish", texture=("asset", ACABAMENTO), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)["RGBA"]
 
     def imagem(self, chave):
         """A textura inteira, para o código ler onde quiser. Em `codigo`, o amostrador dela entra logo depois."""
@@ -248,8 +253,8 @@ def colecao():
 SEM_PARAMETRO = {"use_palette", "tex_size"}
 
 
-def instancia(nome, material, mestre, pasta=MATERIAIS):
-    """MI_<nome> com só os parâmetros que o original muda."""
+def instancia(nome, material, mestre, pasta=MATERIAIS, extras=None):
+    """MI_<nome> com só os parâmetros que o original muda. `extras`: os que só existem aqui, já com o nome do mestre."""
     uniforms = SHADERS[shader_de(material)]
     valores = {chave: valor for chave, valor in material["parametros"].items() if chave in uniforms and chave not in SEM_PARAMETRO}
 
@@ -260,7 +265,7 @@ def instancia(nome, material, mestre, pasta=MATERIAIS):
             return float(valor)
         return linear(valor).to_tuple() if uniform["cor"] else tuple(valor)
 
-    return gravar_instancia(f"{pasta}/MI_{nome}", f"{pasta}/{mestre}", {pascal(chave): pronto(uniforms[chave], valor) for chave, valor in valores.items()}, marca(mestre, valores))
+    return gravar_instancia(f"{pasta}/MI_{nome}", f"{pasta}/{mestre}", {pascal(chave): pronto(uniforms[chave], valor) for chave, valor in valores.items()} | (extras or {}), marca(mestre, valores, *([extras] if extras else [])))
 
 
 def gravar_instancia(caminho, mestre, valores, assinatura=None):

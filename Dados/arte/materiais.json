@@ -433,5 +433,502 @@
    },
    "desaturate": 0.45
   }
+ },
+ "mon_orc": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/monsters/orc_albedo.png",
+   "normal_tex": "res://assets/acervo/monsters/orc_normal.png",
+   "orm_tex": "res://assets/acervo/monsters/orc_orm.png"
+  }
+ },
+ "mon_goblin": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/monsters/goblin_albedo.png",
+   "normal_tex": "res://assets/acervo/monsters/goblin_normal.png",
+   "orm_tex": "res://assets/acervo/monsters/goblin_orm.png"
+  }
+ },
+ "mon_eye": {
+  "parametros": {
+   "tex": "res://assets/acervo/monsters/olho.png"
+  }
+ },
+ "mon_gear": {
+  "parametros": {
+   "sem": [
+    "normal_tex",
+    "orm_tex"
+   ],
+   "pal_color": [
+    {
+     "r": 0.42,
+     "g": 0.42,
+     "b": 0.44,
+     "a": 1.0,
+     "hex": "6b6b70ff"
+    },
+    {
+     "r": 0.72,
+     "g": 0.72,
+     "b": 0.74,
+     "a": 1.0,
+     "hex": "b8b8bdff"
+    },
+    {
+     "r": 0.17,
+     "g": 0.165,
+     "b": 0.175,
+     "a": 1.0,
+     "hex": "2b2a2dff"
+    },
+    {
+     "r": 0.5,
+     "g": 0.35,
+     "b": 0.15,
+     "a": 1.0,
+     "hex": "805926ff"
+    },
+    {
+     "r": 0.22,
+     "g": 0.14,
+     "b": 0.09,
+     "a": 1.0,
+     "hex": "382417ff"
+    },
+    {
+     "r": 0.45,
+     "g": 0.04,
+     "b": 0.02,
+     "a": 1.0,
+     "hex": "730a05ff"
+    },
+    {
+     "r": 0.27,
+     "g": 0.205,
+     "b": 0.15,
+     "a": 1.0,
+     "hex": "453426ff"
+    },
+    {
+     "r": 0.3,
+     "g": 0.2,
+     "b": 0.13,
+     "a": 1.0,
+     "hex": "4d3321ff"
+    },
+    {
+     "r": 0.66,
+     "g": 0.58,
+     "b": 0.43,
+     "a": 1.0,
+     "hex": "a8946eff"
+    },
+    {
+     "r": 0.72,
+     "g": 0.64,
+     "b": 0.46,
+     "a": 1.0,
+     "hex": "b8a375ff"
+    },
+    {
+     "r": 0.075,
+     "g": 0.065,
+     "b": 0.065,
+     "a": 1.0,
+     "hex": "131111ff"
+    },
+    {
+     "r": 0.42,
+     "g": 0.33,
+     "b": 0.22,
+     "a": 1.0,
+     "hex": "6b5438ff"
+    },
+    {
+     "r": 0.29,
+     "g": 0.25,
+     "b": 0.205,
+     "a": 1.0,
+     "hex": "4a4034ff"
+    },
+    {
+     "r": 0.105,
+     "g": 0.095,
+     "b": 0.1,
+     "a": 1.0,
+     "hex": "1b181aff"
+    },
+    {
+     "r": 0.25,
+     "g": 0.225,
+     "b": 0.215,
+     "a": 1.0,
+     "hex": "403937ff"
+    },
+    {
+     "r": 0.34,
+     "g": 0.042,
+     "b": 0.045,
+     "a": 1.0,
+     "hex": "570b0bff"
+    }
+   ],
+   "pal_mr": [
+    [
+     1.0,
+     0.38,
+     1.6,
+     0.0
+    ],
+    [
+     1.0,
+     0.24,
+     1.2,
+     0.0
+    ],
+    [
+     1.0,
+     0.46,
+     1.1,
+     0.0
+    ],
+    [
+     1.0,
+     0.36,
+     1.6,
+     0.0
+    ],
+    [
+     0.0,
+     0.6,
+     0.9,
+     0.0
+    ],
+    [
+     0.0,
+     0.08,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.82,
+     1.2,
+     0.0
+    ],
+    [
+     0.0,
+     0.7,
+     1.2,
+     0.0
+    ],
+    [
+     0.0,
+     0.46,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.36,
+     0.8,
+     0.0
+    ],
+    [
+     0.0,
+     0.62,
+     1.2,
+     0.0
+    ],
+    [
+     0.0,
+     0.88,
+     1.6,
+     0.0
+    ],
+    [
+     0.0,
+     0.9,
+     0.8,
+     0.0
+    ],
+    [
+     0.0,
+     0.88,
+     0.8,
+     0.0
+    ],
+    [
+     1.0,
+     0.56,
+     1.3,
+     0.0
+    ],
+    [
+     0.0,
+     0.84,
+     0.8,
+     0.0
+    ]
+   ]
+  }
+ },
+ "portal_stone": {
+  "parametros": {
+   "normal_tex": "res://assets/acervo/env/rock_01_nor.jpg",
+   "orm_tex": "res://assets/acervo/env/rock_01_arm.jpg"
+  }
+ },
+ "skin": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/hero/skin_albedo.png",
+   "normal_tex": "res://assets/acervo/hero/skin_normal.png",
+   "orm_tex": "res://assets/acervo/hero/skin_orm.png"
+  }
+ },
+ "casual": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/hero/casual_albedo.png",
+   "normal_tex": "res://assets/acervo/hero/casual_normal.png",
+   "orm_tex": "res://assets/acervo/hero/casual_orm.png"
+  }
+ },
+ "boots": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/hero/boots_albedo.png",
+   "normal_tex": "res://assets/acervo/hero/boots_normal.png",
+   "orm_tex": "res://assets/acervo/hero/boots_orm.png"
+  }
+ },
+ "hair_long": {
+  "parametros": {
+   "albedo_tex": "res://assets/acervo/hero/hair_long_albedo.png",
+   "normal_tex": "res://assets/acervo/hero/hair_long_normal.png"
+  }
+ },
+ "eye": {
+  "parametros": {
+   "albedo_texture": "res://assets/acervo/hero/eye_albedo.png"
+  }
+ },
+ "weapon": {
+  "parametros": {
+   "sem": [
+    "detail_normal",
+    "detail_orm"
+   ],
+   "pal_color": [
+    {
+     "r": 0.6,
+     "g": 0.61,
+     "b": 0.65,
+     "a": 1.0,
+     "hex": "999ca6ff"
+    },
+    {
+     "r": 0.84,
+     "g": 0.85,
+     "b": 0.88,
+     "a": 1.0,
+     "hex": "d6d9e0ff"
+    },
+    {
+     "r": 0.265,
+     "g": 0.268,
+     "b": 0.3,
+     "a": 1.0,
+     "hex": "44444dff"
+    },
+    {
+     "r": 0.66,
+     "g": 0.46,
+     "b": 0.2,
+     "a": 1.0,
+     "hex": "a87533ff"
+    },
+    {
+     "r": 0.125,
+     "g": 0.072,
+     "b": 0.054,
+     "a": 1.0,
+     "hex": "20120eff"
+    },
+    {
+     "r": 0.45,
+     "g": 0.01,
+     "b": 0.03,
+     "a": 1.0,
+     "hex": "730308ff"
+    },
+    {
+     "r": 0.05,
+     "g": 0.012,
+     "b": 0.016,
+     "a": 1.0,
+     "hex": "0d0304ff"
+    },
+    {
+     "r": 0.19,
+     "g": 0.088,
+     "b": 0.042,
+     "a": 1.0,
+     "hex": "30160bff"
+    },
+    {
+     "r": 0.74,
+     "g": 0.68,
+     "b": 0.56,
+     "a": 1.0,
+     "hex": "bdad8fff"
+    },
+    {
+     "r": 0.8,
+     "g": 0.81,
+     "b": 0.83,
+     "a": 1.0,
+     "hex": "cccfd4ff"
+    },
+    {
+     "r": 0.055,
+     "g": 0.055,
+     "b": 0.064,
+     "a": 1.0,
+     "hex": "0e0e10ff"
+    },
+    {
+     "r": 0.36,
+     "g": 0.27,
+     "b": 0.16,
+     "a": 1.0,
+     "hex": "5c4529ff"
+    },
+    {
+     "r": 0.42,
+     "g": 0.36,
+     "b": 0.26,
+     "a": 1.0,
+     "hex": "6b5c42ff"
+    },
+    {
+     "r": 0.55,
+     "g": 0.43,
+     "b": 0.2,
+     "a": 1.0,
+     "hex": "8c6e33ff"
+    },
+    {
+     "r": 0.12,
+     "g": 0.115,
+     "b": 0.11,
+     "a": 1.0,
+     "hex": "1f1d1cff"
+    },
+    {
+     "r": 0.35,
+     "g": 0.03,
+     "b": 0.04,
+     "a": 1.0,
+     "hex": "59080aff"
+    }
+   ],
+   "pal_mr": [
+    [
+     1.0,
+     0.25,
+     0.7,
+     0.0
+    ],
+    [
+     1.0,
+     0.15,
+     0.3,
+     0.0
+    ],
+    [
+     1.0,
+     0.33,
+     0.45,
+     0.0
+    ],
+    [
+     1.0,
+     0.27,
+     0.6,
+     0.0
+    ],
+    [
+     0.0,
+     0.56,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.08,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.34,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.42,
+     0.9,
+     0.0
+    ],
+    [
+     0.0,
+     0.36,
+     0.7,
+     0.0
+    ],
+    [
+     1.0,
+     0.11,
+     0.25,
+     0.0
+    ],
+    [
+     1.0,
+     0.3,
+     0.45,
+     0.0
+    ],
+    [
+     0.0,
+     0.9,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.92,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.85,
+     0.6,
+     0.0
+    ],
+    [
+     1.0,
+     0.55,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.55,
+     0.8,
+     0.0
+    ]
+   ]
+  }
  }
 }

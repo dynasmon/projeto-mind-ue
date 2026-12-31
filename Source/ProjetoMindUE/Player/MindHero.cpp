@@ -189,6 +189,8 @@ void AMindHero::Dress()
 	const UMindCatalog& Art = MindData::Catalog(TEXT("Hero"));
 	USkeletalMeshComponent* Leader = GetMesh();
 	Leader->SetSkeletalMesh(Art.Find<USkeletalMesh>(BodyName));
+	// todas as partes usam a caixa do corpo inteiro, que cabe qualquer golpe: com a da pose parada, as botas sumiam de perto quando ele abria a passada
+	Leader->bComponentUseFixedSkelBounds = true;
 	Wardrobe = { Leader };
 	// as partes das duas classes existem desde o começo: a troca só mostra umas e esconde outras
 	for (const FName Name : GetOutfit(EMindHeroClass::Warrior).Union(GetOutfit(EMindHeroClass::Mage)))
@@ -201,7 +203,6 @@ void AMindHero::Dress()
 		Part->SetSkeletalMesh(Art.Find<USkeletalMesh>(Name));
 		Part->SetupAttachment(Leader);
 		Part->SetLeaderPoseComponent(Leader);
-		Part->bUseBoundsFromLeaderPoseComponent = true;
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->RegisterComponent();
 		Wardrobe.Add(Part);

@@ -6,6 +6,8 @@
 
 class UPhysicsAsset;
 class USkeletalMesh;
+class UStaticMesh;
+class UTexture2DArray;
 
 /** Uma cápsula, medida nos vértices que estes ossos levam. */
 USTRUCT(BlueprintType)
@@ -87,4 +89,19 @@ public:
 	/** Monta o corpo físico da malha, com cada cápsula medida nos vértices dela, e o liga a ela. Partes sem carne nesta malha ficam de fora. */
 	UFUNCTION(BlueprintCallable, Category = "Mind|Personagens")
 	static UPhysicsAsset* BuildRagdoll(USkeletalMesh* Mesh, const FString& Package, const TArray<FMindRagdollPart>& Parts);
+
+	/**
+	 * Refaz os níveis de detalhe da malha. Cada um: que parte dos triângulos fica (X) e abaixo de que tamanho na tela ele entra (Y).
+	 * Os reflexos e a luz indireta usam do nível `RayTracingLevel` em diante.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Mind|Personagens")
+	static bool BuildLevels(USkeletalMesh* Mesh, const TArray<FVector2D>& Levels, int32 RayTracingLevel);
+
+	/** O mesmo para uma malha sem ossos, como as armas. */
+	UFUNCTION(BlueprintCallable, Category = "Mind|Personagens")
+	static bool BuildStaticLevels(UStaticMesh* Mesh, const TArray<FVector2D>& Levels);
+
+	/** Empilha imagens do mesmo tamanho, com quatro canais de dados, num conjunto que o material lê pelo número da camada. */
+	UFUNCTION(BlueprintCallable, Category = "Mind|Personagens")
+	static UTexture2DArray* BuildTextureArray(const FString& Package, const TArray<FString>& Files);
 };

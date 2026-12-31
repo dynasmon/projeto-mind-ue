@@ -93,7 +93,7 @@ namespace
 		return Json;
 	}
 
-	/** Objeto com objeto, chave a chave; uma lista de peças recebe um objeto por nome; o resto é trocado. A mesma conta de `somar`, em Scripts/mind_comum.py. */
+	/** Objeto com objeto, chave a chave, e `sem` diz as que saem; uma lista de peças recebe um objeto por nome; o resto é trocado. A mesma conta de `somar`, em Scripts/mind_comum.py. */
 	TSharedPtr<FJsonValue> Overlay(const TSharedPtr<FJsonValue>& Base, const TSharedPtr<FJsonValue>& Ours)
 	{
 		const TSharedPtr<FJsonObject>* Changes = nullptr;
@@ -104,9 +104,21 @@ namespace
 		const TSharedPtr<FJsonObject>* Original = nullptr;
 		if (Base->TryGetObject(Original))
 		{
+			const TArray<TSharedPtr<FJsonValue>>* Gone = nullptr;
+			if ((*Changes)->TryGetArrayField(TEXT("sem"), Gone))
+			{
+				for (const TSharedPtr<FJsonValue>& Key : *Gone)
+				{
+					(*Original)->RemoveField(Key->AsString());
+				}
+			}
 			for (const auto& Pair : (*Changes)->Values)
 			{
 				const FString Key(*Pair.Key);
+				if (Key == TEXT("sem"))
+				{
+					continue;
+				}
 				(*Original)->SetField(Key, Overlay((*Original)->TryGetField(Key), Pair.Value));
 			}
 			return Base;

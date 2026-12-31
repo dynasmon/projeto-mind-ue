@@ -55,6 +55,9 @@ namespace
 		{ TEXT("mon_gear"), TEXT("M_MonsterGear") }, { TEXT("dm_pal"), TEXT("M_DummyPalette") }, { TEXT("portal_stone"), TEXT("M_PortalStone") },
 	};
 
+	/** Vistas de perto pela câmera do jogo, as roupas do herói levam por cima a trama do pano e o grão do couro. */
+	const TSet<FString> Woven = { TEXT("casual"), TEXT("boots") };
+
 	/** Uniforms que não viram parâmetro: um escolhe o mestre, outro só serve ao antisserrilhado da Godot e o brilho alongado do cabelo já vem do modelo de luz. */
 	const TSet<FString> Unused = { TEXT("use_palette"), TEXT("tex_size"), TEXT("aniso") };
 
@@ -203,6 +206,8 @@ namespace
 						// a imagem do mestre é só um exemplo: no original não há padrão
 						const UMaterialExpressionTextureSampleParameter2D* Node = Sampler(*Master, Pascal(Field));
 						bFound |= Node != nullptr;
+						// sem ela o mestre não compila, e tudo o que parte dele vira o material cinza do motor
+						True(Field + TEXT(": a imagem de exemplo existe"), !Node || Node->Texture);
 						Same(Field + TEXT(": imagem padrão"), Value.Image, FString());
 						True(Field + TEXT(": leitura como cor"), !Node || (Node->SamplerType == SAMPLERTYPE_Color) == bColor);
 					}
@@ -272,7 +277,9 @@ namespace
 			{
 				for (const auto& Parameter : Parameters)
 				{
-					True(Parameter.ParameterInfo.Name.ToString() + TEXT(": trocado sem estar no JSON"), Expected.Contains(Parameter.ParameterInfo.Name));
+					// a trama do pano e o grão do couro só existem aqui
+					const FString Changed = Parameter.ParameterInfo.Name.ToString();
+					True(Changed + TEXT(": trocado sem estar no JSON"), Expected.Contains(Parameter.ParameterInfo.Name) || ((Own || Woven.Contains(Key)) && Changed.StartsWith(TEXT("Finish"))));
 				}
 			};
 			Extra(Asset->ScalarParameterValues);

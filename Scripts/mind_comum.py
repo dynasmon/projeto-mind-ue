@@ -27,9 +27,10 @@ def arte(nome):
 
 
 def somar(base, novo):
-    """Objeto com objeto, chave a chave; uma lista de peças recebe um objeto por nome; o resto é trocado. A mesma conta de FMindJson::Load."""
+    """Objeto com objeto, chave a chave, e `sem` diz as que saem; uma lista de peças recebe um objeto por nome; o resto é trocado. A mesma conta de FMindJson::Load."""
     if isinstance(base, dict) and isinstance(novo, dict):
-        return {**base, **{chave: somar(base.get(chave), valor) for chave, valor in novo.items()}}
+        fica = {chave: valor for chave, valor in base.items() if chave not in novo.get("sem", ())}
+        return {**fica, **{chave: somar(base.get(chave), valor) for chave, valor in novo.items() if chave != "sem"}}
     if isinstance(base, list) and isinstance(novo, dict):
         nomes = {peca["nome"] for peca in base}
         return [somar(peca, novo.get(peca["nome"], {})) for peca in base] + [{"nome": nome, **peca} for nome, peca in novo.items() if nome not in nomes]
@@ -153,7 +154,7 @@ def importar_texturas(origem, pedidos):
     for asset, (_, opcoes, assinatura) in novas.items():
         imagem = carregar(asset)
         for chave, valor in opcoes.items():
-            imagem.set_editor_property(chave, valor)
+            imagem.set_editor_property(chave, unreal.Vector4(*valor) if isinstance(valor, tuple) else valor)
         gravar(imagem, assinatura)
     aviso(f"{len(pedidos)} texturas, {len(novas)} importadas")
 

@@ -3,6 +3,11 @@
 #include "AnimationRuntime.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2DArray.h"
+#include "ImageUtils.h"
+#include "Interfaces/ITargetPlatformManagerModule.h"
+#include "LODUtilities.h"
 #include "Misc/PackageName.h"
 #include "PhysicsAssetUtils.h"
 #include "PhysicsEngine/PhysicsAsset.h"
@@ -247,5 +252,105 @@ UPhysicsAsset* UMindCharacterLibrary::BuildRagdoll(USkeletalMesh* Mesh, const FS
 	Asset->MarkPackageDirty();
 	Mesh->SetPhysicsAsset(Asset);
 	Mesh->MarkPackageDirty();
+	return Asset;
+}
+
+bool UMindCharacterLibrary::BuildLevels(USkeletalMesh* Mesh, const TArray<FVector2D>& Levels, int32 RayTracingLevel)
+{
+	if (!Mesh || Levels.IsEmpty())
+	{
+		return false;
+	}
+	const ITargetPlatform* Platform = GetTargetPlatformManagerRef().GetRunningTargetPlatform();
+	const int32 Count = Levels.Num() + 1;
+	FScopedSkeletalMeshPostEditChange Scope(Mesh);
+	// a primeira passada só cria os níveis, com as opções do motor; a segunda os refaz com as nossas
+	FLODUtilities::RegenerateLOD(Mesh, Platform, 1);
+	FLODUtilities::RegenerateLOD(Mesh, Platform, Count);
+	if (Mesh->GetLODNum() != Count)
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Levels.Num(); ++Index)
+	{
+		FSkeletalMeshLODInfo& Info = *Mesh->GetLODInfo(Index + 1);
+		Info.ReductionSettings.TerminationCriterion = SMTC_NumOfTriangles;
+		Info.ReductionSettings.NumOfTrianglesPercentage = Levels[Index].X;
+		Info.ReductionSettings.BaseLOD = 0;
+		Info.ScreenSize = Levels[Index].Y;
+		// quem fica na fronteira entre dois níveis não pisca de um para o outro
+		Info.LODHysteresis = 0.02f;
+	}
+	FLODUtilities::RegenerateLOD(Mesh, Platform, Count, true);
+	Mesh->SetRayTracingMinLOD(RayTracingLevel);
+	// medido com 18 inimigos: nestas malhas o Nanite custa 0,8 ms a mais que os níveis
+	FMeshNaniteSettings Nanite = Mesh->GetNaniteSettings();
+	Nanite.bEnabled = false;
+	Mesh->SetNaniteSettings(Nanite);
+	Mesh->MarkPackageDirty();
+	return true;
+}
+
+bool UMindCharacterLibrary::BuildStaticLevels(UStaticMesh* Mesh, const TArray<FVector2D>& Levels)
+{
+	if (!Mesh || Levels.IsEmpty())
+	{
+		return false;
+	}
+	Mesh->Modify();
+	Mesh->SetNumSourceModels(Levels.Num() + 1);
+	Mesh->SetAutoComputeLODScreenSize(false);
+	Mesh->GetSourceModel(0).ScreenSize.Default = 1.0f;
+	for (int32 Index = 0; Index < Levels.Num(); ++Index)
+	{
+		FStaticMeshSourceModel& Level = Mesh->GetSourceModel(Index + 1);
+		Level.BuildSettings = Mesh->GetSourceModel(0).BuildSettings;
+		Level.ReductionSettings.BaseLODModel = 0;
+		Level.ReductionSettings.TerminationCriterion = EStaticMeshReductionTerimationCriterion::Triangles;
+		Level.ReductionSettings.PercentTriangles = Levels[Index].X;
+		Level.ScreenSize.Default = Levels[Index].Y;
+	}
+	Mesh->PostEditChange();
+	Mesh->MarkPackageDirty();
+	return Mesh->GetNumLODs() == Levels.Num() + 1 && Mesh->GetNumTriangles(1) < Mesh->GetNumTriangles(0);
+}
+
+UTexture2DArray* UMindCharacterLibrary::BuildTextureArray(const FString& Package, const TArray<FString>& Files)
+{
+	TArray64<uint8> Pixels;
+	int32 Side = 0;
+	for (const FString& File : Files)
+	{
+		FImage Image;
+		if (!FImageUtils::LoadImage(*File, Image))
+		{
+			UE_LOGF(LogMind, Error, "não leu %ls", *File);
+			return nullptr;
+		}
+		Side = Side ? Side : Image.SizeX;
+		if (Image.SizeX != Side || Image.SizeY != Side || Image.Format != ERawImageFormat::BGRA8)
+		{
+			UE_LOGF(LogMind, Error, "%ls: %d x %d, formato %d", *File, Image.SizeX, Image.SizeY, static_cast<int32>(Image.Format));
+			return nullptr;
+		}
+		Pixels.Append(Image.RawData);
+	}
+
+	const FString Name = FPackageName::GetShortName(Package);
+	UTexture2DArray* Asset = LoadObject<UTexture2DArray>(nullptr, *(Package + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Asset)
+	{
+		Asset = NewObject<UTexture2DArray>(CreatePackage(*Package), *Name, RF_Public | RF_Standalone);
+		FAssetRegistryModule::AssetCreated(Asset);
+	}
+	Asset->PreEditChange(nullptr);
+	Asset->Source.Init(Side, Side, Files.Num(), 1, TSF_BGRA8, Pixels.GetData());
+	Asset->SRGB = false;
+	Asset->CompressionSettings = TC_BC7;
+	Asset->LODGroup = TEXTUREGROUP_CharacterNormalMap;
+	Asset->AddressX = TA_Wrap;
+	Asset->AddressY = TA_Wrap;
+	Asset->PostEditChange();
+	Asset->MarkPackageDirty();
 	return Asset;
 }

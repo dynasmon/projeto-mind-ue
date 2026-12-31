@@ -74,6 +74,74 @@ def aderecos():
     return trocas
 
 
+# a paleta das malhas de Scripts/blender/ferraria.py, na ordem dos números gravados no segundo UV
+PALETA = ("steel", "edge", "dark", "gold", "leather", "gem", "runes", "wood", "ivory", "chrome", "black", "rope", "cloth", "straw", "iron", "red")
+
+
+def paleta(material, **trocas):
+    """As duas listas da paleta com algumas entradas trocadas: cor em sRGB e [metal, aspereza, força do relevo, brilho]."""
+    antes = ler("materiais.json")[material]["parametros"]
+    cores, superficies = list(antes["pal_color"]), list(antes["pal_mr"])
+    for nome, (tinta, superficie) in trocas.items():
+        cores[PALETA.index(nome)], superficies[PALETA.index(nome)] = cor(*tinta), list(superficie)
+    return {"pal_color": cores, "pal_mr": superficies}
+
+
+def monstro(especie):
+    raiz = f"res://assets/acervo/monsters/{especie}"
+    return {"parametros": {f"{mapa}_tex": f"{raiz}_{mapa}.png" for mapa in ("albedo", "normal", "orm")}}
+
+
+# metal e couro do original eram quase pretos: sem a textura nova não havia o que mostrar. runes é o pelo, chrome os dentes e straw o pano preto
+MONSTROS = {
+    "mon_orc": monstro("orc"),
+    "mon_goblin": monstro("goblin"),
+    "mon_eye": {"parametros": {"tex": "res://assets/acervo/monsters/olho.png"}},
+    "mon_gear": {"parametros": {"sem": ["normal_tex", "orm_tex"], **paleta(
+        "mon_gear",
+        steel=((0.42, 0.42, 0.44), (1.0, 0.38, 1.6, 0.0)), edge=((0.72, 0.72, 0.74), (1.0, 0.24, 1.2, 0.0)), dark=((0.17, 0.165, 0.175), (1.0, 0.46, 1.1, 0.0)),
+        gold=((0.50, 0.35, 0.15), (1.0, 0.36, 1.6, 0.0)), leather=((0.22, 0.140, 0.090), (0.0, 0.60, 0.9, 0.0)), runes=((0.27, 0.205, 0.150), (0.0, 0.82, 1.2, 0.0)),
+        wood=((0.30, 0.200, 0.130), (0.0, 0.70, 1.2, 0.0)), ivory=((0.66, 0.58, 0.43), (0.0, 0.46, 1.0, 0.0)), chrome=((0.72, 0.64, 0.46), (0.0, 0.36, 0.8, 0.0)),
+        black=((0.075, 0.065, 0.065), (0.0, 0.62, 1.2, 0.0)), rope=((0.42, 0.330, 0.220), (0.0, 0.88, 1.6, 0.0)), cloth=((0.29, 0.250, 0.205), (0.0, 0.90, 0.8, 0.0)),
+        straw=((0.105, 0.095, 0.100), (0.0, 0.88, 0.8, 0.0)), iron=((0.25, 0.225, 0.215), (1.0, 0.56, 1.3, 0.0)), red=((0.34, 0.042, 0.045), (0.0, 0.84, 0.8, 0.0)))}},
+    # o arco do portão usa a mesma conta, com a pedra dos remates da catedral
+    "portal_stone": {"parametros": {"normal_tex": "res://assets/acervo/env/rock_01_nor.jpg", "orm_tex": "res://assets/acervo/env/rock_01_arm.jpg"}},
+}
+
+
+# o herói: mesmos nomes, mapas novos. A roupa toda divide um mapa só
+HEROI = {nome: {"parametros": {f"{mapa}_tex": f"res://assets/acervo/hero/{nome}_{mapa}.png" for mapa in mapas}}
+         for nome, mapas in {"skin": ("albedo", "normal", "orm"), "casual": ("albedo", "normal", "orm"), "boots": ("albedo", "normal", "orm"), "hair_long": ("albedo", "normal")}.items()} | {"eye": {"parametros": {"albedo_texture": "res://assets/acervo/hero/eye_albedo.png"}}}
+
+# as armas dele, forjadas de novo: a superfície vem do acabamento comum e as cores são as mesmas, com o ouro e o aço um pouco mais polidos
+ARMAS = {"weapon": {"parametros": {"sem": ["detail_normal", "detail_orm"], **paleta(
+    "weapon",
+    steel=((0.60, 0.61, 0.65), (1.0, 0.25, 0.70, 0.0)), edge=((0.84, 0.85, 0.88), (1.0, 0.15, 0.30, 0.0)), dark=((0.265, 0.268, 0.300), (1.0, 0.33, 0.45, 0.0)),
+    gold=((0.66, 0.46, 0.20), (1.0, 0.27, 0.60, 0.0)), leather=((0.125, 0.072, 0.054), (0.0, 0.56, 1.0, 0.0)), runes=((0.05, 0.012, 0.016), (1.0, 0.34, 0.0, 1.0)),
+    wood=((0.19, 0.088, 0.042), (0.0, 0.42, 0.9, 0.0)), ivory=((0.74, 0.68, 0.56), (0.0, 0.36, 0.7, 0.0)), chrome=((0.80, 0.81, 0.83), (1.0, 0.11, 0.25, 0.0)),
+    black=((0.055, 0.055, 0.064), (1.0, 0.30, 0.45, 0.0)), red=((0.35, 0.03, 0.04), (0.0, 0.55, 0.8, 0.0)))}}}
+
+
+def modelos():
+    """Triângulos e medidas dos personagens refeitos, lidos dos próprios arquivos."""
+    pasta, saida = f"{FEITO}/personagens", {}
+    for nome in sorted(os.listdir(pasta)):
+        if not nome.endswith(".glb"):
+            continue
+        with open(f"{pasta}/{nome}", "rb") as arquivo:
+            arquivo.seek(12)
+            glb = json.loads(arquivo.read(int.from_bytes(arquivo.read(8)[:4], "little")))
+        partes = {}
+        for no in glb["nodes"]:
+            if "mesh" in no:
+                pedacos = glb["meshes"][no["mesh"]]["primitives"]
+                cantos = [glb["accessors"][p["attributes"]["POSITION"]] for p in pedacos]
+                partes[no["name"]] = {"triangulos": sum(glb["accessors"][p["indices"]]["count"] // 3 for p in pedacos), "materiais": [glb["materials"][p["material"]]["name"] for p in pedacos],
+                                      "min_m": [min(c["min"][i] for c in cantos) for i in range(3)], "max_m": [max(c["max"][i] for c in cantos) for i in range(3)]}
+        saida[nome[:-4]] = {"partes": partes}
+    return saida
+
+
 def peca(malha, x, y, z, giro=0.0, escala=1.0):
     """Uma peça a mais na praça, em metros e nos eixos da Godot (y para cima), escrita como praca.json escreve."""
     meio = math.radians(giro) / 2
@@ -112,9 +180,11 @@ if __name__ == "__main__":
     if not os.path.isdir(FEITO):
         raise SystemExit(f"o acervo não está em {FEITO}: rode antes os scripts de Scripts/blender")
     medidas = fichas()
-    gravar("materiais.json", MATERIAIS | aderecos())
+    refeitos = modelos()
+    gravar("materiais.json", MATERIAIS | aderecos() | MONSTROS | HEROI | ARMAS)
+    gravar("personagens.json", refeitos)
     gravar("malhas.json", medidas)
     gravar("praca.json", {"objetos": pracas(medidas)})
     # camada 2: recebe os focos da fachada e não faz sombra da lua
     gravar("praca_extra.json", {nome: {"layers": 2.0} for nome, dado in PECAS.items() if dado["malha"] in medidas})
-    print("materiais", len(MATERIAIS), "malhas", len(medidas), "peças a mais", len(PECAS))
+    print("materiais", len(MATERIAIS), "malhas", len(medidas), "peças a mais", len(PECAS), "personagens", {nome: sum(p["triangulos"] for p in m["partes"].values()) for nome, m in refeitos.items()})
