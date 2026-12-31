@@ -32,6 +32,7 @@
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
 #include "TimerManager.h"
+#include "World/MindProps.h"
 #include "World/MindWeather.h"
 
 namespace
@@ -243,6 +244,8 @@ void UMindPresentation::HandleSwingImpact(const FMindAttack& Attack)
 	const FVector At = Feet + FVector(0.0, 0.0, SwingHeight);
 	const double Yaw = Hero->GetActorRotation().Yaw;
 	const double Radius = Hero->GetWeapon().ArcRadius * Attack.CrescentScale;
+	const double Range = Hero->GetWeapon().AttackRange;
+	UMindProps::Get(*GetWorld()).Strike(Feet + Forward * Range * 0.55 + FVector(0.0, 0.0, 40.0), Range * 0.6, Forward * (Attack.Kind == EMindHitKind::Heavy || Attack.Kind == EMindHitKind::Starter ? 430.0 : 270.0));
 	if (Attack.Id == TEXT("wave"))
 	{
 		Audio().PlayAt(TEXT("wave"), At);
@@ -327,6 +330,7 @@ void UMindPresentation::HandleShot(int32 Side, const FVector& Muzzle, const FMin
 	{
 		Audio().PlayAt(TEXT("ricochet"), Aim.Point);
 	}
+	UMindProps::Get(*GetWorld()).Strike(Aim.Point, 40.0, (Aim.Point - Muzzle).GetSafeNormal() * 190.0);
 	const FVector Outward = Hero->GetActorRightVector() * (Side == 0 ? -1.0 : 1.0);
 	GetWorld()->GetSubsystem<UMindCasings>()->Drop(Muzzle - Hero->GetActorForwardVector() * 18.0,
 		Outward * FMath::FRandRange(120.0, 220.0) + FVector(0.0, 0.0, FMath::FRandRange(180.0, 280.0)) + Hero->GetVelocity() * 0.5);
@@ -535,6 +539,10 @@ void UMindPresentation::Follow(UMindHorde& Horde)
 		{
 			Audio().Play(UMindMatch::Get(*GetWorld()).HasWon() ? TEXT("victory") : TEXT("defeat"));
 		}
+		else
+		{
+			UMindProps::Get(*GetWorld()).Restore();
+		}
 	});
 	FollowHexes();
 }
@@ -624,6 +632,10 @@ void UMindPresentation::HandleStruck(AMindEnemy& From, const FMindEnemyAttack& A
 		Shake(FMath::Clamp(0.62 - FVector::Dist(At, Hero->GetFeet()) * 0.0005, 0.08, 0.6));
 		GetWorld()->GetSubsystem<UMindWeather>()->Ripple(At, 1.0);
 	}
+	else if (Attack.Projectile == EMindProjectile::None)
+	{
+		UMindProps::Get(*GetWorld()).Strike(At, 90.0, From.GetActorForwardVector() * (IsBig(From) ? 380.0 : 200.0));
+	}
 }
 
 void UMindPresentation::HandleHeavyStep(AMindEnemy& From)
@@ -651,6 +663,7 @@ void UMindPresentation::Follow(AMindEnemy& Enemy)
 	Enemy.OnFell.AddWeakLambda(this, [this](AMindEnemy& From, const FVector& At, double Force)
 	{
 		MindEffects::BodyFell(Fx(), At, Force, IsBig(From));
+		UMindProps::Get(*GetWorld()).Strike(At, 110.0, FVector::UpVector * (IsBig(From) ? 260.0 : 140.0) * Force);
 		Audio().PlayAt(IsBig(From) ? TEXT("body_fall_big") : TEXT("body_fall"), At, FMath::Lerp(-8.0, 0.0, Force));
 	});
 	Enemy.OnCheered.AddWeakLambda(this, [this](AMindEnemy& From) { Audio().PlayAt(IsBig(From) ? FName(TEXT("ork_roar")) : Voice(From, TEXT("spot")), From.GetTarget().GetTop()); });
@@ -673,6 +686,11 @@ void UMindPresentation::Follow(AMindEnemy& Enemy)
 
 void UMindPresentation::StartAmbience()
 {
+	Fx().OnShock.AddWeakLambda(this, [this](const FMindShock& Shock) { UMindProps::Get(*GetWorld()).Wave(Shock.At, Shock.Radius, Shock.Force, Shock.Time); });
+	UMindProps::Get(*GetWorld()).OnKnocked.AddWeakLambda(this, [this](const FVector& At, bool bLoose, double Speed)
+	{
+		Audio().PlayAt(bLoose ? TEXT("straw") : TEXT("dummy_land"), At, FMath::GetMappedRangeValueClamped(FVector2D(50.0, 450.0), FVector2D(-16.0, -4.0), Speed), bLoose ? 0.85 : 1.2);
+	});
 	Audio().Loop(TEXT("rain"), -11.0);
 	GetWorld()->GetSubsystem<UMindWeather>()->OnStruck.AddWeakLambda(this, [this](double Delay)
 	{

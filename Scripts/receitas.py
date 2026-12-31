@@ -192,6 +192,33 @@ def luzes():
     return acesas
 
 
+# adereços que o jogo mexe (World/MindProps): os leves saem do lugar, os que barram o caminho só balançam
+LEVES = ("trashbag", "cardboard_box_01", "old_tyre")
+PESADOS = ("wooden_crate_01", "wooden_crate_02", "barrel_01", "wine_barrel_01", "metal_trash_can")
+
+
+def reacoes():
+    """A marca de cada adereço. Caixote fora das caixas de colisão das pilhas é leve: o original deixa o herói passar por dentro dele."""
+    objetos = ler("praca.json")["objetos"]
+    pilhas = [o for o in objetos if o["nome"].startswith("Colisao/Caixote")]
+
+    def barra(objeto):
+        for pilha in pilhas:
+            x, z = (objeto["godot"]["pos"][i] - pilha["godot"]["pos"][i] for i in (0, 2))
+            giro = 2 * math.atan2(pilha["godot"]["quat_xyzw"][1], pilha["godot"]["quat_xyzw"][3])
+            largura, _, fundo = pilha["colisao"]["tamanho_m"]
+            if abs(x * math.cos(giro) - z * math.sin(giro)) < largura / 2 and abs(x * math.sin(giro) + z * math.cos(giro)) < fundo / 2:
+                return True
+        return False
+    marcas = {}
+    for objeto in objetos:
+        malha = objeto.get("malha")
+        if objeto["nome"].startswith("Aderecos/") and malha in LEVES + PESADOS:
+            leve = malha in LEVES or malha.startswith("wooden_crate") and not barra(objeto)
+            marcas[objeto["nome"]] = {"grupos": ["solto" if leve else "balanca"]}
+    return marcas
+
+
 def pracas(medidas):
     """As peças a mais, e os materiais de cada objeto cuja malha foi refeita."""
     trocas = {}
@@ -218,7 +245,10 @@ if __name__ == "__main__":
     gravar("materiais.json", MATERIAIS | aderecos() | MONSTROS | HEROI | ARMAS)
     gravar("personagens.json", refeitos)
     gravar("malhas.json", medidas)
-    gravar("praca.json", {"objetos": pracas(medidas) | luzes()})
+    objetos = pracas(medidas) | luzes()
+    for nome, marca in reacoes().items():
+        objetos[nome] = objetos.get(nome, {}) | marca
+    gravar("praca.json", {"objetos": objetos})
     gravar("iluminacao.json", IMAGEM)
     # camada 2: recebe os focos da fachada e não faz sombra da lua
     gravar("praca_extra.json", {nome: {"layers": 2.0} for nome, dado in PECAS.items() if dado["malha"] in medidas})

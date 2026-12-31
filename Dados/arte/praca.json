@@ -212,96 +212,153 @@
   "Aderecos/Caixote": {
    "materiais": [
     "res://materials/pp_wooden_crate_02.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote2": {
    "materiais": [
     "res://materials/pp_wooden_crate_02.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote3": {
    "materiais": [
     "res://materials/pp_wooden_crate_02.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote4": {
    "materiais": [
     "res://materials/pp_wooden_crate_01.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Caixote5": {
    "materiais": [
     "res://materials/pp_wooden_crate_02.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote6": {
    "materiais": [
     "res://materials/pp_wooden_crate_02.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote7": {
    "materiais": [
     "res://materials/pp_wooden_crate_01.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote8": {
    "materiais": [
     "res://materials/pp_wooden_crate_01.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Caixote9": {
    "materiais": [
     "res://materials/pp_wooden_crate_02.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote10": {
    "materiais": [
     "res://materials/pp_wooden_crate_02.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote11": {
    "materiais": [
     "res://materials/pp_wooden_crate_02.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Caixote12": {
    "materiais": [
     "res://materials/pp_wooden_crate_01.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Barril": {
    "materiais": [
     "res://materials/pp_wine_barrel_01.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Barril2": {
    "materiais": [
     "res://materials/pp_wine_barrel_01.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Barril3": {
    "materiais": [
     "res://materials/pp_barrel_01.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Barril4": {
    "materiais": [
     "res://materials/pp_barrel_01.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Barril5": {
    "materiais": [
     "res://materials/pp_barrel_01.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Barril6": {
    "materiais": [
     "res://materials/pp_wine_barrel_01.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Barril7": {
    "materiais": [
     "res://materials/pp_wine_barrel_01.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/CarroCoberto": {
@@ -342,121 +399,193 @@
   "Aderecos/Lixeira": {
    "materiais": [
     "res://materials/pp_metal_trash_can_rust.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Lixeira2": {
    "materiais": [
     "res://materials/pp_metal_trash_can_rust.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Lixeira3": {
    "materiais": [
     "res://materials/pp_metal_trash_can_rust.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Lixeira4": {
    "materiais": [
     "res://materials/pp_metal_trash_can_rust.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Lixeira5": {
    "materiais": [
     "res://materials/pp_metal_trash_can_rust.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Lixeira6": {
    "materiais": [
     "res://materials/pp_metal_trash_can_rust.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/Lixeira7": {
    "materiais": [
     "res://materials/pp_metal_trash_can_rust.tres"
+   ],
+   "grupos": [
+    "balanca"
    ]
   },
   "Aderecos/SacoLixo": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo2": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo3": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo4": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo5": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo6": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo7": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo8": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo9": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/SacoLixo10": {
    "materiais": [
     "res://materials/pp_trashbag.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Papelao": {
    "materiais": [
     "res://materials/pp_cardboard_box_01.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Papelao2": {
    "materiais": [
     "res://materials/pp_cardboard_box_01.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Papelao3": {
    "materiais": [
     "res://materials/pp_cardboard_box_01.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Papelao4": {
    "materiais": [
     "res://materials/pp_cardboard_box_01.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Papelao5": {
    "materiais": [
     "res://materials/pp_cardboard_box_01.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Pneu": {
    "materiais": [
     "res://materials/pp_old_tyre.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/Pneu2": {
    "materiais": [
     "res://materials/pp_old_tyre.tres"
+   ],
+   "grupos": [
+    "solto"
    ]
   },
   "Aderecos/TampaBueiro": {

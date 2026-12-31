@@ -128,6 +128,9 @@ public:
 	/** Arco do golpe em volta de quem olha para `Yaw`. `Tilt`: inclinação em graus, no sentido de FMindAttack::CrescentTilt. */
 	void Crescent(const FVector& At, double Yaw, double Tilt, double Radius, const FLinearColor& Color, double Time);
 	void Shock(const FMindShock& Shock);
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShock, const FMindShock&);
+	/** Toda onda que se vê passa por aqui: quem está solto na praça se mexe com ela. */
+	FOnShock OnShock;
 	void Pillar(const FMindPillar& Pillar);
 	void Sigil(const FMindSigil& Sigil);
 	/** Mancha ou rachadura no chão. `Open`: segundos até abrir. */
