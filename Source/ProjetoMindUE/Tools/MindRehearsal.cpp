@@ -281,6 +281,17 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 			}
 		}
 	}
+	if (Step.HasField(TEXT("posar")))
+	{
+		// para os retratos: cada inimigo vivo vai para o ponto, olha para o herói e só respira
+		const TArray<double> At = Numbers(Step, TEXT("posar"));
+		for (AMindEnemy* Enemy : UMindHorde::Get(*GetWorld()).Living)
+		{
+			Enemy->SetActorLocationAndRotation(FVector(At[0], At[1], Enemy->GetActorLocation().Z), MindMath::Flat(Hero.GetFeet() - FVector(At[0], At[1], 0.0)).Rotation());
+			Enemy->GetCharacterMovement()->StopMovementImmediately();
+			Enemy->GetCharacterMovement()->SetComponentTickEnabled(false);
+		}
+	}
 	if (Step.HasField(TEXT("comando")))
 	{
 		GetWorld()->GetFirstPlayerController()->ConsoleCommand(Step.GetStringField(TEXT("comando")));
