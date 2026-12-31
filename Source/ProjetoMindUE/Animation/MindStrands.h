@@ -21,6 +21,8 @@ struct FMindStrandSettings
 	double Weave = 0.0;
 	/** Quanto do movimento do osso de cima o fio já acompanha sem sentir: 0 é inércia inteira, 1 é nenhuma. */
 	double Follow = 0.0;
+	/** O mais que um elo dobra em relação ao de cima, em cosseno, no corpo de pé: -1 é livre, 0 é um canto reto. */
+	double Fold = -1.0;
 };
 
 /** Cápsula presa a um osso, ao longo do eixo Z dele. */
@@ -127,8 +129,10 @@ private:
 	void Step(FStrand& Strand, TConstArrayView<FQuat> Local, const FBody& Body, const FVector& Wind, double Delta) const;
 	/** Assenta no chão a ponta de um elo que passou dele, sem mudar o comprimento. */
 	static void Land(FVector& Point, const FVector& Joint, double Length, double Floor);
-	/** Puxa as pontas vizinhas de volta à distância modelada, na trama e nas diagonais: sem elas o pano escorrega inteiro para o lado. */
-	void Sew(double Scale);
+	/** Puxa as pontas vizinhas de volta à distância e ao lado em que foram modeladas, na trama e nas diagonais: sem elas o pano escorrega inteiro para o lado. */
+	void Sew(const FBody& Body);
+	/** Para onde o elo pode apontar, sem dobrar mais que o pano deixa em relação ao de cima. */
+	FVector Unfold(const FVector& Way, const FVector& Above, const FBody& Body) const;
 	/** A velocidade de cada ponta sai de onde ela foi parar, depois de tudo o que a segurou. */
 	void Settle(FStrand& Strand, const FVector& From, double Delta) const;
 

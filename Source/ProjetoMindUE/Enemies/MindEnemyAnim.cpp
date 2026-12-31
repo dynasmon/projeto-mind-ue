@@ -90,7 +90,7 @@ void FMindEnemyAnimProxy::FindBones(const FBoneContainer& Bones)
 		return;
 	}
 	// couro pesado: o peso manda na forma, como no original; demora a seguir o corpo e quase não liga para o vento
-	Cape.Settings = { .RootStiffness = 22.0, .TipStiffness = 10.0, .Damping = 3.2, .AirDrag = 0.9, .Gravity = CapeWeight, .Radius = 4.0, .TipLength = 20.0, .Weave = 0.7, .Follow = 0.75 };
+	Cape.Settings = { .RootStiffness = 22.0, .TipStiffness = 10.0, .Damping = 3.2, .AirDrag = 0.9, .Gravity = CapeWeight, .Radius = 4.0, .TipLength = 20.0, .Weave = 0.7, .Follow = 0.75, .Fold = 0.2 };
 	for (int32 Strip = 0; Strip < CapeStrips; ++Strip)
 	{
 		TArray<FCompactPoseBoneIndex, TInlineAllocator<CapeLinks>> Chain;

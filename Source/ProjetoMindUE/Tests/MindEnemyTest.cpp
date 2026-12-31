@@ -10,6 +10,7 @@
 #include "Enemies/MindEnemy.h"
 #include "Enemies/MindEnemyAnim.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Horde/MindHorde.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
@@ -131,9 +132,73 @@ bool FMindEnemyCapeTest::RunTest(const FString&)
 			{
 				Step();
 			}
-			// curvado até o chão ou caindo do salto, ela voa; o que não pode é enrolar por cima da cabeça
-			Judge(Attack, 100.0, 120.0, 110.0, 2.4);
+			// curvado até o chão ou caindo do salto, ela voa, até ficar esticada para cima (121 cm); o que não pode é enrolar por cima da cabeça
+			Judge(Attack, 100.0, 125.0, 110.0, 2.4);
 		}
+	}
+	return true;
+}
+
+/** O salto joga a capa para cima. Ela tem de voltar às costas logo depois: nem dobrada, nem com as tiras trocadas de lado. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindEnemyCapeLeapTest, "ProjetoMind.Inimigos.CapaSalto", MindGameTestFlags)
+bool FMindEnemyCapeLeapTest::RunTest(const FString&)
+{
+	for (const double Rate : { 30.0, 60.0, 144.0 })
+	{
+		FMindArena Arena(*this, Rate, false);
+		AMindEnemy& Chief = AddEnemy(Arena, TEXT("ork_chefe"), FVector::ZeroVector);
+		Chief.Wait(999.0);
+		Chief.GetTarget().MaxHp = Chief.GetTarget().Hp = 99999;
+		const auto Bone = [&](int32 Strip, int32 Link) { return Chief.GetMesh()->GetBoneLocation(*FString::Printf(TEXT("capa_%d_%d"), Strip, Link)); };
+		// dobrada: um elo aponta para o lado contrário do de cima; trocada: a tira da direita passou para a esquerda da vizinha
+		const auto Folded = [&]
+		{
+			for (int32 Strip = 0; Strip < 3; ++Strip)
+			{
+				for (int32 Link = 1; Link < 3; ++Link)
+				{
+					if (((Bone(Strip, Link + 1) - Bone(Strip, Link)).GetSafeNormal() | (Bone(Strip, Link) - Bone(Strip, Link - 1)).GetSafeNormal()) < -0.2)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		};
+		const auto Crossed = [&]
+		{
+			for (int32 Strip = 1; Strip < 3; ++Strip)
+			{
+				for (int32 Link = 1; Link < 4; ++Link)
+				{
+					if (((Bone(Strip, Link) - Bone(Strip - 1, Link)) | (Bone(Strip, 0) - Bone(Strip - 1, 0))) < 0.0)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		};
+		// por quanto tempo seguido ela fica assim: um corpo que gira depressa ainda a torce por um instante
+		double Fold = 0.0, LongestFold = 0.0, Cross = 0.0, LongestCross = 0.0;
+		constexpr int32 Leaps = 40;
+		for (int32 Turn = 0; Turn < Leaps; ++Turn)
+		{
+			Arena.Reset(Chief.GetFeet() + Chief.GetActorForwardVector() * (300.0 + 10.0 * Turn), 0.0);
+			Arena.Hero->Revive();
+			Chief.ForceAttack(TEXT("salto"));
+			Arena.RunUntil([&] { return !Chief.GetAttack(); }, 6.0);
+			for (int32 Frame = 1; Frame <= Rate * 2.0; ++Frame)
+			{
+				Arena.Step();
+				Fold = Folded() ? Fold + 1.0 / Rate : 0.0;
+				Cross = Crossed() ? Cross + 1.0 / Rate : 0.0;
+				LongestFold = FMath::Max(LongestFold, Fold);
+				LongestCross = FMath::Max(LongestCross, Cross);
+			}
+		}
+		AddInfo(FString::Printf(TEXT("valores da capa depois de %d saltos a %.0f FPS: ficou no máximo %.2f s dobrada e %.2f s torcida"), Leaps, Rate, LongestFold, LongestCross));
+		TestTrue(FString::Printf(TEXT("a %.0f FPS a capa volta às costas sozinha"), Rate), FMath::Max(LongestFold, LongestCross) < 0.5);
 	}
 	return true;
 }
@@ -158,6 +223,32 @@ bool FMindEnemyDataTest::RunTest(const FString&)
 	const UMindEnemyData& Goblin = MindData::Enemy(TEXT("goblin_ladino"));
 	const UMindEnemyData& Orc = MindData::Enemy(TEXT("ork_bruto"));
 	TestTrue(TEXT("o ork é lento e duro; o goblin, rápido e frágil"), Orc.Speed < Goblin.Speed && Orc.MaxHp > Goblin.MaxHp * 2);
+	return true;
+}
+
+/** Quem surge da sombra ou apanha brilha por um instante. Se o corpo entrasse no retrato que o Lumen guarda, continuaria aceso por segundos. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindEnemyGlowTest, "ProjetoMind.Inimigos.LuzPresa", MindGameTestFlags)
+bool FMindEnemyGlowTest::RunTest(const FString&)
+{
+	FMindArena Arena(*this, 60.0, false);
+	TArray<const AActor*> Everyone = { Arena.Hero };
+	for (const FName Id : MindData::Rules().Horde.Classes)
+	{
+		Everyone.Add(&AddEnemy(Arena, Id, FVector(0.0, -600.0, 0.0)));
+	}
+	for (const AActor* Someone : Everyone)
+	{
+		int32 Parts = 0;
+		Someone->ForEachComponent<UMeshComponent>(false, [&](const UMeshComponent* Part)
+		{
+			if (Part->IsA<USkeletalMeshComponent>() || Part->IsA<UStaticMeshComponent>())
+			{
+				++Parts;
+				TestFalse(FString::Printf(TEXT("%s: '%s' fica fora do retrato do Lumen"), *Someone->GetName(), *Part->GetName()), Part->bAffectDynamicIndirectLighting != 0);
+			}
+		});
+		TestTrue(TEXT("tem corpo"), Parts > 0);
+	}
 	return true;
 }
 

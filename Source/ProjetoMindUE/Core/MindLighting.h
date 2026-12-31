@@ -12,6 +12,8 @@ namespace MindLighting
 		Part.SetLightingChannels(true, false, true);
 		// selos e rachaduras são do chão: sem isto, pintariam listras em quem está sobre eles
 		Part.SetReceivesDecals(false);
+		// o Lumen guarda um retrato da superfície e só o refaz de tempos em tempos: quem surge ou apanha aceso seguiria iluminando o próprio corpo por segundos
+		Part.SetAffectDynamicIndirectLighting(false);
 	}
 
 	/** Só ilumina personagens. */

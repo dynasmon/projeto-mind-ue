@@ -149,6 +149,9 @@ switch ($Acao) {
 			"Falhou (código $codigo). O registro completo está em $registro"
 			exit $codigo
 		}
+		# várias licenças do acervo exigem o crédito junto do jogo
+		Copy-Item -LiteralPath (Join-Path $raiz 'CREDITOS.md') -Destination "$destino\Windows" -Force
+		Copy-Item -LiteralPath (Join-Path $raiz 'Dados\licencas') -Destination "$destino\Windows" -Recurse -Force
 		"O jogo está em $destino\Windows\ProjetoMindUE.exe"
 	}
 	'abrir' {

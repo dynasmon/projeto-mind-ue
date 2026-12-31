@@ -14,6 +14,8 @@ namespace
 	constexpr double Roundness = 15.0;
 	/** Quanto elas ainda seguram o pano além da nuca, em cm da malha. */
 	constexpr double Nape = 20.0;
+	/** O quanto cada tira fica para o seu lado da vizinha, por mais que a barra torça: parte da distância modelada. */
+	constexpr double KeepSide = 0.3;
 }
 
 void FMindStrands::Clear()
@@ -169,10 +171,23 @@ void FMindStrands::Reset(FStrand& Strand, const FTransform& Root, TConstArrayVie
 	Strand.bAwake = true;
 }
 
+FVector FMindStrands::Unfold(const FVector& Way, const FVector& Above, const FBody& Body) const
+{
+	const double Along = Way | Above;
+	if (Body.bFallen || Above.IsZero() || Along >= Settings.Fold)
+	{
+		return Way;
+	}
+	FVector Side, Other;
+	Above.FindBestAxisVectors(Side, Other);
+	return Above * Settings.Fold + (Way - Above * Along).GetSafeNormal(UE_SMALL_NUMBER, Side) * FMath::Sqrt(1.0 - FMath::Square(Settings.Fold));
+}
+
 void FMindStrands::Step(FStrand& Strand, TConstArrayView<FQuat> Local, const FBody& Body, const FVector& Wind, double Delta) const
 {
 	const int32 Count = Strand.Bones.Num();
 	FVector Joint = Strand.Root.GetTranslation();
+	FVector Above = FVector::ZeroVector;
 	FQuat Rotation = Strand.Root.GetRotation();
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -199,7 +214,7 @@ void FMindStrands::Step(FStrand& Strand, TConstArrayView<FQuat> Local, const FBo
 		Speed = (Speed + Strand.Frame + Force * Delta) / (1.0 + (Settings.Damping + Settings.AirDrag) * Delta);
 		Point += Speed * Delta;
 
-		const auto KeepLength = [&] { Point = Joint + (Point - Joint).GetSafeNormal(UE_SMALL_NUMBER, RestDirection) * Length; };
+		const auto KeepLength = [&] { Point = Joint + Unfold((Point - Joint).GetSafeNormal(UE_SMALL_NUMBER, RestDirection), Above, Body) * Length; };
 		KeepLength();
 		Body.Push(Point, RestDirection);
 		KeepLength();
@@ -208,12 +223,14 @@ void FMindStrands::Step(FStrand& Strand, TConstArrayView<FQuat> Local, const FBo
 		KeepLength();
 		Land(Point, Joint, Length, Strand.Floors[Index]);
 		Rotation = MindMath::Swing(RestDirection, Point - Joint) * Rotation;
+		Above = (Point - Joint).GetSafeNormal();
 		Joint = Point;
 	}
 }
 
-void FMindStrands::Sew(double Scale)
+void FMindStrands::Sew(const FBody& Body)
 {
+	const double Scale = Body.Scale;
 	const auto Slack = [&](const FVector& Across, const FVector& Rest) { return Across * (Settings.Weave * (1.0 - Rest.Size() * Scale / FMath::Max(Across.Size(), 1.0))); };
 	for (int32 Index = 0; Index < Strands[0].Points.Num(); ++Index)
 	{
@@ -221,7 +238,12 @@ void FMindStrands::Sew(double Scale)
 		{
 			FStrand& Left = Strands[Which - 1];
 			FStrand& Right = Strands[Which];
-			const FVector Fix = Slack(Right.Points[Index] - Left.Points[Index], Right.Rests[Index] - Left.Rests[Index]) * 0.5;
+			const FVector Apart = Right.Points[Index] - Left.Points[Index];
+			const double Rest = FVector::Dist(Right.Rests[Index], Left.Rests[Index]) * Scale;
+			// só a distância não basta: duas tiras que se cruzassem ficariam torcidas para sempre, cada uma no lugar da outra. Quem diz o lado são os ombros
+			const FVector Side = (Right.Root.GetTranslation() - Left.Root.GetTranslation()).GetSafeNormal();
+			const FVector Wanted = (Apart + Side * FMath::Max(0.0, KeepSide * Rest - (Apart | Side))).GetSafeNormal(UE_SMALL_NUMBER, Side) * Rest;
+			const FVector Fix = (Apart - Wanted) * (Settings.Weave * 0.5);
 			Left.Points[Index] += Fix;
 			Right.Points[Index] -= Fix;
 			// a de cima já está no lugar: só a de baixo cede, e só quando a diagonal estica
@@ -240,8 +262,9 @@ void FMindStrands::Sew(double Scale)
 		for (FStrand& Strand : Strands)
 		{
 			const FVector Joint = Index > 0 ? Strand.Points[Index - 1] : Strand.Root.GetTranslation();
+			const FVector Above = Index > 0 ? (Joint - (Index > 1 ? Strand.Points[Index - 2] : Strand.Root.GetTranslation())).GetSafeNormal() : FVector::ZeroVector;
 			const double Length = Strand.Lengths[Index] * Scale;
-			Strand.Points[Index] = Joint + (Strand.Points[Index] - Joint).GetSafeNormal(UE_SMALL_NUMBER, -FVector::ZAxisVector) * Length;
+			Strand.Points[Index] = Joint + Unfold((Strand.Points[Index] - Joint).GetSafeNormal(UE_SMALL_NUMBER, -FVector::ZAxisVector), Above, Body) * Length;
 			Land(Strand.Points[Index], Joint, Length, Strand.Floors[Index]);
 		}
 	}
@@ -360,7 +383,7 @@ void FMindStrands::Simulate(FMindPose& Pose, const FTransform& ToWorld, const FV
 		}
 		if (bAll && Settings.Weave > 0.0)
 		{
-			Sew(Scale);
+			Sew(Now);
 		}
 		for (int32 Which = 0; Which < Strands.Num(); ++Which)
 		{
