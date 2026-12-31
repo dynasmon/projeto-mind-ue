@@ -7,7 +7,7 @@ from mind_grafo import PONTILHADO, Grafo
 
 PASTA = f"{EFEITOS}/Materials"
 SOMA = dict(blend_mode=unreal.BlendMode.BLEND_ADDITIVE, two_sided=True)
-COBRE = dict(blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, two_sided=True)
+COBRE = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True)
 RUIDO = {"noise_tex": ("fx/noise", "LINEAR_COLOR")}
 # posição nos dados próprios de cada peça, a mesma de Fx/MindFx.h
 COR, RELOGIO, FORMA, ALCANCE = 0, 4, 8, 12
@@ -194,7 +194,7 @@ def rastro():
 
 
 def fantasma():
-    g = _material("M_Ghost", RUIDO, usos=("SKELETAL_MESH",), blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    g = _material("M_Ghost", RUIDO, usos=("SKELETAL_MESH",), blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE)
     d, parada = _dados(g), g.parada()
     ler = lambda qual, canal: g.amostra("noise_tex", g.codigo("MindFx.ush", "MindGhostUv", 2, {"Local": parada, "Time": d["Time"], "Which": g.valor(float(qual))}))[canal]
     s = g.codigo("MindFx.ush", "MindGhost", 3, {"Normal": g.no("VertexNormalWS"), "ToCamera": g.no("CameraVectorWS"), "NoiseWide": ler(0, "R"), "NoiseFine": ler(1, "A"), "Tint": d["Tint"], "Time": d["Time"], "Clock": d["Clock"], "Energy": g.ajuste("Energy", 1.7)}, {"Opacity": 1})
@@ -293,7 +293,7 @@ def _no_corpo(g, codigo, tempo):
 
 
 def esfera():
-    g = _material("M_Orb", RUIDO, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    g = _material("M_Orb", RUIDO, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE)
     d = _dados(g)
     onde = _no_corpo(g, "float4(Local.xy * 1.4 + float2(Time * 0.9, -Time * 0.6), Local.zy * 2.6 - Time * 0.8)", d["Time"])
     s = g.codigo("MindSpell.ush", "MindOrb", 3, {"Normal": g.no("VertexNormalWS"), "ToCamera": g.no("CameraVectorWS"), "NoiseWide": g.amostra("noise_tex", g.canais(onde, "rg"))["R"], "NoiseFine": g.amostra("noise_tex", g.canais(onde, "ba"))["A"],
@@ -316,7 +316,7 @@ def caveira():
 
 
 def assombracao():
-    g = _material("M_Haunt", RUIDO, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    g = _material("M_Haunt", RUIDO, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE)
     d = _dados(g)
     g.liga(g.codigo("MindSpell.ush", "MindHauntOffset", 3, {"WorldPosition": _parado(g), "Pivot": g.pivo(), "Time": d["Time"], "Clock": d["Clock"], "Shape": d["Shape"]})["return"], "WORLD_POSITION_OFFSET")
     onde = _no_corpo(g, "float4(Local.x * 3.0 + Local.z * 2.0, Local.y * 2.2 - Time * 0.7, Local.x * 7.0, Local.y * 4.0 - Time * 1.3)", d["Time"])

@@ -153,8 +153,10 @@ class Grafo:
         self.liga(self.no("SubstrateUnlitBSDF", {"EmissiveColor": cor}), "FRONT_MATERIAL")
 
     def veu(self, cor, opacidade):
-        """Sem luz, por cima do fundo: soma `cor`, já multiplicada pela opacidade, e deixa passar o resto."""
+        """Sem luz, por cima do fundo: soma `cor`, já multiplicada pela opacidade, e deixa passar o resto. Só com a mistura `COBRE`."""
         self.liga(self.no("SubstrateUnlitBSDF", {"EmissiveColor": cor, "TransmittanceColor": self.no("OneMinus", {"": opacidade})}), "FRONT_MATERIAL")
+        # sem a opacidade à parte, o motor soma a neblina à placa inteira: diante de um portão aceso, a fumaça mostrava o retângulo em que é desenhada
+        self.liga(opacidade, "OPACITY")
 
     def na_tela(self, no, cor, opacidade=None):
         """Material da interface ou da imagem inteira: `no` é SubstrateUI ou SubstratePostProcess."""

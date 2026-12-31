@@ -272,7 +272,9 @@ float3 MindMonsterGear(
 	A = lerp(A, float3(0.020, 0.016, 0.012), Mud * 0.75);
 	Rough = clamp(lerp(Rough, 0.80, Mud * 0.8), 0.06, 1.0);
 	Metal *= (1.0 - Blood) * (1.0 - Mud * 0.8);
-	const float3 Glow = Id == 5 ? GlowColor * (2.2 + 1.2 * sin(Time * 3.1)) : 0.0;
+	// o fogo está no fundo da pedra: aparece no meio e some para as bordas; aceso por igual, de perto ela é um disco chapado
+	const float Depth = lerp(0.03, 0.80, pow(saturate(dot(WorldNormal, ToCamera)), 9.0));
+	const float3 Glow = Id == 5 ? GlowColor * (2.2 + 1.2 * sin(Time * 3.1)) * Depth : 0.0;
 	Normal = MindFinishNormal(Detail, PalSurface.z);
 	return MindMonsterFinish(A, saturate(0.55 + Detail.a * 0.9), Rough, Metal, Glow, NoiseWide, NoiseFine, Up, VertexColor, WorldNormal, ToCamera, ShadowColor, Dissolve, Aura, Wetness, Flash, FlashColor,
 		Metallic, Specular, Roughness, Occlusion, Mask, Emissive);
