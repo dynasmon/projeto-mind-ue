@@ -3,7 +3,7 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-As oito fases do plano estão feitas. As de 0 a 7 foram aprovadas pelo usuário. A 8, desempenho e entrega, **ficou pronta em 01/01/2027** e é a versão 1.0.0: ver `FASE8.md`. Falta ele jogar e aprovar, e responder se quer uma versão para Linux e se quer DLSS e FSR.
+As oito fases do plano estão feitas. As de 0 a 7 foram aprovadas pelo usuário. A 8, desempenho e entrega, **ficou pronta em 01/01/2027** e é a versão 1.0.0: ver `FASE8.md`. Está publicada para teste como `v1.0.0-dev`. Falta ele jogar e aprovar, e responder se quer uma versão para Linux e se quer DLSS e FSR.
 
 ## Onde está cada coisa
 O plano e os relatórios ficam na pasta de trabalho do autor (`Project-Mind`), fora deste repositório:
@@ -173,7 +173,7 @@ O ensaio põe o herói e a câmera onde o roteiro manda. O que depende da abertu
 - Commits sem linha de coautor. Só enviar ao GitHub quando o usuário pedir.
 - Este repositório é **público**. Assets da Fab, Megascans ou outra loja **nunca** entram nele, nem em commit antigo: as licenças costumam proibir redistribuir o arquivo-fonte. Conferir também se não vai junto senha, e-mail ou nota sobre o computador do autor.
 - **Versão:** o número fica só em `ProjectVersion`, no `Config/DefaultGame.ini`. Dele saem o que o jogo mostra, as propriedades do executável e o `LEIA-ME.txt`.
-- Para distribuir vai o pacote `Shipping`, sem os símbolos (`.pdb`). Os símbolos da versão publicada ficam guardados em `Builds\Simbolos`: sem eles não se lê o erro que um jogador mandar. As versões de teste (`v0.<fase>.0-dev`) levaram o pacote `Development`.
+- Para distribuir vai o pacote `Shipping`, sem os símbolos (`.pdb`). Os símbolos da versão publicada ficam guardados em `Builds\Simbolos`: sem eles não se lê o erro que um jogador mandar. As versões de teste (`v<número>-dev`) saem como pré-lançamento. As `0.6.0-dev` e `0.7.0-dev` levaram o pacote `Development`; a `1.0.0-dev` já é o `Shipping`.
 - Login na Epic, aceite de licenças e compras são do usuário.
 - Dizer sempre o que foi testado e o que não foi. FPS se mede em build empacotada, não no editor.
 - MCP: uma chamada por vez. Salvar e fazer commit antes de mudanças grandes no nível.
