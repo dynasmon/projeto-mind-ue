@@ -3,7 +3,7 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 a 4 fechadas e aprovadas pelo usuário. Fase 5 (Mago, 23 magias e os dois especiais) **pronta em 28/12/2026**, à espera de o usuário jogar e aprovar: ver `C:\Users\natha\Project-Mind\migracao-ue\FASE5.md`. Depois vem a Fase 6, a arte definitiva.
+Fases 0 a 5 fechadas e aprovadas pelo usuário. Fase 6 (arte definitiva) **pronta em 31/12/2026**, à espera de o usuário jogar e aprovar: ver `C:\Users\natha\Project-Mind\migracao-ue\FASE6.md`. Depois vem a Fase 7: interface, música, opções e treino. Ela só começa com o pedido do usuário.
 
 ## Onde está cada coisa
 - **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
@@ -36,13 +36,14 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - `Source/ProjetoMindUE/`: o jogo. Mesmos nomes de pasta da Godot (`Player`, `Combat`, `Enemies`, `Horde`...), mais `Data`, `World`, `Tools` e `Tests`. Identificadores em inglês, comentários em português.
 - `Source/ProjetoMindUEEditor/`: só no editor. Importação (`Import`), montagem da praça (`World`) e os testes que comparam o projeto com os JSON (`Tests`).
 - `Dados/`: os JSON que geram os Data Assets, a praça e os materiais.
-- `Scripts/`: importação da arte e montagem da praça, em Python do editor.
+- `Scripts/`: importação da arte e montagem da praça, em Python do editor. `Scripts/blender/` faz os modelos em alta, fora dele.
 - `Shaders/`: os shaders do original em HLSL. Os materiais os chamam por nós Custom.
 - `Content/Mind/`: tudo que é próprio ou livre (CC0). Pacotes de loja ficam nas pastas deles, fora de `Mind/`.
 - Testes: `ProjetoMind.<Grupo>.<Assunto>.<Caso>`. O filtro `ProjetoMind` roda todos.
 - `Config/DefaultEngine.ini` tem os mesmos padrões gráficos que a 5.8 grava em um projeto novo. Substrate e a faixa de luminância não mudam no meio do projeto.
 - `Config/DefaultScalability.ini` e o bloco `[SystemSettings]` de `DefaultEngine.ini` têm os ajustes de desempenho, com o ganho medido de cada um.
 - `Config/DefaultGame.ini` lista os tipos de Data Asset que o jogo carrega por nome. O que não estiver lá não entra no jogo empacotado.
+- `CREDITOS.md` e `Dados/licencas` são copiados para junto do jogo por `empacotar`: várias licenças (CC BY) exigem. Recurso novo entra no `CREDITOS.md` no mesmo commit.
 
 ## Dados e praça
 - Os Data Assets, os materiais e os atores com a etiqueta `Praca` são **gerados**: mudar o JSON ou o script e rodar `importar` ou `montar`. Mudança feita à mão neles se perde. O que for acrescentado ao nível sem essa etiqueta fica.
@@ -55,6 +56,20 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - Na guia e na escadaria se anda numa rampa invisível (perfil `PracaRampa`). Os corpos caídos e os pés do herói ficam nos degraus que se veem (`PracaDegrau`, canal `Steps`).
 - Há duas malhas de navegação: `Mind`, de quem tem o corpo estreito, e `Ork`. Mudou colisão, caminho ou peça da praça: rodar `cercar` com as seis classes.
 - O visual de referência é o original em Alta e Ultra. As fotos de `godot/docs/` são de Média ou Baixa, sem a neblina que recebe luz. Os feixes falsos dos postes (etiqueta `feixe_falso`) só aparecem nesses dois níveis: ligar quando houver níveis de qualidade.
+
+## Arte definitiva
+A arte em alta é uma **camada por cima** dos dados do original, que continuam intactos:
+1. `Dados/acervo.json` lista o que veio da Poly Haven (CC0). `Scripts/baixar_acervo.py` baixa para `C:\Dev\Acervo\polyhaven` e confere as somas. **O teto de download combinado com o usuário (2,6 GB) está gasto:** baixar mais só com novo sim dele, com nome, origem e tamanho.
+2. `Scripts/blender/*.py` (Blender 4.5.18, em `C:\Dev\Ferramentas`) geram os modelos e as texturas em `C:\Dev\Acervo\feito`. Rodam sem janela, com a pasta do original em `MIND_REFERENCIA`. `corpo`, `olhos`, `pele`, `arreios` e `maos` fazem os inimigos; `heroi`, `cabelo` e `roupas`, o herói; `armas` e `ferraria`, as armas; `catedral`, `casas`, `rua`, `gotico` e `aderecos`, a praça; `ver` fotografa.
+3. `Scripts/receitas.py` escreve em `Dados/arte/<nome>` o que muda em `Dados/<nome>`: materiais, malhas, peças a mais e luz. **Não editar `Dados/arte` à mão.** Python (`mind_comum.somar`) e C++ (`FMindJson::Load`) somam os dois, então o jogo e os testes veem um dado só. A chave `sem` tira o que não serve mais.
+4. `importar -Referencia ...` e `montar`, como sempre. Sem o acervo no computador, fica o que já foi importado.
+
+- **Mesmos nomes, medidas, ossos e pontos de encaixe do original.** Golpes, colisões e clipes dependem deles.
+- **Peso das animações** (`Animation/MindWeight`): o golpe acelera até o impacto, o corpo cede no pouso e a arma puxa o pulso. Só mexe na pose: o instante do dano é o mesmo, e há teste para isso.
+- **Adereços que reagem** (`World/MindProps`): peças com a marca `solto` voam e as com `balanca` balançam. É só imagem, sem colisão. `UMindPresentation` é quem avisa.
+- **Níveis de detalhe** de personagens e armas: `NIVEIS`, em `importar_personagens.py`. Nanite em malha com ossos custou 0,8 ms a mais com 18 inimigos.
+- Testado e recusado, para não repetir: MegaLights, luzes em clustered deferred, sombra da lua mais grossa e material opaco nos monstros vivos.
+- **Medir sempre ao lado de uma versão que não mudou, na mesma hora.** O mesmo pacote variou 0,5 ms numa noite, conforme o que mais usava a placa de vídeo.
 
 ## Abertura e vídeo
 - `Core/MindLoading.h` cobre a tela até os shaders ficarem prontos e mostra uma vez cada efeito e inimigo. **Efeito novo entra em `UMindFx::WarmUp`** e inimigo novo no desfile da tela de carregamento (`UMindHorde::Parade`); senão, o primeiro uso engasga. Os menus também passam por lá uma vez.
@@ -103,6 +118,12 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - **Imagem de abertura do Windows:** no jogo empacotado, só `Content/Splash/Splash.bmp`.
 - **Desfoque atrás dos menus:** o filtro padrão da 5.8 (Kawase) não desfoca nada. `UI.SlatePostBlurUseDualKawaseFilter=0`.
 - **Brilho em material recortado:** a luz indireta enxerga também a parte recortada. Brilho que cresce sem limite na borda clareia a cena inteira.
+- **Personagem e luz indireta:** `MindLighting::MarkCharacter` tira os corpos do retrato que o Lumen guarda das superfícies (`bAffectDynamicIndirectLighting`). O retrato só é refeito de tempos em tempos: quem brilhou por um instante seguia iluminando a si mesmo por segundos.
+- **Efeito que encobre o fundo:** usar a mistura `COBRE` e o `veu` de `mind_grafo.py`. Com `BLEND_TRANSLUCENT` no Substrate, o motor soma a neblina à placa inteira, e perto de uma luz forte aparece o retângulo.
+- **Caixa do herói:** todas as partes usam a do corpo inteiro (`CAIXA`, em `importar_personagens.py`). Com a da pose parada, as botas sumiam de perto.
+- **Pano em tiras:** a distância entre vizinhas não diz de que lado cada uma está. `FMindStrands::Sew` também guarda o lado, medido pelos ombros; sem isso a capa torce e não volta.
+- **Luz dentro da própria peça:** a luz de um lampião nasce abaixo do telhado dele, senão ele a tapa.
+- **Um teste que passa uma vez pode falhar em uma de dez:** em mudança de física, repetir o mesmo teste várias vezes antes de confiar.
 - **Física em menos de 60 quadros por segundo:** anda em passos menores (`bSubstepping`); num passo só, as juntas esticam.
 - **Janela sem foco:** o motor corta o som. Para gravar som num ensaio, usar `-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0`. A versão `Shipping` ignora isso: pôr o mesmo ajuste em `Engine.ini`, ao lado do `GameUserSettings.ini` dela, antes de cada abertura, porque o jogo apaga o arquivo ao fechar.
 - **Frente dos modelos:** personagens importados olham para +Y e o ator, para +X. Nos bonecos de treino, o modelo olha para as costas do marcador.
