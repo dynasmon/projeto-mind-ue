@@ -12,7 +12,7 @@ from gotico import *
 TIJOLO, LAJE = "bld_brick", "st_slab"
 LADRILHO.update({TIJOLO: 2.5, LAJE: 1.5})
 LTJ = LADRILHO[TIJOLO]
-REFERENCIA = os.environ.get("MIND_REFERENCIA", "C:/Users/natha/Project-Mind/ProjetoMind-Migracao")
+REFERENCIA = os.environ["MIND_REFERENCIA"]  # a pasta ProjetoMind-Migracao
 
 
 def pronta(b, distancia=0.8, amostras=40, forca=1.3):

@@ -1,13 +1,24 @@
 # Projeto Mind (Unreal Engine 5.8)
 
-Hack and slash em terceira pessoa numa praça gótica, à noite e sob chuva, com hordas de goblins e orks. Esta é a reconstrução em Unreal da versão 1.2.0, feita em Godot.
+Hack and slash em terceira pessoa numa praça gótica, à noite e sob chuva, com hordas de goblins e orks. Esta é a reconstrução em Unreal da [versão 1.2.0](https://github.com/dynasmon/projeto-mind), feita em Godot.
+
+![O Guerreiro gira a espada na praça, com um portal aberto ao fundo](docs/luta.jpg)
 
 **Hoje:** dá para jogar o combate completo com o Guerreiro (três espadas, pistolas, quatro habilidades e o especial) e com o Mago (três focos, 23 magias e o especial), contra seis inimigos em hordas de quatro dificuldades, com estilo e nota no fim. A arte é a definitiva. Faltam o menu principal, as opções, o arsenal, as lições do treino e a música.
 
-## Precisa de
+## Baixar para testar
+A [página de versões](https://github.com/dynasmon/projeto-mind-ue/releases) tem o jogo pronto para Windows, em 1,2 GB. Extraia tudo e abra `ProjetoMindUE.exe`. As teclas e o que ainda falta estão no `LEIA-ME.txt`.
+
+Precisa de Windows 10 ou 11 de 64 bits e de placa de vídeo com DirectX 12 (Shader Model 6). Só foi testado em um computador, com uma GeForce RTX 5060 de 8 GB.
+
+| A praça | Os seis inimigos | O especial do Mago |
+|:-:|:-:|:-:|
+| ![Praça da catedral à noite, sob chuva](docs/praca.jpg) | ![Três goblins à frente de três orks](docs/inimigos.jpg) | ![A Missa do Eclipse sobre a horda](docs/eclipse.jpg) |
+
+## Para abrir o projeto
 - Unreal Engine 5.8.4, pelo Epic Games Launcher, com "Engine Source" e "Templates and Feature Packs"
 - Visual Studio 2026 com desenvolvimento de jogos em C++
-- Git com LFS
+- Git com LFS: rode `git lfs install` antes de clonar, senão os arquivos de `Content` vêm vazios. São 0,8 GB
 - Só para refazer os modelos: Blender 4.5 LTS e o acervo da Poly Haven (ver "Mudar a arte")
 
 ## Abrir

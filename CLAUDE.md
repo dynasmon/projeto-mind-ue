@@ -3,12 +3,13 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 a 5 fechadas e aprovadas pelo usuário. Fase 6 (arte definitiva) **pronta em 31/12/2026**, à espera de o usuário jogar e aprovar: ver `C:\Users\natha\Project-Mind\migracao-ue\FASE6.md`. Depois vem a Fase 7: interface, música, opções e treino. Ela só começa com o pedido do usuário.
+Fases 0 a 5 fechadas e aprovadas pelo usuário. Fase 6 (arte definitiva) **pronta em 31/12/2026**, à espera de o usuário jogar e aprovar: ver `FASE6.md`. Depois vem a Fase 7: interface, música, opções e treino. Ela só começa com o pedido do usuário.
 
 ## Onde está cada coisa
-- **Plano e regras do jogo:** `C:\Users\natha\Project-Mind\ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
-- **Bugs medidos e melhorias:** `C:\Users\natha\Project-Mind\migracao-ue\CORRECOES.md`. Ao portar uma função, portar a versão corrigida, que está em `correcoes-godot.patch`.
-- **Como a Fase 2 foi conferida, com as fotos lado a lado:** `C:\Users\natha\Project-Mind\migracao-ue\FASE2.md`.
+O plano e os relatórios ficam na pasta de trabalho do autor (`Project-Mind`), fora deste repositório:
+- **Plano e regras do jogo:** `ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
+- **Bugs medidos e melhorias:** `migracao-ue\CORRECOES.md`. Ao portar uma função, portar a versão corrigida, que está em `correcoes-godot.patch`.
+- **Relatório de cada fase, com medidas e fotos lado a lado:** `migracao-ue\FASE2.md` a `FASE6.md`.
 - `ProjetoMind-Migracao\` é referência, somente leitura.
 
 Em caso de conflito, vale nesta ordem: o código em `godot/scripts/` já com o patch, os números em `dados/*.json`, o `MIGRACAO.md`.
@@ -38,12 +39,12 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - `Dados/`: os JSON que geram os Data Assets, a praça e os materiais.
 - `Scripts/`: importação da arte e montagem da praça, em Python do editor. `Scripts/blender/` faz os modelos em alta, fora dele.
 - `Shaders/`: os shaders do original em HLSL. Os materiais os chamam por nós Custom.
-- `Content/Mind/`: tudo que é próprio ou livre (CC0). Pacotes de loja ficam nas pastas deles, fora de `Mind/`.
+- `Content/Mind/`: tudo que é próprio ou livre (CC0). Nada de loja entra no repositório.
 - Testes: `ProjetoMind.<Grupo>.<Assunto>.<Caso>`. O filtro `ProjetoMind` roda todos.
 - `Config/DefaultEngine.ini` tem os mesmos padrões gráficos que a 5.8 grava em um projeto novo. Substrate e a faixa de luminância não mudam no meio do projeto.
 - `Config/DefaultScalability.ini` e o bloco `[SystemSettings]` de `DefaultEngine.ini` têm os ajustes de desempenho, com o ganho medido de cada um.
 - `Config/DefaultGame.ini` lista os tipos de Data Asset que o jogo carrega por nome. O que não estiver lá não entra no jogo empacotado.
-- `CREDITOS.md` e `Dados/licencas` são copiados para junto do jogo por `empacotar`: várias licenças (CC BY) exigem. Recurso novo entra no `CREDITOS.md` no mesmo commit.
+- `empacotar` leva junto do jogo os componentes do Visual C++, o `CREDITOS.md` e `Dados/licencas`, que várias licenças (CC BY) exigem. Recurso novo entra no `CREDITOS.md` no mesmo commit.
 
 ## Dados e praça
 - Os Data Assets, os materiais e os atores com a etiqueta `Praca` são **gerados**: mudar o JSON ou o script e rodar `importar` ou `montar`. Mudança feita à mão neles se perde. O que for acrescentado ao nível sem essa etiqueta fica.
@@ -142,7 +143,8 @@ O ensaio põe o herói e a câmera onde o roteiro manda. O que depende da abertu
 
 ## Regras de trabalho
 - Commits sem linha de coautor. Só enviar ao GitHub quando o usuário pedir.
-- Este repositório é privado. Assets da Fab, Megascans ou outra loja **nunca** vão para o repositório público.
+- Este repositório é **público**. Assets da Fab, Megascans ou outra loja **nunca** entram nele, nem em commit antigo: as licenças costumam proibir redistribuir o arquivo-fonte. Conferir também se não vai junto senha, e-mail ou nota sobre o computador do autor.
+- Versão de teste: etiqueta `v0.<fase>.0-dev`, com o pacote `Development` sem a pasta `Saved` nem os símbolos (`.pdb`). Os símbolos da versão publicada ficam guardados em `Builds\Simbolos`: sem eles não se lê o erro que um testador mandar.
 - Login na Epic, aceite de licenças e compras são do usuário.
 - Dizer sempre o que foi testado e o que não foi. FPS se mede em build empacotada, não no editor.
 - MCP: uma chamada por vez. Salvar e fazer commit antes de mudanças grandes no nível.

@@ -142,6 +142,8 @@ switch ($Acao) {
 		$registro = Join-Path $raiz "Saved\Logs\Mind-empacotar-$Config.log"
 		# os símbolos de depuração (230 MB) só servem para investigar: na versão final ficam em Binaries\Win64, fora do pacote
 		$extras = @(if ($Config -eq 'Shipping') { '-nodebuginfo' })
+		# os componentes do Visual C++ vão ao lado do jogo, e o instalador deles de reserva: sem isso ele não abre em computador que não os tenha
+		$extras += '-prereqs', "-applocaldirectory=$motor\Engine\Binaries\ThirdParty\AppLocalDependencies"
 		& "$motor\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$projeto" -noP4 -platform=Win64 "-clientconfig=$Config" -build -skipbuildeditor -cook -stage -pak -package -archive "-archivedirectory=$destino" @extras -unattended -utf8output *> $registro
 		$codigo = $LASTEXITCODE
 		if ($codigo -ne 0) {

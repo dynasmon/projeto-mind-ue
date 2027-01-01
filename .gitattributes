@@ -21,3 +21,6 @@
 *.ttf filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
 *.mp4 filter=lfs diff=lfs merge=lfs -text
+
+# As fotos da página do projeto ficam no git comum: no LFS, cada visita gastaria a cota de tráfego
+docs/*.jpg -filter -diff -merge -text
