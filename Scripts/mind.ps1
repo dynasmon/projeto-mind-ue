@@ -9,6 +9,7 @@
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 conferir [-Roteiro telas]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 fotografar [-Vista menu]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar [-Config Shipping]
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 gravar
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
 # importar leva os números de Dados\ para os Data Assets e os controles; com -Referencia, traz também texturas, malhas, materiais e animações.
 # montar refaz a praça em /Game/Mind/Maps/L_Praca.
@@ -18,8 +19,10 @@
 # conferir joga os roteiros de Dados\ensaios com teclado, controle e mouse de verdade, e cobra o que tem de estar na tela a cada passo.
 # fotografar grava em Saved\Fotos a praça vista de cada ponto de Dados\vistas.json.
 # empacotar deixa em Builds\<Config>\Windows o jogo pronto, que abre sem o editor. Development aceita as ferramentas de medir; Shipping é a versão final.
+# gravar joga Dados\gravar.json no pacote de Development, em cada nível de qualidade, e refaz a lista de shaders que o jogo prepara na abertura.
+# Rode depois de mexer em material, luz ou efeito, e empacote de novo: o que faltar na lista vira um engasgo na primeira vez que aparecer.
 param(
-	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'equilibrar', 'acaso', 'cercar', 'conferir', 'fotografar', 'empacotar', 'abrir')][string]$Acao,
+	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'equilibrar', 'acaso', 'cercar', 'conferir', 'fotografar', 'empacotar', 'gravar', 'abrir')][string]$Acao,
 	[string]$Filtro = 'ProjetoMind',
 	[string]$Referencia,
 	[string]$Robo,
@@ -72,6 +75,28 @@ function Invoke-Python([string]$Script) {
 function Assert-EditorFechado {
 	$aberto = Get-CimInstance Win32_Process -Filter "Name = 'UnrealEditor.exe'" | Where-Object { $_.CommandLine -like '*ProjetoMindUE.uproject*' }
 	if ($aberto) { throw 'O projeto está aberto no editor. Grave o que quiser guardar, feche o editor e rode de novo.' }
+}
+
+# O executável que o jogador abre é um da Unreal, pronto, com os dados da Epic nas propriedades: recebe os do jogo.
+function Copy-Propriedades([string]$De, [string]$Para) {
+	$kernel = Add-Type -PassThru -Namespace Mind -Name Recursos -MemberDefinition @'
+[DllImport("kernel32", CharSet = CharSet.Unicode)] public static extern IntPtr LoadLibraryEx(string arquivo, IntPtr nada, uint modo);
+[DllImport("kernel32")] public static extern bool FreeLibrary(IntPtr modulo);
+[DllImport("kernel32")] public static extern IntPtr FindResourceEx(IntPtr modulo, IntPtr tipo, IntPtr nome, ushort lingua);
+[DllImport("kernel32")] public static extern IntPtr LoadResource(IntPtr modulo, IntPtr recurso);
+[DllImport("kernel32")] public static extern uint SizeofResource(IntPtr modulo, IntPtr recurso);
+[DllImport("kernel32", CharSet = CharSet.Unicode)] public static extern IntPtr BeginUpdateResource(string arquivo, bool limpa);
+[DllImport("kernel32")] public static extern bool UpdateResource(IntPtr troca, IntPtr tipo, IntPtr nome, ushort lingua, IntPtr dados, uint tamanho);
+[DllImport("kernel32")] public static extern bool EndUpdateResource(IntPtr troca, bool desiste);
+'@
+	$versao, $ingles, $soDados = [IntPtr]16, 0x409, 2
+	$modulo = $kernel::LoadLibraryEx($De, 0, $soDados)
+	$recurso = $kernel::FindResourceEx($modulo, $versao, [IntPtr]1, $ingles)
+	$troca = $kernel::BeginUpdateResource($Para, $false)
+	$deu = $kernel::UpdateResource($troca, $versao, [IntPtr]1, $ingles, $kernel::LoadResource($modulo, $recurso), $kernel::SizeofResource($modulo, $recurso))
+	$deu = $kernel::EndUpdateResource($troca, -not $deu) -and $deu
+	$null = $kernel::FreeLibrary($modulo)
+	if (-not $deu) { throw "Não consegui pôr os dados do jogo em $Para" }
 }
 
 switch ($Acao) {
@@ -157,6 +182,8 @@ switch ($Acao) {
 		Update-Modulo
 		$destino = Join-Path $raiz "Builds\$Config"
 		$registro = Join-Path $raiz "Saved\Logs\Mind-empacotar-$Config.log"
+		# a Unreal copia por cima: sem isto, o que o jogo deixou de usar continuaria no pacote. As opções e os registros de quem joga (Saved) ficam
+		Get-ChildItem "$destino\Windows", "$destino\Windows\ProjetoMindUE" -ErrorAction SilentlyContinue | Where-Object Name -notin 'ProjetoMindUE', 'Saved' | Remove-Item -Recurse -Force
 		# os símbolos de depuração (230 MB) só servem para investigar: na versão final ficam em Binaries\Win64, fora do pacote
 		$extras = @(if ($Config -eq 'Shipping') { '-nodebuginfo' })
 		# os componentes do Visual C++ vão ao lado do jogo, e o instalador deles de reserva: sem isso ele não abre em computador que não os tenha
@@ -168,10 +195,44 @@ switch ($Acao) {
 			"Falhou (código $codigo). O registro completo está em $registro"
 			exit $codigo
 		}
+		$binario = if ($Config -eq 'Shipping') { 'ProjetoMindUE-Win64-Shipping' } else { 'ProjetoMindUE' }
+		Copy-Propriedades "$destino\Windows\ProjetoMindUE\Binaries\Win64\$binario.exe" "$destino\Windows\ProjetoMindUE.exe"
 		# várias licenças do acervo exigem o crédito junto do jogo
 		foreach ($texto in 'LICENSE', 'CREDITOS.md') { Copy-Item -LiteralPath (Join-Path $raiz $texto) -Destination "$destino\Windows" -Force }
 		Copy-Item -LiteralPath (Join-Path $raiz 'Dados\licencas') -Destination "$destino\Windows" -Recurse -Force
-		"O jogo está em $destino\Windows\ProjetoMindUE.exe"
+		$versao = (Select-String '^ProjectVersion=(.+)$' "$raiz\Config\DefaultGame.ini").Matches[0].Groups[1].Value
+		(Get-Content -Encoding UTF8 "$raiz\LEIA-ME.txt") -replace '\{versao\}', $versao | Set-Content -Encoding UTF8 "$destino\Windows\LEIA-ME.txt"
+		$abre = 'ProjetoMindUE.exe'
+		if ($Config -eq 'Shipping') {
+			$abre = 'Projeto Mind.exe'
+			Move-Item -Force "$destino\Windows\ProjetoMindUE.exe" "$destino\Windows\$abre"
+			# o que só serve a quem desenvolve, ou a outro tipo de processador
+			Remove-Item "$destino\Windows\Manifest_*.txt", "$destino\Windows\Engine\Extras\Redist\en-us\vc_redist.arm64.exe", "$destino\Windows\ProjetoMindUE\Binaries\Win64\D3D12\x64\d3d12SDKLayers.dll"
+		}
+		"O jogo está em $destino\Windows\$abre"
+	}
+	'gravar' {
+		$pacote = Join-Path $raiz 'Builds\Development\Windows'
+		$chaves = Join-Path $raiz 'Saved\Cooked\Windows\ProjetoMindUE\Metadata\PipelineCaches\*.shk'
+		if (-not (Test-Path "$pacote\ProjetoMindUE.exe") -or -not (Test-Path $chaves)) { throw 'Falta o pacote de Development. Rode antes: mind.ps1 empacotar' }
+		$gravados = "$pacote\ProjetoMindUE\Saved\CollectedPSOs"
+		if (Test-Path $gravados) { Remove-Item -Recurse $gravados }
+		$cena = Get-Content -Raw -Encoding UTF8 "$raiz\Dados\gravar.json"
+		foreach ($nivel in 0..3) {
+			$roteiro = Join-Path $raiz "Saved\gravar_$nivel.json"
+			[IO.File]::WriteAllText($roteiro, $cena.Replace('"VideoQuality": "0"', "`"VideoQuality`": `"$nivel`""))
+			$jogo = "`"-MindEnsaio=$roteiro`"", '-logPSO', '-RenderOffscreen', '-windowed', '-ResX=1280', '-ResY=720', '-ForceRes', '-UseFixedTimeStep', '-FPS=30', '-ExecCmds="t.MaxFPS 0"', '-unattended', '-nosound'
+			# sem abrir a lista que já está no pacote: o que ela adiantasse não seria gravado de novo
+			$semLista = '-dpcvars=r.ShaderPipelineCache.OnlyOpenUserCache=1'
+			# uma placa nova e uma antiga, sem ray tracing nem os modos de desenho mais novos: cada uma pede shaders que a outra não pede
+			$nova = @($semLista)
+			$antiga = '-noraytracing', "$semLista,r.Nanite.MeshShaderRasterization=0,r.TSR.16BitVALU=0,r.TSR.16BitVALU.Nvidia=0"
+			$jogos = foreach ($placa in $nova, $antiga) { Start-Process "$pacote\ProjetoMindUE.exe" -ArgumentList ($jogo + $placa) -PassThru }
+			$jogos | Wait-Process
+		}
+		$lista = Join-Path $raiz 'Build\Windows\PipelineCaches\ProjetoMindUE_PCD3D_SM6.spc'
+		Invoke-Editor '-run=ShaderPipelineCacheTools', 'expand', "$gravados\*.rec.upipelinecache", $chaves, $lista
+		"$(@(Get-ChildItem "$gravados\*.rec.upipelinecache").Count) de 8 partidas gravadas em $lista"
 	}
 	'abrir' {
 		Start-Process "$motor\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$projeto`"", '-ModelContextProtocolStartServer'

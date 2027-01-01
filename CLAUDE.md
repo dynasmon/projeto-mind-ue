@@ -3,13 +3,13 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 a 6 fechadas e aprovadas pelo usuário. Fase 7 (interface, música, opções e treino) **pronta em 01/01/2027**, à espera de o usuário jogar e aprovar: ver `FASE7.md`. Depois vem a Fase 8: desempenho e entrega. Ela só começa com o pedido do usuário.
+As oito fases do plano estão feitas. As de 0 a 7 foram aprovadas pelo usuário. A 8, desempenho e entrega, **ficou pronta em 01/01/2027** e é a versão 1.0.0: ver `FASE8.md`. Falta ele jogar e aprovar, e responder se quer uma versão para Linux e se quer DLSS e FSR.
 
 ## Onde está cada coisa
 O plano e os relatórios ficam na pasta de trabalho do autor (`Project-Mind`), fora deste repositório:
 - **Plano e regras do jogo:** `ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
 - **Bugs medidos e melhorias:** `migracao-ue\CORRECOES.md`. Ao portar uma função, portar a versão corrigida, que está em `correcoes-godot.patch`.
-- **Relatório de cada fase, com medidas e fotos lado a lado:** `migracao-ue\FASE2.md` a `FASE7.md`.
+- **Relatório de cada fase, com medidas e fotos lado a lado:** `migracao-ue\FASE2.md` a `FASE8.md`.
 - `ProjetoMind-Migracao\` é referência, somente leitura.
 
 Em caso de conflito, vale nesta ordem: o código em `godot/scripts/` já com o patch, os números em `dados/*.json`, o `MIGRACAO.md`.
@@ -28,7 +28,8 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 | `cercar` | Procura lugares da praça em que um inimigo não alcança o herói parado. `-Robo "ork_bruto:0/6"` é a classe e a parte do trabalho |
 | `conferir` | Joga os roteiros de `Dados\ensaios` com teclado, mouse e controle como se fossem de verdade, e cobra o que tem de estar na tela a cada passo. `-Roteiro telas` joga um só |
 | `fotografar` | Grava em `Saved\Fotos` a praça vista de cada ponto de `Dados\vistas.json`. `-Vista menu` tira uma só |
-| `empacotar` | Deixa em `Builds\<Config>\Windows` o jogo que abre sem o editor. `-Config Shipping` faz a versão final |
+| `empacotar` | Deixa em `Builds\<Config>\Windows` o jogo que abre sem o editor. `-Config Shipping` faz a versão final, `Projeto Mind.exe`. Começa de uma pasta limpa, mas não toca em `Saved` |
+| `gravar` | Joga `Dados\gravar.json` no pacote de `Development` e refaz a lista de shaders que o jogo prepara na abertura. Depois, empacotar de novo |
 | `abrir` | Abre o editor com o servidor MCP em `http://127.0.0.1:8000/mcp` |
 
 - Todas, menos `abrir`, compilam antes, para nunca usar um módulo antigo. Por isso, fechar o editor antes de rodá-las: com ele aberto a DLL fica presa.
@@ -45,7 +46,7 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - `Config/DefaultEngine.ini` tem os mesmos padrões gráficos que a 5.8 grava em um projeto novo. Substrate e a faixa de luminância não mudam no meio do projeto.
 - `Config/DefaultScalability.ini` e o bloco `[SystemSettings]` de `DefaultEngine.ini` têm os ajustes de desempenho, com o ganho medido de cada um.
 - `Config/DefaultGame.ini` lista os tipos de Data Asset que o jogo carrega por nome. O que não estiver lá não entra no jogo empacotado.
-- `empacotar` leva junto do jogo os componentes do Visual C++, o `CREDITOS.md` e `Dados/licencas`, que várias licenças (CC BY) exigem. Recurso novo entra no `CREDITOS.md` no mesmo commit.
+- `empacotar` leva junto do jogo os componentes do Visual C++, o guia do jogador (`LEIA-ME.txt`), o `CREDITOS.md` e `Dados/licencas`, que várias licenças (CC BY) exigem. Recurso novo entra no `CREDITOS.md` no mesmo commit.
 
 ## Dados e praça
 - Os Data Assets, os materiais e os atores com a etiqueta `Praca` são **gerados**: mudar o JSON ou o script e rodar `importar` ou `montar`. Mudança feita à mão neles se perde. O que for acrescentado ao nível sem essa etiqueta fica.
@@ -75,10 +76,13 @@ A arte em alta é uma **camada por cima** dos dados do original, que continuam i
 
 ## Abertura e vídeo
 - `Core/MindLoading.h` cobre a tela até os shaders ficarem prontos e mostra uma vez cada efeito e inimigo. **Efeito novo entra em `UMindFx::WarmUp`** e inimigo novo no desfile da tela de carregamento (`UMindHorde::Parade`); senão, o primeiro uso engasga. Os menus também passam por lá uma vez.
+- **Lista de shaders:** `Build/Windows/PipelineCaches` diz quais o jogo usa, nos quatro níveis de qualidade, em dez resoluções e em placas novas e antigas. Só ela é preparada na abertura: de fábrica a Unreal prepararia quase 5 mil combinações, e a primeira abertura levava 46 s no lugar de 4. **Mexeu em material, luz ou efeito: empacotar, `gravar` e empacotar.** O que faltar na lista não quebra nada, mas engasga na primeira vez que aparecer. Efeito ou tela nova entra também em `Dados/gravar.json`.
+- Para achar o que falta: abrir o pacote numa pasta nova (a placa de vídeo guarda os shaders por caminho do executável) com `-dpcvars=r.PSOPrecache.Validation=2` e `-LogCmds="LogPSOHitching Verbose"`. Nunca usar `-clearPSODriverCache`: ele apaga os shaders guardados de **todos** os programas do computador.
 - `Core/MindVideo.h` aplica as opções de vídeo de `settings.gd`. Sem ele, fora do editor a Unreal escolhe sozinha a resolução da imagem 3D (73% em 1080p).
 - As escolhas do jogador ficam em `Saved\Opcoes.ini`, uma por linha: opções, teclas trocadas, classe, arma, aparência e recordes (`Core/MindOptions.h`). A pasta `Saved` fica ao lado do jogo em `Development` e em `%LOCALAPPDATA%\ProjetoMindUE` em `Shipping`; apagá-la refaz a primeira abertura. O `GameUserSettings.ini` é da Unreal: só guarda a janela e os níveis para a abertura seguinte.
 - **Testes, ensaios e robôs nunca leem nem mudam o arquivo do jogador.** Opção nova: campo em `FMindSettingsDefaults`, alcance em `MindOptions.cpp` e linha em `UI/MindSheets.cpp`. O teste `ProjetoMind.Opcoes.Linhas` reprova a opção que não tem linha e a linha que não muda nada.
-- **Os níveis de qualidade só valem no jogo empacotado**; no editor os quatro dão a mesma imagem. A automática mede a placa de vídeo uma vez, atrás da tela de carregamento, e só repete se a placa mudar.
+- **Os níveis de qualidade só valem no jogo empacotado**; no editor os quatro dão a mesma imagem. A automática mede a placa de vídeo uma vez, atrás da tela de carregamento, e só repete se a placa mudar. Ela mede a primeira tela, e a luta mais cheia pesa 1,25 vez isso em todos os níveis: os limites de `MindVideo.cpp` já contam com essa folga.
+- O que cada nível muda está em `Config/DefaultScalability.ini`, com o ganho medido. O que a Unreal não deixa pôr lá, como o antisserrilhado da Baixa, está em `MindVideo.cpp`, e as luzes da praça, em `UMindWeather::FollowQuality`.
 
 ## Interface
 - É desenhada em Slate, à mão: `UI/MindPainter.h` tem as formas e as letras, e as telas ficam em `MindDeck` (luta), `MindLessonBoard` (lições), `MindOverlay` (nomes, barras e números sobre a cena), `MindMenuView` e `MindSheetView` (menus, opções e arsenal) e `MindHud` (quem abre e fecha).
@@ -155,7 +159,7 @@ A arte em alta é uma **camada por cima** dos dados do original, que continuam i
 ## Ver o jogo sem jogar
 `-MindEnsaio=<roteiro.json>` joga um roteiro sozinho, fotografa, grava o som e o tempo de cada quadro em `quadros.csv` (`Tools/MindRehearsal.h` explica o formato). No editor, rodar com `-game -RenderOffscreen -DisablePython` e, para sair sempre igual, `-UseFixedTimeStep -FPS=60`. Funciona também no jogo empacotado, inclusive em `Shipping`: é assim que se mede.
 
-Antes de anotar um desempenho, conferir numa foto se a tela diz `imagem 100%` (`F3` mostra): uma medida com a imagem em 70% parece ótima. No ensaio, as teclas só valem com `"teclado": true`, e `"opcoes"` diz as opções dele (`{"VideoQuality": "3"}`), porque as do jogador não são lidas.
+Antes de anotar um desempenho, conferir numa foto se a tela diz `imagem 100%` (`F3` mostra): uma medida com a imagem em 70% parece ótima. No ensaio, as teclas só valem com `"teclado": true`, e `"opcoes"` diz as opções dele (`{"VideoQuality": "3"}`), porque as do jogador não são lidas. Ligar e desligar um ajuste várias vezes na mesma rodada, com `"comando"`, separa diferenças de 0,1 ms que duas rodadas não separam.
 
 **Um quadro lento que se repete em toda rodada tem nome:** gravar o perfil no pacote `Development` com `-trace=cpu,frame -tracefile=<arquivo.utrace> -statnamedevents` e tirar a lista com `UnrealInsights.exe -OpenTraceFile=<arquivo> -NoUI -AutoQuit -ExecOnAnalysisCompleteCmd=@=<arquivo de comandos>`, com `TimingInsights.ExportTimingEvents <saida.csv> -threads=GameThread` dentro dele.
 
@@ -168,7 +172,8 @@ O ensaio põe o herói e a câmera onde o roteiro manda. O que depende da abertu
 ## Regras de trabalho
 - Commits sem linha de coautor. Só enviar ao GitHub quando o usuário pedir.
 - Este repositório é **público**. Assets da Fab, Megascans ou outra loja **nunca** entram nele, nem em commit antigo: as licenças costumam proibir redistribuir o arquivo-fonte. Conferir também se não vai junto senha, e-mail ou nota sobre o computador do autor.
-- Versão de teste: etiqueta `v0.<fase>.0-dev`, com o pacote `Development` sem a pasta `Saved` nem os símbolos (`.pdb`). Os símbolos da versão publicada ficam guardados em `Builds\Simbolos`: sem eles não se lê o erro que um testador mandar.
+- **Versão:** o número fica só em `ProjectVersion`, no `Config/DefaultGame.ini`. Dele saem o que o jogo mostra, as propriedades do executável e o `LEIA-ME.txt`.
+- Para distribuir vai o pacote `Shipping`, sem os símbolos (`.pdb`). Os símbolos da versão publicada ficam guardados em `Builds\Simbolos`: sem eles não se lê o erro que um jogador mandar. As versões de teste (`v0.<fase>.0-dev`) levaram o pacote `Development`.
 - Login na Epic, aceite de licenças e compras são do usuário.
 - Dizer sempre o que foi testado e o que não foi. FPS se mede em build empacotada, não no editor.
 - MCP: uma chamada por vez. Salvar e fazer commit antes de mudanças grandes no nível.

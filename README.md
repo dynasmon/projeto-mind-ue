@@ -4,12 +4,12 @@ Hack and slash em terceira pessoa numa praça gótica, à noite e sob chuva, com
 
 ![O Guerreiro gira a espada na praça, com um portal aberto ao fundo](docs/luta.jpg)
 
-**Hoje:** o jogo está completo. Duas classes: o Guerreiro (três espadas, pistolas, quatro habilidades e o especial) e o Mago (três focos, 23 magias e o especial). Seis inimigos em hordas de quatro dificuldades, com estilo, nota e recordes. Menu, arsenal, opções, teclas trocáveis e treino com lições. A música da luta tem oito arranjos e cresce com o estilo. Falta a última fase, de desempenho e entrega.
+**O jogo está completo.** Duas classes: o Guerreiro (três espadas, pistolas, quatro habilidades e o especial) e o Mago (três focos, 23 magias e o especial). Seis inimigos em hordas de quatro dificuldades, com estilo, nota e recordes. Menu, arsenal, opções, teclas trocáveis e treino com lições. A música da luta tem oito arranjos e cresce com o estilo. Quatro níveis de qualidade, escolhidos pelo próprio jogo na primeira abertura.
 
 Joga-se com teclado e mouse ou com controle: os de Xbox e, por cabo ou Bluetooth, o DualSense e o DualShock 4.
 
-## Baixar para testar
-A [página de versões](https://github.com/dynasmon/projeto-mind-ue/releases) tem o jogo pronto para Windows, em 1,2 GB. Extraia tudo e abra `ProjetoMindUE.exe`. As teclas e o que ainda falta estão no `LEIA-ME.txt`. Ela pode estar uma fase atrás deste código.
+## Baixar
+A [página de versões](https://github.com/dynasmon/projeto-mind-ue/releases) tem o jogo pronto para Windows, em cerca de 1 GB. Extraia tudo e abra o executável. As teclas estão no `LEIA-ME.txt`. Ela pode estar um pouco atrás deste código.
 
 Precisa de Windows 10 ou 11 de 64 bits e de placa de vídeo com DirectX 12 (Shader Model 6). Só foi testado em um computador, com uma GeForce RTX 5060 de 8 GB.
 
@@ -38,9 +38,16 @@ No editor, `G` esconde as linhas das colisões. O botão Jogar começa a partida
 ```powershell
 powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar -Config Shipping
 ```
-O jogo fica em `Builds\Shipping\Windows\ProjetoMindUE.exe`. A primeira abertura em cada computador demora cerca de um minuto, para preparar os efeitos para a placa de vídeo.
+O jogo fica em `Builds\Shipping\Windows\Projeto Mind.exe`. A primeira abertura em cada computador demora alguns segundos a mais, para preparar os efeitos para a placa de vídeo.
 
-O `LICENSE`, o `CREDITOS.md` e a pasta `licencas` vão junto: quem distribuir o jogo tem de mantê-los.
+Quem mexeu em material, luz ou efeito refaz antes a lista do que o jogo prepara nessa hora. São três passos: empacotar, gravar e empacotar de novo.
+```powershell
+powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar
+powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 gravar
+powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar -Config Shipping
+```
+
+O `LICENSE`, o `CREDITOS.md`, o `LEIA-ME.txt` e a pasta `licencas` vão junto: quem distribuir o jogo tem de mantê-los.
 
 ## Testar e fotografar
 ```powershell

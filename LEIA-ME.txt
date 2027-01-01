@@ -1,0 +1,52 @@
+PROJETO MIND
+Versão {versao} para Windows, feita na Unreal Engine 5.8
+
+COMO ABRIR
+  1. Extraia tudo para uma pasta sua. Não abra de dentro do zip.
+  2. Abra "Projeto Mind.exe".
+  3. Se o Windows disser que protegeu o computador, escolha "Mais informações"
+     e "Executar assim mesmo": o jogo não tem assinatura digital.
+  4. Se aparecer um aviso em inglês pedindo o Visual C++, aceite: o instalador
+     oficial da Microsoft vai junto.
+  A primeira abertura demora alguns segundos a mais, na tela de carregamento:
+  o jogo prepara os efeitos e escolhe a qualidade da imagem para a sua placa.
+
+PRECISA DE
+  Windows 10 ou 11 de 64 bits e placa de vídeo com DirectX 12 (Shader Model 6).
+  Só foi testado em um computador, com uma GeForce RTX 5060 de 8 GB.
+
+COMEÇAR
+  "Jogar" leva aos quatro portões, do mais fácil ao mais difícil. Embaixo deles
+  se escolhem a classe e a arma. "Treino" tem bonecos de palha e lições para
+  cada classe, e é o melhor lugar para aprender os golpes.
+
+TECLADO E MOUSE (dá para trocar em Opções, Controles)
+  W A S D ............ mover              Shift ........... correr
+  Espaço ............. pular, pulo duplo e parede
+  Ctrl ou C .......... agachar            E ............... esquiva
+  Botão esquerdo ..... combo              E + esquerdo .... golpe inicial
+  Botão direito ...... pistolas ou magia contínua (segurar)
+  1  2  3  Q ......... habilidades        R ............... especial
+  Roda do mouse ...... trocar de arma     Tab ou I ........ arsenal
+  Esc ................ pausa
+
+CONTROLE (Xbox, DualSense e DualShock 4, por cabo ou Bluetooth)
+  Analógicos ......... mover e olhar      LT / L2 ......... correr
+  A / cruz ........... pular              B / círculo ..... esquiva
+  X / quadrado ....... combo              RT / R2 ......... pistolas ou magia
+  RB  LB  cima  Y .... habilidades        L3 .............. especial
+  Direcional ← → ..... trocar de arma     R3 .............. agachar
+  Start / Options .... pausa              Back / Share .... arsenal
+  O controle do Switch só funciona pelo Steam.
+
+TELA
+  F2 esconde a interface     F3 quadros por segundo     F11 tela cheia ou janela
+  Se o jogo ficar lento, baixe a qualidade em Opções, Vídeo.
+
+SE ALGO DER ERRADO
+  Conte o que estava fazendo em
+  https://github.com/dynasmon/projeto-mind-ue/issues
+  Suas opções e recordes ficam em %LOCALAPPDATA%\ProjetoMindUE\Saved\Opcoes.ini.
+  Apagar esse arquivo volta tudo ao padrão.
+
+Os créditos e as licenças estão em CREDITOS.md e na pasta licencas.
