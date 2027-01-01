@@ -25,12 +25,12 @@
 #include "Fx/MindCasings.h"
 #include "Fx/MindEffects.h"
 #include "Fx/MindFx.h"
-#include "GameFramework/PlayerController.h"
 #include "Horde/MindHorde.h"
 #include "Horde/MindPortal.h"
 #include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
+#include "Player/MindPlayerController.h"
 #include "TimerManager.h"
 #include "World/MindProps.h"
 #include "World/MindWeather.h"
@@ -84,6 +84,14 @@ void UMindPresentation::Shake(double Trauma, double FovKick) const
 	}
 }
 
+void UMindPresentation::Rumble(double Weak, double Strong, double Seconds) const
+{
+	if (AMindPlayerController* Player = Cast<AMindPlayerController>(Hero->GetController()))
+	{
+		Player->Rumble(Weak, Strong, Seconds);
+	}
+}
+
 void UMindPresentation::Later(double Seconds, TFunction<void()> Do)
 {
 	FTimerHandle Unused;
@@ -129,6 +137,7 @@ void UMindPresentation::FollowMovement()
 		Wet(Hero->GetFeet(), 0.8);
 		UMindStage::Get(*GetWorld()).Rush();
 		Shake(0.0, 5.0);
+		Rumble(0.25, 0.0, 0.10);
 	});
 	Hero->OnAfterimage.AddWeakLambda(this, [this] { Fx().Ghost(Hero->Parts, Hero->IsMage() ? Hero->GetWeapon().Color : MindEffects::Hex(TEXT("6ea8ff")), 0.26); });
 	Hero->OnLatched.AddWeakLambda(this, [this](const FVector&)
@@ -226,7 +235,7 @@ void UMindPresentation::HandleSwing(const FMindAttack& Attack)
 			Audio().PlayAt(Attack.Id, Chest);
 		}
 	}
-	if (Attack.Id == TEXT("starter"))
+	if (Hero->GetWeapon().IsStarter(Attack))
 	{
 		Shake(0.0, 3.0);
 	}
@@ -335,6 +344,7 @@ void UMindPresentation::HandleShot(int32 Side, const FVector& Muzzle, const FMin
 	GetWorld()->GetSubsystem<UMindCasings>()->Drop(Muzzle - Hero->GetActorForwardVector() * 18.0,
 		Outward * FMath::FRandRange(120.0, 220.0) + FVector(0.0, 0.0, FMath::FRandRange(180.0, 280.0)) + Hero->GetVelocity() * 0.5);
 	Shake(0.055);
+	Rumble(0.0, 0.22, 0.05);
 }
 
 void UMindPresentation::HandleHit(const FMindHit& Hit)
@@ -377,6 +387,14 @@ void UMindPresentation::HandleHit(const FMindHit& Hit)
 	// a queda de um chefe para o tempo por mais que um golpe
 	GetWorld()->GetSubsystem<UMindHitStop>()->Stop(Hit.bKilled && Enemy && IsBoss(*Enemy) ? 0.15 : Hit.Hitstop);
 	Shake(FMath::Clamp(Hit.Shake * 2.1, 0.04, 0.5), Hit.bKilled ? -3.0 : 0.0);
+	if (bStrong)
+	{
+		Rumble(0.4, 0.8, 0.16);
+	}
+	else if (!bTick && !bGun)
+	{
+		Rumble(0.3, 0.35, 0.09);
+	}
 }
 
 void UMindPresentation::FollowSpecial()
@@ -394,6 +412,7 @@ void UMindPresentation::FollowSpecial()
 		case EMindRequiemBeat::Started:
 			Audio().Play(TEXT("requiem_start"));
 			Shake(0.0, 8.0);
+			Rumble(0.6, 0.6, 0.4);
 			break;
 		case EMindRequiemBeat::Vanished:
 			Audio().PlayAt(TEXT("requiem_vanish"), From);
@@ -408,6 +427,7 @@ void UMindPresentation::FollowSpecial()
 		case EMindRequiemBeat::Click:
 			UMindStage::Get(*GetWorld()).Break();
 			Shake(0.8);
+			Rumble(0.9, 1.0, 0.5);
 			break;
 		default:
 			break;
@@ -422,6 +442,7 @@ void UMindPresentation::FollowSpecial()
 		case EMindEclipseBeat::Started:
 			Audio().Play(TEXT("eclipse_start"));
 			Shake(0.0, 8.0);
+			Rumble(0.6, 0.6, 0.4);
 			break;
 		case EMindEclipseBeat::Bell:
 			Audio().Play(TEXT("bell"));
@@ -438,6 +459,7 @@ void UMindPresentation::FollowSpecial()
 			Audio().Play(TEXT("eclipse_final"));
 			UMindStage::Get(*GetWorld()).Break(0.8);
 			Shake(1.0);
+			Rumble(1.0, 1.0, 0.6);
 			break;
 		default:
 			break;
@@ -488,6 +510,7 @@ void UMindPresentation::HandleHurt(const FMindHurt& Hurt)
 		GetWorld()->GetSubsystem<UMindHitStop>()->Stop(0.07);
 	}
 	Shake(bStrong ? 0.62 : 0.30);
+	Rumble(bStrong ? 0.8 : 0.4, bStrong ? 1.0 : 0.3, bStrong ? 0.28 : 0.14);
 }
 
 // --- alvos --------------------------------------------------------------------------------------

@@ -17,8 +17,8 @@ class FJsonObject;
  *   {"t": 0, "vista": [x, y, z, guinada, altura, campo]}   câmera livre; [] volta para a do herói
  *   {"t": 1, "andar": [frente, direita], "correr": true}
  *   {"t": 2, "faz": "pular"}                       pular, esquivar, atacar, lancar, girar, rajada, onda, requiem (já com os pontos), atirar e parar
- *                                                  (o gatilho fica preso), trocar (de espada), agachar, curar, imortal, cair (morto), matar (todos os inimigos), portoes (a escolha), pausar (ou voltar), treino, relampago,
- *                                                  limpar (some com a interface)
+ *                                                  (o gatilho fica preso), trocar (de espada), agachar, curar, imortal, cair (morto), matar (todos os inimigos), treino, relampago,
+ *                                                  menu (a primeira tela), arsenal (ou fechá-lo), pausar (ou voltar), limpar (some com a interface)
  *   {"t": 2, "goblins": [[x, y], ...], "calmos": true}   com "classe": "ork_bruto", outro inimigo; "calmos" não atacam; [x, y, z] fora do chão da praça
  *   {"t": 2, "ataca": "esmagar"}                   todos os que têm esse ataque o começam agora
  *   {"t": 2, "abate": [x, y, lançamento], "forte": true}   mata todos com um golpe nesta direção, que ainda os lança a tantos cm/s para cima
@@ -27,12 +27,15 @@ class FJsonObject;
  *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro
  *   {"t": 2, "ponteiro": [0.5, 0.5]}               põe o ponteiro neste ponto da tela, de 0 a 1, para os menus
  *   {"t": 2, "eixos": {"Gamepad_LeftY": 1}}        direcionais e gatilhos do controle; ficam assim até mudar
+ *   {"t": 2, "estilo": 4.5}                        segura a classificação neste valor, de 0 a 7, com a música e a rosácea; menor que zero, solta
  *   {"t": 0, "gravar": true}                       grava em som.wav o que sai nas caixas, até o fim
  *   {"t": 3, "foto": "nome"}   {"t": 3, "comando": "stat gpu"}   {"t": 4, "medir": "trecho"}   {"t": 9, "fim": true}
  *
  * Ao lado de `cena`:
  *   "teclado": true                                quem manda no herói é a entrada (`aperta`, `solta`, `mouse` e `eixos`), como numa partida
  *   "abertura": [0.5, 3]                           fotografa a tela de carregamento nestes segundos: abertura_0.png, abertura_1.png
+ *   "menu": true                                   abre na primeira tela, como para uma pessoa; sem isto, direto no treino
+ *   "opcoes": {"bGameBlood": "False"}              opções do jogo, pelo nome do campo de FMindSettingsDefaults. Nenhuma fica guardada
  */
 UCLASS()
 class UMindRehearsal : public UTickableWorldSubsystem
@@ -48,6 +51,7 @@ public:
 	virtual TStatId GetStatId() const override;
 
 private:
+	void SetOptions() const;
 	void Play(const FJsonObject& Step);
 	void Do(const FString& What);
 	void Record();
@@ -68,9 +72,13 @@ private:
 		/** Do inimigo mais próximo, ou -1, e quantos estão vivos. */
 		double Nearest = -1.0;
 		int32 Living = 0;
+		/** O arranjo que se ouve e o tempo da música da luta. */
+		int32 Level = 0;
+		double Music = 0.0;
 	};
 
 	TArray<TSharedPtr<FJsonObject>> Steps;
+	TMap<FName, FString> Options;
 	TArray<FFrame> Frames;
 	/** Segundos em que a tela de carregamento é fotografada, e quantas fotos já saíram. */
 	TArray<double> Openings;
@@ -86,6 +94,8 @@ private:
 	double Clock = 0.0;
 	/** Quadros até a cena estar pronta: materiais compilados e luz assentada. */
 	int32 Wait = 0;
+	/** A classificação presa pelo roteiro. */
+	TOptional<double> Style;
 	/** Quem joga, se não for o roteiro. */
 	TOptional<FMindBot> Bot;
 	/** A câmera virando aos poucos. */

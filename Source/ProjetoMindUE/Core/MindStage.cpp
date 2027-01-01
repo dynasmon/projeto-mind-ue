@@ -1,6 +1,7 @@
 #include "Core/MindStage.h"
 
 #include "Core/MindHitStop.h"
+#include "Core/MindOptions.h"
 #include "Engine/World.h"
 
 void UMindStage::Punch(double Force, const FLinearColor& Color)
@@ -13,6 +14,12 @@ void UMindStage::Reset()
 {
 	EnemyTime = 1.0;
 	Noir = Cine = Dusk = Hit = Speed = Shatter = 0.0;
+}
+
+FVector4 UMindStage::GetScreen() const
+{
+	const double Shown = MindOptions::Get().bGameScreenFx ? 1.0 : 0.0;
+	return FVector4(Hit * Hit * Shown, Speed * Shown, Noir, Shatter * Shown);
 }
 
 void UMindStage::Tick(float DeltaTime)

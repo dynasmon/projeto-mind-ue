@@ -29,7 +29,10 @@ public:
 	/** Os shaders estão demorando: é a primeira vez neste computador, ou o driver de vídeo mudou. */
 	bool IsFirstTime() const;
 
-	/** O jogador assume o herói. */
+	/** A cortina abre na primeira tela, e não no treino. Nos ensaios e nos robôs é o treino. */
+	bool bToMenu = false;
+
+	/** A praça está à vista: na primeira tela ou com o jogador no comando do herói. */
 	FSimpleMulticastDelegate OnOver;
 
 	virtual void Tick(float DeltaTime) override;

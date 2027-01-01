@@ -31,7 +31,7 @@ namespace
 		TArray<EMindChoice> GetChoices() const
 		{
 			TArray<EMindChoice> Out;
-			for (const FMindMenuItem& Item : Menu.Items)
+			for (const FMindMenuItem& Item : Menu.GetItems())
 			{
 				Out.Add(Item.Choice);
 			}
@@ -50,19 +50,31 @@ bool FMindMenuTest::RunTest(const FString&)
 	{
 		FTracked Pause;
 		Pause.Menu.Open(EMindMenu::Pause, true);
-		TestTrue(TEXT("a pausa da luta tem cinco opções"), Pause.GetChoices() == TArray<EMindChoice>{ Resume, Again, Gates, Practice, Quit });
+		TestTrue(TEXT("a pausa tem cinco opções"), Pause.GetChoices() == TArray<EMindChoice>{ Resume, Options, Again, Main, Quit });
+		TestEqual(TEXT("na luta, recomeçar"), Pause.Menu.GetItems()[2].Label, FString(TEXT("Recomeçar")));
 		TestTrue(TEXT("a primeira vem marcada"), Pause.Menu.GetMarked().Choice == Resume);
 		Pause.Menu.Move(0, -1);
 		TestTrue(TEXT("para cima da primeira é a última"), Pause.Menu.GetMarked().Choice == Quit);
+		Pause.Menu.Move(0, 1);
 		Pause.Menu.Move(0, 1);
 		Pause.Menu.Move(0, 1);
 		Pause.Menu.Accept();
 		TestTrue(TEXT("confirma a marcada"), Pause.Last(Again, 0));
 		Pause.Menu.Back();
 		TestTrue(TEXT("voltar da pausa é continuar"), Pause.Last(Resume, 0));
-		TestTrue(TEXT("cada passo tem som"), Pause.Sounds == TArray<FName>{ TEXT("ui_move"), TEXT("ui_move"), TEXT("ui_move"), TEXT("ui_accept"), TEXT("ui_back") });
+		TestTrue(TEXT("cada passo tem som"), Pause.Sounds == TArray<FName>{ TEXT("ui_move"), TEXT("ui_move"), TEXT("ui_move"), TEXT("ui_move"), TEXT("ui_accept"), TEXT("ui_back") });
 		Pause.Menu.Open(EMindMenu::Pause, false);
-		TestTrue(TEXT("a do treino não oferece voltar ao treino"), Pause.GetChoices() == TArray<EMindChoice>{ Resume, Again, Gates, Quit });
+		TestEqual(TEXT("no treino, reiniciar o treino"), Pause.Menu.GetItems()[2].Label, FString(TEXT("Reiniciar treino")));
+	}
+	{
+		FTracked First;
+		First.Menu.Open(EMindMenu::Main);
+		TestTrue(TEXT("a primeira tela abre em jogar"), First.GetChoices() == TArray<EMindChoice>{ Gates, Practice, Options, Credits, Quit } && First.Menu.GetMarked().Choice == Gates);
+		First.Menu.Back();
+		TestTrue(TEXT("e não há para onde voltar"), First.Menu.GetKind() == EMindMenu::Main && First.Chosen.IsEmpty());
+		First.Menu.Move(0, 1);
+		First.Menu.Accept();
+		TestTrue(TEXT("o treino começa com o som da partida"), First.Last(Practice, 0) && First.Sounds.Last() == TEXT("ui_start"));
 	}
 	{
 		// a escolha do portão sozinha
@@ -92,7 +104,7 @@ bool FMindMenuTest::RunTest(const FString&)
 		Gate.Menu.Back();
 		TestTrue(TEXT("sem tela embaixo, voltar devolve o jogo"), Gate.Last(Resume, 0));
 	}
-	for (const EMindMenu Under : { EMindMenu::Pause, EMindMenu::Result })
+	for (const EMindMenu Under : { EMindMenu::Main, EMindMenu::Result })
 	{
 		// por cima de outra tela
 		FTracked Over;
@@ -107,12 +119,12 @@ bool FMindMenuTest::RunTest(const FString&)
 		const int32 Told = Over.Chosen.Num();
 		Over.Menu.Back();
 		TestTrue(TEXT("voltar mostra de novo a de baixo, com a mesma opção marcada"), Over.Menu.GetKind() == Under && Over.GetChoices() == Before && Over.Menu.GetMarked().Choice == Gates);
-		TestEqual(TEXT("e nada é escolhido"), Over.Chosen.Num(), Told);
+		TestTrue(TEXT("e só avisa que voltou"), Over.Chosen.Num() == Told + 1 && Over.Last(Back, 0));
 	}
 	{
 		FTracked Result;
 		Result.Menu.Open(EMindMenu::Result);
-		TestTrue(TEXT("o resultado abre em lutar de novo"), Result.GetChoices() == TArray<EMindChoice>{ Again, Gates, Practice } && Result.Menu.GetMarked().Choice == Again);
+		TestTrue(TEXT("o resultado abre em lutar de novo"), Result.GetChoices() == TArray<EMindChoice>{ Again, Gates, Main } && Result.Menu.GetMarked().Choice == Again);
 		Result.Menu.Back();
 		TestTrue(TEXT("e não se fecha com voltar"), Result.Menu.GetKind() == EMindMenu::Result && Result.Chosen.IsEmpty());
 		Result.Menu.Close();
@@ -121,15 +133,15 @@ bool FMindMenuTest::RunTest(const FString&)
 	{
 		FTracked Mouse;
 		Mouse.Menu.OpenGates(0);
-		for (int32 I = 0; I < Mouse.Menu.Items.Num(); ++I)
+		for (int32 I = 0; I < Mouse.Menu.GetItems().Num(); ++I)
 		{
-			Mouse.Menu.Items[I].Area = FBox2D(FVector2D(I * 100.0, 0.0), FVector2D(I * 100.0 + 80.0, 50.0));
+			Mouse.Menu.GetItems()[I].Area = FBox2D(FVector2D(I * 100.0, 0.0), FVector2D(I * 100.0 + 80.0, 50.0));
 		}
 		Mouse.Menu.Point(FVector2D(240.0, 20.0));
 		TestEqual(TEXT("o mouse marca onde está"), Mouse.Menu.GetGate(), 2);
 		Mouse.Menu.Point(FVector2D(190.0, 20.0));
-		Mouse.Menu.Click(FVector2D(190.0, 20.0));
-		TestTrue(TEXT("entre as opções, nada muda"), Mouse.Menu.GetGate() == 2 && Mouse.Chosen.IsEmpty());
+		TestFalse(TEXT("entre as opções o clique não pega em nada"), Mouse.Menu.Click(FVector2D(190.0, 20.0)));
+		TestTrue(TEXT("e nada muda"), Mouse.Menu.GetGate() == 2 && Mouse.Chosen.IsEmpty());
 		Mouse.Menu.Click(FVector2D(420.0, 20.0));
 		TestTrue(TEXT("clicar na classe troca de classe"), Mouse.Last(Class, -1));
 		Mouse.Menu.Click(FVector2D(510.0, 20.0));

@@ -1,11 +1,13 @@
 #include "Player/MindCameraManager.h"
 
 #include "Combat/MindCombat.h"
+#include "Combat/MindTarget.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Core/MindHitStop.h"
 #include "Core/MindLighting.h"
 #include "Core/MindMath.h"
+#include "Core/MindOptions.h"
 #include "Core/MindStage.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
@@ -39,6 +41,31 @@ namespace
 	/** Lugar das luzes de perto, a partir do peito do herói e no rumo da câmera: frente, direita e alto. */
 	const FVector KeyOffset(-360.0, -230.0, 200.0);
 	const FVector RimOffset(300.0, 240.0, 240.0);
+	/** Energia das duas em cada enquadramento, na ordem de EMindCameraMode, na escala do original. */
+	constexpr double KeyEnergies[] = { 0.5, 3.4, 1.5 };
+	constexpr double RimEnergies[] = { 3.0, 9.0, 4.0 };
+	/** Alcance delas, em metros. */
+	constexpr double StudioReach = 9.0;
+	constexpr double FillLux = 0.50;
+	constexpr double BackLux = 1.60;
+	/** Campo de visão dos menus, e o rumo das luzes na primeira tela. */
+	constexpr double MenuFov = 52.0;
+	constexpr double ShowcaseFov = 46.0;
+	constexpr double MenuLightYaw = -121.5;
+	/** Distância da vitrine, e a folga que um boneco precisa dar. */
+	constexpr double ShowcaseArm = 375.0;
+	constexpr double ShowcaseRay = 420.0;
+	constexpr double ShowcaseDepth = 460.0;
+	constexpr double ShowcaseGap = 125.0;
+	constexpr int32 ShowcaseSides = 12;
+
+	/** A queda da Godot termina no alcance da luz; o herói está sempre à mesma distância. */
+	double GetStudioCandelas(double Energy, const FVector& Offset)
+	{
+		const double Meters = Offset.Size() / 100.0;
+		return MindUnits::Candelas(Energy, 0.7, Meters) * FMath::Square(1.0 - FMath::Pow(Meters / StudioReach, 4.0));
+	}
+
 	/** Para onde vão as luzes que alcançam todos os personagens. */
 	const FVector FillWay(0.80, 0.45, -0.55);
 	const FVector BackWay(-0.85, -0.50, -0.75);
@@ -68,20 +95,19 @@ AMindCameraManager::AMindCameraManager()
 	Rim = MakeLight(*CreateDefaultSubobject<USpotLightComponent>(TEXT("Contraluz")), FColor(128, 173, 255));
 	Fill = MakeLight(*CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Preenchimento")), FColor(255, 237, 219));
 	Back = MakeLight(*CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Recorte")), FColor(117, 158, 255));
-	for (const auto& [Light, Energy, Offset] : { TTuple<USpotLightComponent*, double, FVector>(Key, 0.5, KeyOffset), TTuple<USpotLightComponent*, double, FVector>(Rim, 3.0, RimOffset) })
+	KeyEnergy = KeyEnergies[0];
+	RimEnergy = RimEnergies[0];
+	for (const auto& [Light, Energy, Offset] : { TTuple<USpotLightComponent*, double, FVector>(Key, KeyEnergy, KeyOffset), TTuple<USpotLightComponent*, double, FVector>(Rim, RimEnergy, RimOffset) })
 	{
-		// a queda da Godot termina no alcance da luz; o herói está sempre à mesma distância
-		const double Meters = Offset.Size() / 100.0;
-		const double Window = FMath::Square(1.0 - FMath::Pow(Meters / 9.0, 4.0));
 		Light->IntensityUnits = ELightUnits::Candelas;
-		Light->Intensity = MindUnits::Candelas(Energy, 0.7, Meters) * Window;
-		Light->AttenuationRadius = 900.0f;
+		Light->Intensity = GetStudioCandelas(Energy, Offset);
+		Light->AttenuationRadius = StudioReach * 100.0;
 		Light->OuterConeAngle = 26.0f;
 		Light->InnerConeAngle = MindUnits::SpotInnerAngle(26.0, 0.8);
 		Light->SpecularScale = 0.3f;
 	}
-	Fill->Intensity = MindUnits::Lux(0.50);
-	Back->Intensity = MindUnits::Lux(1.60);
+	Fill->Intensity = MindUnits::Lux(FillLux);
+	Back->Intensity = MindUnits::Lux(BackLux);
 	for (UDirectionalLightComponent* Light : { Fill.Get(), Back.Get() })
 	{
 		// toda luz direcional nasce como sol: coloriria o céu e a neblina
@@ -102,6 +128,27 @@ void AMindCameraManager::KickFov(double Degrees)
 void AMindCameraManager::Snap()
 {
 	bSnap = true;
+	Blend = 1.0;
+}
+
+void AMindCameraManager::SetMode(EMindCameraMode Next, double Time)
+{
+	if (Next == Mode)
+	{
+		return;
+	}
+	const FMinimalViewInfo& Now = GetCameraCacheView();
+	Origin = FTransform(Now.Rotation, Now.Location);
+	Blend = Time > 0.0 ? 0.0 : 1.0;
+	BlendTime = FMath::Max(Time, 0.01);
+	// quem volta a seguir o herói começa atrás dele, e não de onde o deixou
+	bSnap = bSnap || Next == EMindCameraMode::Follow;
+	Mode = Next;
+	const AMindHero* Hero = PCOwner ? Cast<AMindHero>(PCOwner->GetPawn()) : nullptr;
+	if (Mode == EMindCameraMode::Showcase && Hero)
+	{
+		ShowcaseYaw = FindShowcaseYaw(*Hero);
+	}
 }
 
 void AMindCameraManager::UpdateViewTargetInternal(FTViewTarget& OutVT, float DeltaTime)
@@ -113,11 +160,91 @@ void AMindCameraManager::UpdateViewTargetInternal(FTViewTarget& OutVT, float Del
 		return;
 	}
 	const double Real = UMindHitStop::GetRealDelta(*GetWorld());
-	Follow(*Hero, DeltaTime, OutVT.POV);
+	MenuTime += Real;
+	switch (Mode)
+	{
+	case EMindCameraMode::Menu:
+		FrameMenu(*Hero, OutVT.POV);
+		break;
+	case EMindCameraMode::Showcase:
+		FrameShowcase(*Hero, OutVT.POV);
+		break;
+	default:
+		Follow(*Hero, DeltaTime, OutVT.POV);
+		break;
+	}
+	if (Blend < 1.0)
+	{
+		Blend = FMath::Min(1.0, Blend + Real / BlendTime);
+		const double Share = Blend < 0.5 ? 0.5 * FMath::Pow(2.0 * Blend, 2.2) : 1.0 - 0.5 * FMath::Pow(2.0 - 2.0 * Blend, 2.2);
+		OutVT.POV.Location = FMath::Lerp(Origin.GetLocation(), OutVT.POV.Location, Share);
+		OutVT.POV.Rotation = FQuat::Slerp(Origin.GetRotation(), OutVT.POV.Rotation.Quaternion(), Share).Rotator();
+	}
 	Shake(Real, OutVT.POV);
 	UpdateFov(*Hero, Real, OutVT.POV);
-	UpdateLights(*Hero);
+	UpdateLights(*Hero, Real);
 	UpdateScreen(OutVT.POV);
+	if (const double Brightness = MindOptions::Get().VideoBrightness; !FMath::IsNearlyEqual(Brightness, 1.0, 0.001))
+	{
+		OutVT.POV.PostProcessSettings.bOverride_ColorGain = true;
+		OutVT.POV.PostProcessSettings.ColorGain = FVector4(1.0, 1.0, 1.0, FMath::Pow(Brightness, 2.2));
+		OutVT.POV.PostProcessBlendWeight = 1.0f;
+	}
+}
+
+/** O arco do menu ocupa a esquerda: o herói fica no meio e a catedral, à direita. A câmera passeia bem devagar. */
+void AMindCameraManager::FrameMenu(const AMindHero& Hero, FMinimalViewInfo& View) const
+{
+	const double T = MenuTime * 0.055;
+	const FVector Feet = Hero.GetFeet();
+	const FVector At = MindUnits::Position(FVector(1.35 + 0.42 * FMath::Sin(T), 0.78 + 0.16 * FMath::Sin(T * 1.7), 3.35 + 0.30 * FMath::Cos(T * 1.3)));
+	const FVector Look = MindUnits::Position(FVector(-3.05 + 0.25 * FMath::Sin(T * 0.8), 2.55 + 0.12 * FMath::Sin(T * 1.1), -7.0));
+	View.Location = Feet + At;
+	View.Rotation = (Look - At).Rotation();
+}
+
+void AMindCameraManager::FrameShowcase(const AMindHero& Hero, FMinimalViewInfo& View) const
+{
+	const FRotationMatrix Way(FRotator(0.0, ShowcaseYaw, 0.0));
+	const FVector Aside = -Way.GetUnitAxis(EAxis::Y);
+	const FVector At = Way.GetUnitAxis(EAxis::X) * ShowcaseArm + FVector(0.0, 0.0, 132.0);
+	// o herói fica à esquerda do centro: o painel ocupa a direita
+	View.Location = Hero.GetFeet() + At + Aside * 30.0;
+	View.Rotation = (Aside * 82.0 + FVector(0.0, 0.0, 98.0) - At).Rotation();
+}
+
+double AMindCameraManager::FindShowcaseYaw(const AMindHero& Hero) const
+{
+	const FVector Feet = Hero.GetFeet();
+	const double Front = Hero.GetActorRotation().Yaw;
+	double Best = Front;
+	double Widest = -1.0;
+	for (int32 I = 0; I < ShowcaseSides; ++I)
+	{
+		const double Yaw = FRotator::NormalizeAxis(Front - (I + 1) / 2 * (I % 2 == 1 ? 1.0 : -1.0) * 360.0 / ShowcaseSides);
+		const FVector Way = FRotator(0.0, Yaw, 0.0).Vector();
+		const FVector Head = Feet + FVector(0.0, 0.0, 130.0);
+		double Free = Sweep(Head, Head + Way * ShowcaseRay);
+		for (const UMindTarget* Target : UMindTargets::Alive(*GetWorld()))
+		{
+			const FVector To = MindMath::Flat(Target->GetFeet() - Feet);
+			if (FVector::Dist(To, Way * FMath::Clamp(To | Way, 0.0, ShowcaseDepth)) < ShowcaseGap)
+			{
+				Free -= 1.0;
+				break;
+			}
+		}
+		if (Free > 0.98)
+		{
+			return Yaw;
+		}
+		if (Free > Widest)
+		{
+			Widest = Free;
+			Best = Yaw;
+		}
+	}
+	return Best;
 }
 
 void AMindCameraManager::UpdateScreen(FMinimalViewInfo& View)
@@ -164,7 +291,7 @@ void AMindCameraManager::Follow(const AMindHero& Hero, double Delta, FMinimalVie
 		Height = WantHeight;
 		Side = WantSide;
 		DipOffset = DipSpeed = FovKick = 0.0;
-		Fov = MindData::Rules().Settings.Defaults.VideoFov;
+		Fov = MindOptions::Get().VideoFov;
 	}
 	const FVector Trail = MindMath::Follow(Pivot, LastFeet, Feet, MindMath::ContinuousRate(FollowResponse), Delta);
 	Pivot = FVector(Trail.X, Trail.Y, MindMath::Follow(Pivot.Z, LastFeet.Z, Feet.Z, MindMath::ContinuousRate(VerticalResponse), Delta));
@@ -200,7 +327,7 @@ void AMindCameraManager::Follow(const AMindHero& Hero, double Delta, FMinimalVie
 void AMindCameraManager::Shake(double Real, FMinimalViewInfo& View)
 {
 	Trauma = FMath::Max(0.0, Trauma - ShakeDecay * Real);
-	const double Strength = Trauma * Trauma * MindData::Rules().Settings.Defaults.GameShake;
+	const double Strength = Trauma * Trauma * MindOptions::Get().GameShake;
 	ShakeTime += Real * 26.0;
 	SwayTime += Real;
 	// respiração sutil da câmera na mão, mais o tremor
@@ -217,7 +344,8 @@ void AMindCameraManager::Shake(double Real, FMinimalViewInfo& View)
 void AMindCameraManager::UpdateFov(const AMindHero& Hero, double Real, FMinimalViewInfo& View)
 {
 	const double Speed = Hero.GetVelocity().Size2D() / 100.0;
-	const double Want = MindData::Rules().Settings.Defaults.VideoFov + FMath::Clamp((Speed - 6.0) * 0.9, 0.0, 5.0) - (Hero.Combat().IsAiming() ? AimFov : 0.0);
+	const double Want = Mode == EMindCameraMode::Menu ? MenuFov : Mode == EMindCameraMode::Showcase ? ShowcaseFov
+		: MindOptions::Get().VideoFov + FMath::Clamp((Speed - 6.0) * 0.9, 0.0, 5.0) - (Hero.Combat().IsAiming() ? AimFov : 0.0);
 	Fov = MindMath::Approach(Fov, Want, 6.0, Real);
 	FovKick = MindMath::Approach(FovKick, 0.0, 7.0, Real);
 	// o original mede o ângulo na vertical; a Unreal, na horizontal
@@ -233,10 +361,39 @@ void AMindCameraManager::UpdateFov(const AMindHero& Hero, double Real, FMinimalV
 	View.AspectRatio = Aspect;
 }
 
-void AMindCameraManager::UpdateLights(const AMindHero& Hero)
+void AMindCameraManager::UpdateLights(const AMindHero& Hero, double Real)
 {
+	const int32 Index = static_cast<int32>(Mode);
+	const bool bPlay = Mode == EMindCameraMode::Follow;
+	const auto Near = [&](double& Value, double Want)
+	{
+		const double Before = Value;
+		Value = FMath::IsNearlyEqual(Value, Want, 0.002) ? Want : MindMath::Approach(Value, Want, 4.0, Real);
+		return Value != Before;
+	};
+	if (Near(KeyEnergy, KeyEnergies[Index]))
+	{
+		Key->SetIntensity(GetStudioCandelas(KeyEnergy, KeyOffset));
+	}
+	if (Near(RimEnergy, RimEnergies[Index]))
+	{
+		Rim->SetIntensity(GetStudioCandelas(RimEnergy, RimOffset));
+	}
+	if (Near(FarShare, bPlay ? 1.0 : 0.0))
+	{
+		Fill->SetIntensity(MindUnits::Lux(FillLux * FarShare));
+		Back->SetIntensity(MindUnits::Lux(BackLux * FarShare));
+	}
+	// nos menus elas também acendem o chão em volta
+	for (USpotLightComponent* Light : { Key.Get(), Rim.Get() })
+	{
+		if (Light->LightingChannels.bChannel0 == bPlay)
+		{
+			Light->SetLightingChannels(!bPlay, false, true);
+		}
+	}
 	const FVector Chest = Hero.GetFeet() + FVector(0.0, 0.0, 110.0);
-	const FRotator Heading(0.0, Hero.View.Yaw, 0.0);
+	const FRotator Heading(0.0, bPlay ? Hero.View.Yaw : Mode == EMindCameraMode::Menu ? MenuLightYaw : ShowcaseYaw + 180.0, 0.0);
 	for (const auto& [Light, Offset] : { TTuple<USpotLightComponent*, FVector>(Key, KeyOffset), TTuple<USpotLightComponent*, FVector>(Rim, RimOffset) })
 	{
 		const FVector Turned = Heading.RotateVector(Offset);

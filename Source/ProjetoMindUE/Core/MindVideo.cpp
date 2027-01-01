@@ -1,5 +1,6 @@
 #include "Core/MindVideo.h"
 
+#include "Core/MindOptions.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
 #include "DynamicResolutionState.h"
@@ -9,13 +10,25 @@
 #include "HAL/IConsoleManager.h"
 #include "LegacyScreenPercentageDriver.h"
 #include "Misc/ConfigCacheIni.h"
+#include "ProjetoMindUE.h"
+#include "RHIGlobals.h"
+#include "RHIStats.h"
 
 namespace
 {
-	constexpr float FullImage = 100.0f;
-	constexpr float LightImage = 70.0f;
+	constexpr float Percent = 100.0f;
 	/** A resolução dinâmica desce no máximo até esta parte da escolhida. */
 	constexpr float LowestShare = 0.55f;
+	const FIntPoint WindowSize(1600, 900);
+
+	/** Medida da placa: quadros para a imagem assentar e quadros na conta. */
+	constexpr int32 RestFrames = 45;
+	constexpr int32 CountFrames = 30;
+	/** Tempo da praça vazia, em ms, acima do qual a qualidade desce um nível. Com a resolução dinâmica ainda há para onde encolher. */
+	constexpr double FixedLimit = 13.0;
+	constexpr double DynamicLimit = 20.0;
+
+	bool IsOurs() { return FPlatformProperties::RequiresCookedData() && UGameUserSettings::GetGameUserSettings(); }
 
 	void SetVariable(const TCHAR* Name, double Value)
 	{
@@ -30,60 +43,173 @@ namespace
 		SetVariable(TEXT("r.DynamicRes.FrameTimeBudget"), MindVideo::GetGoal(Settings.GetFrameRateLimit()));
 	}
 
-	void UseDefaults(UGameUserSettings& Settings)
+	double CountPixels()
 	{
-		const FMindSettingsDefaults& Defaults = MindData::Rules().Settings.Defaults;
-		Settings.SetFullscreenMode(Defaults.bVideoFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
-		Settings.SetVSyncEnabled(Defaults.bVideoVsync);
-		Settings.SetFrameRateLimit(Defaults.VideoFpsLimit);
-		Settings.SetDynamicResolutionEnabled(Defaults.bVideoDynamicResolution);
-		Settings.ScalabilityQuality.ResolutionQuality = Defaults.VideoRenderScale * FullImage;
-		Settings.ApplySettings(true);
+		FVector2D Screen(1920.0, 1080.0);
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->GetViewportSize(Screen);
+		}
+		return FMath::Max(Screen.X * Screen.Y, 1.0);
+	}
+
+	/** Só o que interessa ao vídeo: mexer no volume não refaz a imagem. */
+	FString Sign(const FMindSettingsDefaults& Options)
+	{
+		return FString::Printf(TEXT("%d %d %d %d %d %.3f"), MindVideo::GetLevel(), Options.bVideoFullscreen, Options.bVideoVsync, Options.VideoFpsLimit, Options.bVideoDynamicResolution,
+			MindVideo::GetLargestScale(Options.VideoRenderScale, Options.VideoQuality, MindVideo::GetLevel(), CountPixels()));
+	}
+
+	struct FMindTuning
+	{
+		int32 Frames = 0;
+		double Total = 0.0;
+		bool bRunning = false;
+	};
+	FMindTuning Tuning;
+	FString Applied;
+	FDelegateHandle Following;
+
+	/** A versão anterior guardava o vídeo só no arquivo da Unreal: o que foi escolhido lá continua valendo. */
+	void Inherit(const UGameUserSettings& Settings)
+	{
+		bool bChosen = false;
+		GConfig->GetBool(TEXT("ProjetoMind.Video"), TEXT("bPadroesAplicados"), bChosen, GGameUserSettingsIni);
+		if (bChosen)
+		{
+			MindOptions::Change([&](FMindSettingsDefaults& Options)
+			{
+				Options.VideoRenderScale = Settings.ScalabilityQuality.ResolutionQuality / Percent;
+				Options.bVideoVsync = Settings.IsVSyncEnabled();
+				Options.bVideoFullscreen = Settings.GetFullscreenMode() != EWindowMode::Windowed;
+			});
+		}
 	}
 }
 
-void MindVideo::Start()
+void MindVideo::Start(bool bFirstTime)
 {
-	UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
-	if (!FPlatformProperties::RequiresCookedData() || !Settings)
+	if (!IsOurs())
 	{
 		return;
 	}
-	const TCHAR* Section = TEXT("ProjetoMind.Video");
-	const TCHAR* Done = TEXT("bPadroesAplicados");
-	bool bDone = false;
-	GConfig->GetBool(Section, Done, bDone, GGameUserSettingsIni);
-	if (!bDone)
+	UGameUserSettings& Settings = *UGameUserSettings::GetGameUserSettings();
+	if (!MindOptions::IsKept())
 	{
-		UseDefaults(*Settings);
-		GConfig->SetBool(Section, Done, true, GGameUserSettingsIni);
-		GConfig->Flush(false, GGameUserSettingsIni);
+		// ensaio: vale o que já está ligado, e a janela é a de quem mandou ensaiar
+		MindOptions::Change([&](FMindSettingsDefaults& Options)
+		{
+			Options.VideoRenderScale = Settings.ScalabilityQuality.ResolutionQuality / Percent;
+			Options.bVideoVsync = Settings.IsVSyncEnabled();
+			Options.VideoFpsLimit = FMath::RoundToInt32(Settings.GetFrameRateLimit());
+			Options.bVideoDynamicResolution = Settings.IsDynamicResolutionEnabled();
+		});
+		LimitDynamicResolution(Settings);
+		return;
 	}
-	LimitDynamicResolution(*Settings);
+	if (!Following.IsValid())
+	{
+		Following = MindOptions::OnChanged().AddStatic(&MindVideo::Apply);
+	}
+	if (bFirstTime)
+	{
+		Inherit(Settings);
+	}
+	Applied.Reset();
+	Apply();
+}
+
+void MindVideo::Apply()
+{
+	const FMindSettingsDefaults& Options = MindOptions::Get();
+	if (!IsOurs() || Tuning.bRunning || Sign(Options) == Applied)
+	{
+		return;
+	}
+	UGameUserSettings& Settings = *UGameUserSettings::GetGameUserSettings();
+	const EWindowMode::Type Mode = Options.bVideoFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed;
+	const bool bNewWindow = Settings.GetFullscreenMode() != Mode || Settings.GetLastConfirmedFullscreenMode() != Mode;
+	if (bNewWindow && MindOptions::IsKept())
+	{
+		Settings.SetFullscreenMode(Mode);
+		Settings.SetScreenResolution(Options.bVideoFullscreen ? Settings.GetDesktopResolution() : WindowSize);
+		Settings.ApplyResolutionSettings(false);
+	}
+	Settings.SetOverallScalabilityLevel(GetLevel());
+	Settings.ScalabilityQuality.ResolutionQuality = GetLargestScale(Options.VideoRenderScale, Options.VideoQuality, GetLevel(), CountPixels()) * Percent;
+	Settings.SetVSyncEnabled(Options.bVideoVsync);
+	Settings.SetFrameRateLimit(Options.VideoFpsLimit);
+	Settings.SetDynamicResolutionEnabled(Options.bVideoDynamicResolution);
+	Settings.ApplyNonResolutionSettings();
+	LimitDynamicResolution(Settings);
+	if (MindOptions::IsKept())
+	{
+		// a janela já abre do jeito certo na próxima vez
+		Settings.SaveSettings();
+	}
+	Applied = Sign(Options);
 }
 
 void MindVideo::ToggleFullscreen()
 {
-	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
-	{
-		const bool bWindowed = Settings->GetFullscreenMode() == EWindowMode::Windowed;
-		Settings->SetFullscreenMode(bWindowed ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
-		Settings->SetScreenResolution(bWindowed ? Settings->GetDesktopResolution() : FIntPoint(1600, 900));
-		Settings->ApplyResolutionSettings(false);
-		Settings->SaveSettings();
-	}
+	MindOptions::Change([](FMindSettingsDefaults& Options) { Options.bVideoFullscreen = !Options.bVideoFullscreen; });
+	MindOptions::Save();
 }
 
-void MindVideo::ToggleLightImage()
+int32 MindVideo::GetLevel()
 {
-	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+	const FMindSettingsDefaults& Options = MindOptions::Get();
+	return Options.VideoQuality >= 0 ? Options.VideoQuality : Options.VideoAutoLevel >= 0 ? Options.VideoAutoLevel : Highest;
+}
+
+bool MindVideo::Tune()
+{
+	const FMindSettingsDefaults& Options = MindOptions::Get();
+	if (!Tuning.bRunning)
 	{
-		float& Chosen = Settings->ScalabilityQuality.ResolutionQuality;
-		Chosen = Chosen == LightImage ? FullImage : LightImage;
-		Settings->ApplyNonResolutionSettings();
-		LimitDynamicResolution(*Settings);
-		Settings->SaveSettings();
+		if (!IsOurs() || !MindOptions::IsKept() || Options.VideoQuality >= 0 || (Options.VideoAutoLevel >= 0 && Options.VideoAutoAdapter == GRHIAdapterName))
+		{
+			return true;
+		}
+		MindOptions::Change([](FMindSettingsDefaults& Now) { Now.VideoAutoLevel = Highest; });
+		Apply();
+		// a conta é da imagem inteira, sem a resolução dinâmica esconder o peso
+		UGameUserSettings::GetGameUserSettings()->SetDynamicResolutionEnabled(false);
+		UGameUserSettings::GetGameUserSettings()->ApplyNonResolutionSettings();
+		Tuning = { 0, 0.0, true };
+		return false;
 	}
+	if (++Tuning.Frames <= RestFrames)
+	{
+		return false;
+	}
+	Tuning.Total += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
+	if (Tuning.Frames < RestFrames + CountFrames)
+	{
+		return false;
+	}
+	const double Average = Tuning.Total / CountFrames;
+	const int32 Level = Options.VideoAutoLevel;
+	const bool bHeavy = Average > (Options.bVideoDynamicResolution ? DynamicLimit : FixedLimit);
+	UE_LOGF(LogMind, Log, "Qualidade automática: nível %d em %.1f ms na %ls", Level, Average, *GRHIAdapterName);
+	Tuning = {};
+	MindOptions::Change([&](FMindSettingsDefaults& Now)
+	{
+		Now.VideoAutoLevel = bHeavy ? FMath::Max(Level - 1, 0) : Level;
+		Now.VideoAutoAdapter = GRHIAdapterName;
+	});
+	Applied.Reset();
+	Apply();
+	if (!bHeavy || Level <= 1)
+	{
+		MindOptions::Save();
+		return true;
+	}
+	// mede de novo, um nível abaixo
+	UGameUserSettings::GetGameUserSettings()->SetDynamicResolutionEnabled(false);
+	UGameUserSettings::GetGameUserSettings()->ApplyNonResolutionSettings();
+	Tuning.bRunning = true;
+	return false;
 }
 
 double MindVideo::GetImageScale()
@@ -94,12 +220,20 @@ double MindVideo::GetImageScale()
 	{
 		return Dynamic.ResolutionFractionApproximations[GDynamicPrimaryResolutionFraction];
 	}
-	FVector2D Screen;
-	GEngine->GameViewport->GetViewportSize(Screen);
 	FStaticResolutionFractionHeuristic Fixed;
 	Fixed.Settings.PullRunTimeRenderingSettings(EViewStatusForScreenPercentage::Desktop);
-	Fixed.TotalDisplayedPixelCount = static_cast<int32>(Screen.X * Screen.Y);
+	Fixed.TotalDisplayedPixelCount = static_cast<int32>(CountPixels());
 	return Fixed.ResolveResolutionFraction();
+}
+
+double MindVideo::GetLargestScale(double Chosen, int32 Quality, int32 Level, double Pixels)
+{
+	if (Quality >= 0)
+	{
+		return Chosen;
+	}
+	const double Budget = MindData::Rules().Settings.PixelBudget[Level];
+	return FMath::Min(Chosen, FMath::Clamp(FMath::Sqrt(Budget / Pixels), 0.5, 1.0));
 }
 
 double MindVideo::GetGoal(double FpsLimit)

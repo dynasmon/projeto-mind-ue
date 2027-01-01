@@ -6,6 +6,7 @@
 #include "Combat/MindRequiem.h"
 #include "Combat/MindTarget.h"
 #include "Core/MindMath.h"
+#include "Core/MindOptions.h"
 #include "Core/MindScore.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
@@ -592,7 +593,7 @@ void UMindCombat::Apply(UMindTarget& Target, const FMindBlow& Blow, FName Attack
 double UMindCombat::GetAssistedYaw(double Reach) const
 {
 	const double Aim = Hero().View.Yaw;
-	if (!MindData::Rules().Settings.Defaults.bGameAimAssist)
+	if (!MindOptions::Get().bGameAimAssist)
 	{
 		return Aim;
 	}

@@ -6,6 +6,8 @@
 namespace MindKeys
 {
 	FString GetLabel(const FKey& Key);
-	/** A primeira tecla da ação no aparelho pedido, lida do mapeamento em uso. */
+	/** A primeira tecla da ação no aparelho pedido, com as trocas que o jogador fez. */
 	FString GetLabel(FName Action, bool bPad);
+	/** As quatro teclas de andar, frente, esquerda, trás e direita, ou o direcional do controle. */
+	TArray<FString> GetMoveLabels(bool bPad);
 }

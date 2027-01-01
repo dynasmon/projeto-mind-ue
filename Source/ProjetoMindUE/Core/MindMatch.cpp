@@ -1,6 +1,8 @@
 #include "Core/MindMatch.h"
 
 #include "Combat/MindCombat.h"
+#include "Core/MindOptions.h"
+#include "Core/MindRecords.h"
 #include "Core/MindScore.h"
 #include "Core/MindStage.h"
 #include "Data/MindData.h"
@@ -21,6 +23,11 @@ namespace
 	constexpr double DefeatDelay = 2.2;
 	/** No treino, do último suspiro até voltar de pé. */
 	constexpr double ReturnDelay = 4.5;
+	/** Quem venceu não apanha mais enquanto o resultado não abre. */
+	constexpr double VictoryShield = 60.0;
+	/** Segundos até a câmera sair da primeira tela, e para onde o herói olha ao começar. */
+	constexpr double GlideTime = 1.5;
+	constexpr double StartPitch = -7.0;
 }
 
 void UMindMatch::Setup(AMindHero& InHero)
@@ -28,6 +35,7 @@ void UMindMatch::Setup(AMindHero& InHero)
 	Hero = &InHero;
 	Start = Hero->GetFeet();
 	StartYaw = Hero->GetActorRotation().Yaw;
+	Level = MindOptions::Get().HordeDifficulty;
 	Hero->OnDied.AddUObject(this, &UMindMatch::HandleHeroDied);
 	Hero->OnLost.AddWeakLambda(this, [this]
 	{
@@ -65,13 +73,36 @@ void UMindMatch::Reset()
 	UMindHorde::Get(*GetWorld()).Stop();
 	UMindStage::Get(*GetWorld()).Reset();
 	UMindScore::Get(*GetWorld()).Reset();
+	Hero->SetShowcase(false);
 	Hero->Revive();
 	Hero->PlaceAt(Start, StartYaw);
+	Hero->View.Pitch = StartPitch;
 	if (const APlayerController* Player = Cast<APlayerController>(Hero->GetController()))
 	{
-		CastChecked<AMindCameraManager>(Player->PlayerCameraManager)->Snap();
+		AMindCameraManager& Camera = *CastChecked<AMindCameraManager>(Player->PlayerCameraManager);
+		if (Camera.GetMode() == EMindCameraMode::Menu)
+		{
+			Camera.SetMode(EMindCameraMode::Follow, GlideTime);
+		}
+		else
+		{
+			Camera.SetMode(EMindCameraMode::Follow, 0.0);
+			Camera.Snap();
+		}
 	}
 	GetWorld()->GetSubsystem<UMindFx>()->Clear();
+}
+
+void UMindMatch::Menu()
+{
+	Reset();
+	Hero->bControlEnabled = false;
+	Hero->SetShowcase(true);
+	if (const APlayerController* Player = Cast<APlayerController>(Hero->GetController()))
+	{
+		CastChecked<AMindCameraManager>(Player->PlayerCameraManager)->SetMode(EMindCameraMode::Menu, 0.0);
+	}
+	Go(EMindScene::Menu);
 }
 
 void UMindMatch::Practice()
@@ -104,7 +135,10 @@ int32 UMindMatch::GetGrade() const
 void UMindMatch::HandleOver(bool bVictory)
 {
 	bWon = bVictory;
-	UMindScore::Get(*GetWorld()).bRunning = false;
+	UMindScore& Score = UMindScore::Get(*GetWorld());
+	Score.bRunning = false;
+	Hero->Invulnerable = bVictory ? VictoryShield : Hero->Invulnerable;
+	MindRecords::Add(Level, { UMindHorde::Get(*GetWorld()).GetCleared(), bVictory, Score.Time, Hero->Combat().GetBestCombo() });
 	Later(bVictory ? VictoryDelay : DefeatDelay, [this]
 	{
 		Hero->bControlEnabled = false;

@@ -4,6 +4,9 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Enemies/MindEnemy.h"
+#include "EngineUtils.h"
+#include "Horde/MindHorde.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
 
@@ -179,6 +182,31 @@ bool FMindStepTest::RunTest(const FString&)
 		Arena.Run(1.2);
 		Arena.Near(Arena.Hero->GetFeet().Z, 0.0, 0.5, TEXT("não sobe uma mureta de 60 cm"));
 	}
+	return true;
+}
+
+/** O corpo de um inimigo, mesmo escondido à espera da vez, não é chão: só o cenário ergue os pés. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindFeetTest, "ProjetoMind.Movimento.Pes", MindGameTestFlags)
+bool FMindFeetTest::RunTest(const FString&)
+{
+	FMindArena Arena(*this, 60.0, false);
+	const auto Lowest = [&]
+	{
+		const USkeletalMeshComponent& Body = *Arena.Hero->GetMesh();
+		return FMath::Min(Body.GetSocketLocation(TEXT("foot_l")).Z, Body.GetSocketLocation(TEXT("foot_r")).Z);
+	};
+	Arena.Run(1.0);
+	const double Before = Lowest();
+	UMindHorde::Get(Arena.World()).Prepare();
+	int32 Count = 0;
+	for (AMindEnemy* Body : TActorRange<AMindEnemy>(&Arena.World()))
+	{
+		Body->PlaceAt(Arena.Hero->GetFeet(), 0.0);
+		++Count;
+	}
+	Arena.Run(1.0);
+	Arena.Check(Count > 0, TEXT("há inimigos guardados"));
+	Arena.Near(Lowest(), Before, 2.0, TEXT("os pés ficam no chão com um inimigo guardado no mesmo lugar"));
 	return true;
 }
 

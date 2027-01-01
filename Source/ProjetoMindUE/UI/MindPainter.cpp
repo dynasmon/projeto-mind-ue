@@ -211,15 +211,15 @@ FColor FMindPainter::Pack(const FLinearColor& Color) const
 	return Color.CopyWithNewOpacity(Color.A * Alpha).ToFColor(true);
 }
 
-void FMindPainter::Quad(FBatch& Batch, const FVector2D& At, const FVector2D& Size, const FVector2D& From, const FVector2D& To, const FLinearColor& Top, const FLinearColor& Bottom) const
+void FMindPainter::Quad(FBatch& Batch, const FVector2D& At, const FVector2D& Size, const FVector2D& From, const FVector2D& To, const FLinearColor& First, const FLinearColor& Second, bool bAcross) const
 {
-	const uint32 First = Batch.Vertices.Num();
+	const uint32 Start = Batch.Vertices.Num();
 	for (int32 I = 0; I < 4; ++I)
 	{
 		const FVector2D Corner(I % 2, I / 2);
-		Batch.Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(FSlateRenderTransform(), ToWindow(At + Corner * Size), FVector2f(FMath::Lerp(From, To, Corner)), Pack(I < 2 ? Top : Bottom)));
+		Batch.Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(FSlateRenderTransform(), ToWindow(At + Corner * Size), FVector2f(FMath::Lerp(From, To, Corner)), Pack((bAcross ? I % 2 : I / 2) == 0 ? First : Second)));
 	}
-	Batch.Indices.Append({ First, First + 1, First + 2, First + 2, First + 1, First + 3 });
+	Batch.Indices.Append({ Start, Start + 1, Start + 2, Start + 2, Start + 1, Start + 3 });
 }
 
 // --- letras ---
@@ -328,10 +328,8 @@ void FMindPainter::Pane(UMaterialInstanceDynamic& Material, const FVector2D& At,
 	FSlateDrawElement::MakeBox(Elements, BaseLayer + Layer, Paper, &Brush, ESlateDrawEffect::None, FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
 }
 
-void FMindPainter::Panel(const FVector2D& At, const FVector2D& Size, double Opacity)
+void FMindPainter::Plate(FName Id, const FVector2D& At, const FVector2D& Size, double Corner, double Inset, double Notch, const FLinearColor& Top, const FLinearColor& Bottom, const FLinearColor& Iron)
 {
-	constexpr double Inset = 8.0;
-	constexpr double Notch = 26.0;
 	const FVector2D Low = At + Inset;
 	const FVector2D High = At + Size - Inset;
 	const FVector2D Corners[] = { Low, { High.X, Low.Y }, High, { Low.X, High.Y } };
@@ -344,11 +342,17 @@ void FMindPainter::Panel(const FVector2D& At, const FVector2D& Size, double Opac
 			Rim.Add(Corners[I] + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Notch);
 		}
 	}
-	const FLinearColor Top = MindData::Rules().UiKit.Panel.CopyWithNewOpacity(Opacity);
-	const FLinearColor Bottom = MindEffects::Color(0.075, 0.018, 0.030, Opacity);
 	Shape(Rim, [&](const FVector2D& Point) { return FMath::Lerp(Top, Bottom, static_cast<float>((Point.Y - At.Y) / Size.Y)); });
-	Frame(TEXT("panel"), At, Size, 88.0, 1.0);
-	Picture(TEXT("crest"), { At.X + Size.X * 0.5 - 150.0, At.Y + Inset - 82.0 }, { 300.0, 100.0 });
+	Frame(Id, At, Size, Corner, 1.0, Iron);
+}
+
+void FMindPainter::Panel(const FVector2D& At, const FVector2D& Size, double Opacity, bool bCrest)
+{
+	Plate(TEXT("panel"), At, Size, 88.0, 8.0, 26.0, MindData::Rules().UiKit.Panel.CopyWithNewOpacity(Opacity), MindEffects::Color(0.075, 0.018, 0.030, Opacity));
+	if (bCrest)
+	{
+		Picture(TEXT("crest"), { At.X + Size.X * 0.5 - 150.0, At.Y - 74.0 }, { 300.0, 100.0 });
+	}
 }
 
 void FMindPainter::Ornament(const FVector2D& Center, double Reach, bool bBoth)
@@ -386,6 +390,11 @@ void FMindPainter::Fill(const FVector2D& At, const FVector2D& Size, const FLinea
 	{
 		Quad(GetBatch(Art.GetWhite(), GetArea(At, Size)), At, Size, FVector2D(0.5), FVector2D(0.5), Top, Bottom);
 	}
+}
+
+void FMindPainter::Sweep(const FVector2D& At, const FVector2D& Size, const FLinearColor& Left, const FLinearColor& Right)
+{
+	Quad(GetBatch(Art.GetWhite(), GetArea(At, Size)), At, Size, FVector2D(0.5), FVector2D(0.5), Left, Right, true);
 }
 
 void FMindPainter::Shape(TConstArrayView<FVector2D> Points, TFunctionRef<FLinearColor(const FVector2D&)> Paint)

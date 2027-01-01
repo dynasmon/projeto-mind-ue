@@ -64,7 +64,7 @@ CORPOS = {"body_moon": ((0.1, 0.12, 0.16), (0.9, 1.2, 1.0, 1.0)), "body_lance": 
           "body_thorn": ((0.05, 0.004, 0.008), (0.95, 0.55, 1.0, 2.4)), "body_link": ((0.04, 0.004, 0.008), (0.8, 0.8, 1.0, 1.0))}
 # mestre usado como está, e o nome dele no catálogo
 SOZINHOS = {"blade_trail": "M_BladeTrail", "crescent": "M_Crescent", "ghost": "M_Ghost", "shock": "M_Shock", "mark": "M_Mark", "rain": "M_Rain", "splash": "M_Splash", "beam": "M_Beam", "bolt": "M_Bolt",
-            "tail": "M_Tail", "pillar": "M_Pillar", "orb": "M_Orb", "skull": "M_Skull", "haunt": "M_Haunt", "sigil": "M_Sigil", "vortex": "M_Vortex", "abyss": "M_Abyss", "sun": "M_Sun", "screen": "M_Screen", "rosace": "M_Rosace", "gate_ui": "M_GateUi", "backdrop": "M_Backdrop"}
+            "tail": "M_Tail", "pillar": "M_Pillar", "orb": "M_Orb", "skull": "M_Skull", "haunt": "M_Haunt", "sigil": "M_Sigil", "vortex": "M_Vortex", "abyss": "M_Abyss", "sun": "M_Sun", "screen": "M_Screen", "rosace": "M_Rosace", "gate_ui": "M_GateUi", "arcade": "M_Arcade", "backdrop": "M_Backdrop"}
 
 
 def quadrados(quantos):

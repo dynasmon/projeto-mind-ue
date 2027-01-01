@@ -217,3 +217,30 @@ float3 MindGateUi(Texture2D Noise, SamplerState NoiseSampler, float2 Uv, float4 
 	Opacity = smoothstep(0.0, 1.5, Edge) * lerp(0.92, 1.0, Focus) * smoothstep(Arch.y, Arch.y * 0.86, P.y);
 	return MindFromMonitor(Color);
 }
+
+/**
+ * arcade.gdshader: o fundo do arco da primeira tela, uma janela ogival de vidro escuro em losangos, com a luz da rosácea escorrendo por ela.
+ * `Arch`: largura e altura nas medidas da interface, altura onde o arco começa a curvar e razão do raio. `Rose`: o centro da rosácea.
+ */
+float3 MindArcade(float2 Uv, float4 Arch, float2 Rose, float Time, out float Opacity)
+{
+	const float2 P = Uv * Arch.xy;
+	const float Half = Arch.x * 0.5;
+	const float Radius = Arch.w * Arch.x;
+	const float Edge = Radius - length(float2(abs(P.x - Half) + Radius - Half, max(0.0, Arch.z - P.y)));
+	const float2 D = float2(P.x + P.y * 0.62, P.x - P.y * 0.62) / 46.0;
+	const float2 G = abs(frac(D) - 0.5);
+	const float Lead = smoothstep(0.462, 0.492, max(G.x, G.y));
+	float3 Color = lerp(float3(0.020, 0.013, 0.018), float3(0.038, 0.014, 0.022), frac(sin(dot(floor(D), float2(12.9, 78.2))) * 43758.5));
+	Color = lerp(Color, 0.004, Lead * 0.55);
+	const float2 V = P - Rose;
+	const float Fall = max(0.0, V.y);
+	const float Across = abs(V.x + Fall * 0.10 * sin(Time * 0.13)) / (70.0 + Fall * 0.34);
+	const float Beam = exp(-Across * Across) * exp(-Fall / 420.0);
+	const float Bands = 0.6 + 0.4 * sin(V.x / (24.0 + Fall * 0.12) + Time * 0.21);
+	const float3 Hue = lerp(float3(0.55, 0.05, 0.07), float3(0.09, 0.08, 0.42), 0.5 + 0.5 * sin(V.x / (60.0 + Fall * 0.3) - 0.7));
+	Color += Hue * Beam * Bands * 0.17 + float3(0.42, 0.10, 0.07) * exp(-length(V) / 130.0) * 0.30;
+	Color *= 0.55 + 0.45 * smoothstep(0.0, 70.0, Edge);
+	Opacity = smoothstep(0.0, 1.5, Edge) * 0.90 * lerp(1.0, 0.82, smoothstep(Arch.y * 0.72, Arch.y, P.y));
+	return MindFromMonitor(Color);
+}

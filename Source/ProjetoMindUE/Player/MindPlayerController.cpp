@@ -4,6 +4,7 @@
 #include "Combat/MindCombat.h"
 #include "Combat/MindGuns.h"
 #include "Core/MindHitStop.h"
+#include "Core/MindOptions.h"
 #include "Core/MindStage.h"
 #include "Core/MindVideo.h"
 #include "Data/MindData.h"
@@ -15,10 +16,11 @@
 #include "EnhancedPlayerInput.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputAction.h"
+#include "InputKeyEventArgs.h"
 #include "InputMappingContext.h"
+#include "Player/MindBindings.h"
 #include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
-#include "Player/MindHeroAnim.h"
 #include "Player/MindHeroMovement.h"
 #include "Tools/MindBot.h"
 #include "UI/MindHud.h"
@@ -32,11 +34,19 @@ namespace
 	/** No especial a câmera gira sozinha, em graus por segundo. */
 	constexpr double CineTurn = 12.6;
 	const TCHAR* InputFolder = TEXT("/Game/Mind/Input/");
-	/** Segurar uma seta: a primeira repetição demora, as outras não. */
+	/** Segurar uma seta: a primeira repetição demora, as outras não. Nos controles deslizantes as duas são mais curtas. */
 	constexpr double FirstRepeat = 0.42;
 	constexpr double NextRepeat = 0.11;
+	constexpr double FirstSlide = 0.35;
+	constexpr double NextSlide = 0.045;
 	/** Inclinação que conta como intenção, e não como folga do controle. */
 	constexpr double StickPush = 0.5;
+	/** O herói do arsenal: graus por medida arrastada, aceleração do direcional e quanto do embalo se perde por segundo. */
+	constexpr double SpinPerDrag = 0.525;
+	constexpr double SpinPush = 1260.0;
+	constexpr double SpinDrag = 7.0;
+	/** Os créditos com a seta presa, em medidas da interface por segundo. */
+	constexpr double CreditSpeed = 900.0;
 }
 
 AMindPlayerController::AMindPlayerController()
@@ -55,16 +65,24 @@ void AMindPlayerController::BeginPlay()
 	Super::BeginPlay();
 	if (UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
-		Input->AddMappingContext(LoadObject<UInputMappingContext>(nullptr, *(FString(InputFolder) + TEXT("IMC_Mind.IMC_Mind"))), 0);
+		Input->AddMappingContext(&MindBindings::GetContext(), 0);
 	}
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
-	MindVideo::Start();
-	// no editor e nos ensaios a janela perde o foco a toda hora
-	if (FSlateApplication::IsInitialized() && !GetWorld()->IsPlayInEditor() && !MindRobot::IsPlaying())
+	// no editor a janela perde o foco a toda hora
+	if (FSlateApplication::IsInitialized() && !GetWorld()->IsPlayInEditor() && MindRobot::IsPerson())
 	{
-		FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(this, &AMindPlayerController::HandleFocus);
+		Focus = FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(this, &AMindPlayerController::HandleFocus);
 	}
+}
+
+void AMindPlayerController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Focus.IsValid() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().OnApplicationActivationStateChanged().Remove(Focus);
+	}
+	Super::EndPlay(Reason);
 }
 
 AMindHud& AMindPlayerController::Hud() const
@@ -90,13 +108,23 @@ bool AMindPlayerController::InputKey(const FInputKeyEventArgs& Event)
 	{
 		bPad = bPad && Event.Event == IE_Axis && FMath::Abs(Event.AmountDepressed) < 3.0f;
 	}
+	AMindHud* Screens = Cast<AMindHud>(GetHUD());
+	if (Screens && Screens->GetMenu().IsListening() && (Event.Event == IE_Pressed || Event.Event == IE_DoubleClick || Event.Event == IE_Repeat))
+	{
+		// a tecla é para a linha que a espera, e não para o jogo
+		if (Event.Event != IE_Repeat)
+		{
+			Screens->Hear(Event.Key == EKeys::Gamepad_FaceButton_Right ? EKeys::Escape : Event.Key);
+		}
+		return true;
+	}
 	return Super::InputKey(Event);
 }
 
 void AMindPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	for (const TCHAR* Name : { TEXT("Move"), TEXT("Look"), TEXT("Run"), TEXT("Crouch"), TEXT("CrouchToggle"), TEXT("Jump"), TEXT("Dash"), TEXT("Attack"), TEXT("Shoot"), TEXT("Skill1"), TEXT("Skill2"), TEXT("Skill3"), TEXT("SkillQ"), TEXT("Special"), TEXT("WeaponNext"), TEXT("WeaponPrev"), TEXT("FootIk"), TEXT("Pause"), TEXT("ToggleFps"), TEXT("ToggleHud"), TEXT("ToggleFullscreen") })
+	for (const TCHAR* Name : { TEXT("Move"), TEXT("Look"), TEXT("Run"), TEXT("Crouch"), TEXT("CrouchToggle"), TEXT("Jump"), TEXT("Dash"), TEXT("Attack"), TEXT("Shoot"), TEXT("Skill1"), TEXT("Skill2"), TEXT("Skill3"), TEXT("SkillQ"), TEXT("Special"), TEXT("WeaponNext"), TEXT("WeaponPrev"), TEXT("Inventory"), TEXT("FootIk"), TEXT("Pause"), TEXT("ToggleFps"), TEXT("ToggleHud"), TEXT("ToggleFullscreen") })
 	{
 		Actions.Add(Name, LoadObject<UInputAction>(nullptr, *FString::Printf(TEXT("%sIA_%s.IA_%s"), InputFolder, Name, Name)));
 	}
@@ -118,23 +146,19 @@ void AMindPlayerController::SetupInputComponent()
 	Press(TEXT("WeaponNext"), WithHero([](AMindHero& Hero) { Hero.CycleWeapon(1); }));
 	Press(TEXT("WeaponPrev"), WithHero([](AMindHero& Hero) { Hero.CycleWeapon(-1); }));
 	Press(TEXT("CrouchToggle"), WithHero([](AMindHero& Hero) { if (Hero.bControlEnabled) { Hero.Movement().ToggleCrouch(); } }));
-	Press(TEXT("FootIk"), WithHero([](AMindHero& Hero) { Hero.Anim()->bFootIk = !Hero.Anim()->bFootIk; }));
-	Press(TEXT("ToggleFps"), [this] { Hud().bShowFps = !Hud().bShowFps; }, true);
+	Press(TEXT("FootIk"), [this] { Hud().ToggleFootIk(); });
+	Press(TEXT("Inventory"), [this] { Hud().PressArsenal(); }, true);
+	Press(TEXT("Pause"), [this] { Hud().PressPause(); }, true);
 	Press(TEXT("ToggleHud"), [this] { Hud().bShowPanels = !Hud().bShowPanels; }, true);
 	Press(TEXT("ToggleFullscreen"), [] { MindVideo::ToggleFullscreen(); }, true);
-	Press(TEXT("Pause"), [this] { Hud().PressPause(); }, true);
-	// provisório: os menus do original entram na Fase 7
-	const auto Shortcut = [this](const FKey& Key, TFunction<void()> Do)
+	Press(TEXT("ToggleFps"), []
 	{
-		FInputKeyBinding Binding(FInputChord(Key), IE_Pressed);
-		Binding.bExecuteWhenPaused = true;
-		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, MoveTemp(Do));
-		InputComponent->KeyBindings.Add(MoveTemp(Binding));
-	};
-	Shortcut(EKeys::F1, [this] { Hud().bShowHelp = !Hud().bShowHelp; });
-	Shortcut(EKeys::F4, [] { MindVideo::ToggleLightImage(); });
-	Shortcut(EKeys::G, [this] { Hud().PressGates(); });
+		MindOptions::Change([](FMindSettingsDefaults& Options) { Options.bVideoShowFps = !Options.bVideoShowFps; });
+		MindOptions::Save();
+	}, true);
 }
+
+// --- telas --------------------------------------------------------------------------------------
 
 void AMindPlayerController::SetMenuMode(bool bOn)
 {
@@ -153,6 +177,8 @@ void AMindPlayerController::SetMenuMode(bool bOn)
 	// a tecla que fechou a tela não vira golpe nem pulo
 	FlushPressedKeys();
 	MenuWay = FIntPoint::ZeroValue;
+	bSpinning = false;
+	Spin = SpinSpeed = 0.0;
 }
 
 void AMindPlayerController::Steer(FMindMenu& Menu, double Real)
@@ -160,37 +186,70 @@ void AMindPlayerController::Steer(FMindMenu& Menu, double Real)
 	const auto Held = [this](std::initializer_list<FKey> Keys) { return Algo::AnyOf(Keys, [this](const FKey& Key) { return PlayerInput->IsPressed(Key) || PlayerInput->WasJustPressed(Key); }) ? 1 : 0; };
 	const auto Struck = [this](std::initializer_list<FKey> Keys) { return Algo::AnyOf(Keys, [this](const FKey& Key) { return PlayerInput->WasJustPressed(Key); }); };
 	const auto Push = [this](const FKey& Axis) { const double Lean = PlayerInput->GetKeyValue(Axis); return FMath::Abs(Lean) > StickPush ? FMath::RoundToInt32(FMath::Sign(Lean)) : 0; };
+	SetShowMouseCursor(!bPad);
+	if (Menu.IsListening())
+	{
+		MenuWay = FIntPoint::ZeroValue;
+		return;
+	}
 	const FIntPoint Way(
 		FMath::Clamp(Held({ EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right }) - Held({ EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left }) + Push(EKeys::Gamepad_LeftX), -1, 1),
 		FMath::Clamp(Held({ EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down }) - Held({ EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up }) - Push(EKeys::Gamepad_LeftY), -1, 1));
 	MenuRepeat -= Real;
 	if (Way != MenuWay || (Way != FIntPoint::ZeroValue && MenuRepeat <= 0.0))
 	{
-		MenuRepeat = Way != MenuWay ? FirstRepeat : NextRepeat;
+		const bool bSlides = Way.Y == 0 && Menu.IsSliding();
+		MenuRepeat = Way != MenuWay ? (bSlides ? FirstSlide : FirstRepeat) : bSlides ? NextSlide : NextRepeat;
 		MenuWay = Way;
 		if (Way != FIntPoint::ZeroValue)
 		{
 			Menu.Move(Way.X, Way.Y);
 		}
 	}
+	if (Menu.GetKind() == EMindMenu::Credits)
+	{
+		Menu.Roll(Way.Y * CreditSpeed * Real);
+	}
+	if (const int32 Tab = (Struck({ EKeys::E, EKeys::Gamepad_RightShoulder }) ? 1 : 0) - (Struck({ EKeys::Q, EKeys::Gamepad_LeftShoulder }) ? 1 : 0))
+	{
+		Menu.Turn(Tab);
+	}
+	if (const int32 Wheel = (Struck({ EKeys::MouseScrollDown }) ? 1 : 0) - (Struck({ EKeys::MouseScrollUp }) ? 1 : 0); Wheel && !Menu.IsDragging())
+	{
+		Menu.Scroll(Wheel);
+	}
 
-	SetShowMouseCursor(!bPad);
+	FVector2D Moved = FVector2D::ZeroVector;
 	FVector2D Mouse;
 	int32 Wide, Tall;
 	GetViewportSize(Wide, Tall);
 	if (!bPad && Tall > 0 && GetMousePosition(Mouse.X, Mouse.Y))
 	{
-		const FVector2D At = Mouse / FMindPainter::GetUnit(FVector2D(Wide, Tall));
+		const double Unit = FMindPainter::GetUnit(FVector2D(Wide, Tall));
+		const FVector2D At = Mouse / Unit;
+		const bool bHeld = PlayerInput->IsPressed(EKeys::LeftMouseButton);
 		if (!Mouse.Equals(MouseAt, 0.5))
 		{
+			Moved = (Mouse - MouseAt) / Unit;
 			MouseAt = Mouse;
 			Menu.Point(At);
+			Menu.Drag(At);
+		}
+		if (!bHeld)
+		{
+			Menu.Drop();
+			bSpinning = false;
 		}
 		if (Struck({ EKeys::LeftMouseButton }))
 		{
-			Menu.Click(At);
+			// fora das opções, o botão agarra o herói
+			bSpinning = !Menu.Click(At) && Menu.GetKind() == EMindMenu::Arsenal;
 			return;
 		}
+	}
+	if (Menu.GetKind() == EMindMenu::Arsenal)
+	{
+		SteerSpin(Moved, Real);
 	}
 	if (Struck({ EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom }))
 	{
@@ -201,6 +260,34 @@ void AMindPlayerController::Steer(FMindMenu& Menu, double Real)
 		Menu.Back();
 	}
 }
+
+void AMindPlayerController::SteerSpin(const FVector2D& Moved, double Real)
+{
+	if (Real <= 0.0)
+	{
+		return;
+	}
+	if (bSpinning)
+	{
+		const double Turn = -Moved.X * SpinPerDrag;
+		Spin += Turn;
+		SpinSpeed = Turn / Real;
+		return;
+	}
+	const double Lean = PlayerInput->GetKeyValue(EKeys::Gamepad_RightX);
+	SpinSpeed -= FMath::Abs(Lean) > 0.15 ? Lean * SpinPush * Real : 0.0;
+	Spin += SpinSpeed * Real;
+	SpinSpeed *= FMath::Exp(-SpinDrag * Real);
+}
+
+double AMindPlayerController::TakeSpin()
+{
+	const double Turn = Spin;
+	Spin = 0.0;
+	return Turn;
+}
+
+// --- jogo ---------------------------------------------------------------------------------------
 
 bool AMindPlayerController::IsHeld(const UInputAction* Action) const
 {
@@ -227,13 +314,13 @@ void AMindPlayerController::Look(AMindHero& Hero, double Real)
 		return;
 	}
 	const FMindCameraRules& Rules = MindData::Rules().Camera;
-	const FMindSettingsDefaults& Settings = MindData::Rules().Settings.Defaults;
+	const FMindSettingsDefaults& Options = MindOptions::Get();
 	const FVector2D Mouse(Input->GetRawKeyValue(EKeys::MouseX), Input->GetRawKeyValue(EKeys::MouseY));
 	FVector2D Stick = Input->GetActionValue(Actions[TEXT("Look")]).Get<FVector2D>();
 	Stick *= Stick.Size();
-	const FVector2D Turn = (Mouse * Rules.MouseSens + Stick * Rules.StickSpeed * Real) * Settings.InputSensitivity;
+	const FVector2D Turn = (Mouse * Rules.MouseSens + Stick * Rules.StickSpeed * Real) * Options.InputSensitivity;
 	Hero.View.Yaw = FRotator::NormalizeAxis(Hero.View.Yaw + Turn.X);
-	Hero.View.Pitch = FMath::Clamp(Hero.View.Pitch + Turn.Y * (Settings.bInputInvertY ? -1.0 : 1.0), MinPitch, MaxPitch);
+	Hero.View.Pitch = FMath::Clamp(Hero.View.Pitch + Turn.Y * (Options.bInputInvertY ? -1.0 : 1.0), MinPitch, MaxPitch);
 }
 
 void AMindPlayerController::Move(AMindHero& Hero)
@@ -245,4 +332,21 @@ void AMindPlayerController::Move(AMindHero& Hero)
 	Movement.bWishRun = IsHeld(Actions[TEXT("Run")]);
 	Movement.bWishCrouch = IsHeld(Actions[TEXT("Crouch")]);
 	Hero.Combat().bTrigger = IsHeld(Actions[TEXT("Shoot")]);
+}
+
+void AMindPlayerController::Rumble(double Weak, double Strong, double Seconds)
+{
+	if (!bPad || !MindOptions::Get().bInputVibration)
+	{
+		return;
+	}
+	// nos controles de Xbox os canais grandes são o motor grave, e os pequenos o agudo
+	if (Strong > 0.0)
+	{
+		PlayDynamicForceFeedback(Strong, Seconds, true, false, true, false);
+	}
+	if (Weak > 0.0)
+	{
+		PlayDynamicForceFeedback(Weak, Seconds, false, true, false, true);
+	}
 }

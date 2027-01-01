@@ -246,6 +246,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Golpes")
 	TOptional<FMindAttack> Starter;
 
+	bool IsStarter(const FMindAttack& Attack) const { return Starter.IsSet() && Starter->Id == Attack.Id; }
+	/** O golpe que fecha o combo. */
+	bool IsComboEnd(const FMindAttack& Attack) const { return !Combo.IsEmpty() && Combo.Last().Id == Attack.Id; }
+
 	UPROPERTY(EditAnywhere, Category = "Golpes")
 	TOptional<FMindAttack> Launcher;
 

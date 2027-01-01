@@ -116,8 +116,10 @@ public:
 	/** Moldura de ferro em nove partes: os cantos nunca deformam. `Corner`: canto da imagem, que tem o dobro da resolução. */
 	void Frame(FName Id, const FVector2D& At, const FVector2D& Size, double Corner, double Scale, const FLinearColor& Color = FLinearColor::White);
 	void Pane(UMaterialInstanceDynamic& Material, const FVector2D& At, const FVector2D& Size);
-	/** Painel escuro de cantos côncavos, com a moldura e o remate no alto. */
-	void Panel(const FVector2D& At, const FVector2D& Size, double Opacity);
+	/** Chapa de cantos côncavos com a moldura por cima. `Inset`: da borda da imagem ao eixo do ferro. `Notch`: raio do canto. */
+	void Plate(FName Id, const FVector2D& At, const FVector2D& Size, double Corner, double Inset, double Notch, const FLinearColor& Top, const FLinearColor& Bottom, const FLinearColor& Iron = FLinearColor::White);
+	/** Painel escuro de ferro, com ou sem o remate no alto. */
+	void Panel(const FVector2D& At, const FVector2D& Size, double Opacity, bool bCrest = true);
 	/** Filigrana com rubi e a linha que some até `Reach`: para a direita ou para os dois lados. */
 	void Ornament(const FVector2D& Center, double Reach, bool bBoth = false);
 	/** Desfoca tudo o que está por trás, na tela inteira. */
@@ -127,6 +129,8 @@ public:
 	void Fill(const FVector2D& At, const FVector2D& Size, const FLinearColor& Color) { Fill(At, Size, Color, Color); }
 	/** Uma cor no alto e outra embaixo. */
 	void Fill(const FVector2D& At, const FVector2D& Size, const FLinearColor& Top, const FLinearColor& Bottom);
+	/** Uma cor à esquerda e outra à direita. */
+	void Sweep(const FVector2D& At, const FVector2D& Size, const FLinearColor& Left, const FLinearColor& Right);
 	/** Contorno visível inteiro a partir do meio. `Paint`: a cor de cada ponto. */
 	void Shape(TConstArrayView<FVector2D> Points, TFunctionRef<FLinearColor(const FVector2D&)> Paint);
 	void Shape(TConstArrayView<FVector2D> Points, const FLinearColor& Color) { Shape(Points, [&](const FVector2D&) { return Color; }); }
@@ -167,8 +171,8 @@ private:
 	FVector2f ToWindow(const FVector2D& Point) const;
 	FBox2f GetArea(const FVector2D& At, const FVector2D& Size) const;
 	FColor Pack(const FLinearColor& Color) const;
-	/** Um quadrado de imagem, com os cantos no mundo das medidas. */
-	void Quad(FBatch& Batch, const FVector2D& At, const FVector2D& Size, const FVector2D& From, const FVector2D& To, const FLinearColor& Top, const FLinearColor& Bottom) const;
+	/** Um quadrado de imagem, com os cantos no mundo das medidas. A cor muda de cima para baixo ou, com `bAcross`, da esquerda para a direita. */
+	void Quad(FBatch& Batch, const FVector2D& At, const FVector2D& Size, const FVector2D& From, const FVector2D& To, const FLinearColor& First, const FLinearColor& Second, bool bAcross = false) const;
 	void Mouse(const FVector2D& Center, double Tall, int32 Side, double Force);
 	void Pad(const FVector2D& Center, double Tall, const FString& Arrows, double Force);
 

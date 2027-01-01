@@ -1,5 +1,6 @@
 #include "Fx/MindEffects.h"
 
+#include "Core/MindOptions.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
 #include "Fx/MindFx.h"
@@ -66,6 +67,11 @@ namespace MindEffects
 
 	void Wound(UMindFx& Fx, const FVector& At, const FVector& Direction, const FVector& Ground, bool bStrong, double Amount)
 	{
+		if (!MindOptions::Get().bGameBlood)
+		{
+			Fx.Burst(TEXT("shade"), At, Direction, MindData::Rules().SpellFx.Shade, 0.35 * Amount, 10.0);
+			return;
+		}
 		Fx.Burst(TEXT("blood"), At, Lifted(Direction, 0.45), Color(0.10, 0.004, 0.010), (bStrong ? 1.0 : 0.55) * Amount);
 		if (bStrong)
 		{

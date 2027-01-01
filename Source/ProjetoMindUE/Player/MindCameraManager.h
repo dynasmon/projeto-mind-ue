@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Camera/PlayerCameraManager.h"
+#include "Data/MindTypes.h"
 #include "MindCameraManager.generated.h"
 
 class AMindHero;
@@ -28,8 +29,13 @@ public:
 	void KickFov(double Degrees);
 	/** Empurra a câmera para baixo, em cm/s: pousos e passadas fortes. */
 	void Dip(double Speed) { DipSpeed -= Speed; }
-	/** Vai direto para trás do herói, sem transição. */
+	/** Vai direto para o lugar certo, sem transição. */
 	void Snap();
+	/** Passa a outro enquadramento, deslizando do atual por estes segundos. */
+	void SetMode(EMindCameraMode Next, double Time = 0.55);
+	EMindCameraMode GetMode() const { return Mode; }
+	/** De que lado do herói a vitrine o olha, em graus. */
+	double GetShowcaseYaw() const { return ShowcaseYaw; }
 
 	double GetTrauma() const { return Trauma; }
 
@@ -58,9 +64,13 @@ protected:
 
 private:
 	void Follow(const AMindHero& Hero, double Delta, FMinimalViewInfo& View);
+	void FrameMenu(const AMindHero& Hero, FMinimalViewInfo& View) const;
+	void FrameShowcase(const AMindHero& Hero, FMinimalViewInfo& View) const;
+	/** O lado mais livre para ver o herói de frente: nem parede, nem boneco na frente da roupa. */
+	double FindShowcaseYaw(const AMindHero& Hero) const;
 	void Shake(double Real, FMinimalViewInfo& View);
 	void UpdateFov(const AMindHero& Hero, double Real, FMinimalViewInfo& View);
-	void UpdateLights(const AMindHero& Hero);
+	void UpdateLights(const AMindHero& Hero, double Real);
 	/** Só entra na imagem quando tem o que mostrar: assim não custa nada no resto do tempo. */
 	void UpdateScreen(FMinimalViewInfo& View);
 	/** Fração livre do caminho de uma esfera entre dois pontos. */
@@ -78,6 +88,18 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> Screen;
+
+	EMindCameraMode Mode = EMindCameraMode::Follow;
+	double ShowcaseYaw = 0.0;
+	double MenuTime = 0.0;
+	/** De onde a transição partiu, e quanto dela já foi, de 0 a 1. */
+	FTransform Origin;
+	double Blend = 1.0;
+	double BlendTime = 1.0;
+	/** Energia das luzes de perto, e quanto das que alcançam todos. */
+	double KeyEnergy = 0.0;
+	double RimEnergy = 0.0;
+	double FarShare = 1.0;
 
 	bool bSnap = true;
 	FVector Pivot = FVector::ZeroVector;

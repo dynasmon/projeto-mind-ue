@@ -25,7 +25,9 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
+#include "Player/MindPlayerController.h"
 #include "ProjetoMindUE.h"
 #include "Tools/MindBot.h"
 #include "UI/MindHud.h"
@@ -65,7 +67,7 @@ namespace
 
 	const TArray<FKey>& BrowseKeys()
 	{
-		static const TArray<FKey> Keys = { EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Escape, EKeys::Gamepad_FaceButton_Right, EKeys::G };
+		static const TArray<FKey> Keys = { EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Escape, EKeys::Gamepad_FaceButton_Right, EKeys::Tab, EKeys::Q, EKeys::E, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::MouseScrollDown, EKeys::MouseScrollUp };
 		return Keys;
 	}
 
@@ -176,10 +178,12 @@ void UMindMonkey::ShakeUp()
 	switch (bIdle ? 3 : Random.RandHelper(14))
 	{
 	case 0:
+	case 8:
 		Tap(EKeys::Escape);
 		break;
 	case 1:
-		Tap(EKeys::G);
+	case 9:
+		Tap(EKeys::Tab);
 		break;
 	case 2:
 		Note(TEXT("recomeço"));
@@ -206,6 +210,10 @@ void UMindMonkey::ShakeUp()
 		{
 			Enemy->GetTarget().Strike({ 99999, EMindHitKind::Heavy, 300.0, Enemy->GetTarget().GetCenter(), MindMath::Flat(Enemy->GetFeet() - GetHero().GetFeet()).GetSafeNormal() });
 		}
+		break;
+	case 7:
+		Note(TEXT("primeira tela"));
+		Match.Menu();
 		break;
 	default:
 		// na maioria das vezes, nada: a luta precisa de tempo para acontecer
@@ -258,7 +266,7 @@ void UMindMonkey::Watch(const TCHAR* What, bool bWrong, double Allowed, double D
 void UMindMonkey::Inspect(double Delta)
 {
 	const UWorld& World = *GetWorld();
-	const APlayerController& Player = *World.GetFirstPlayerController();
+	const AMindPlayerController& Player = *CastChecked<AMindPlayerController>(World.GetFirstPlayerController());
 	const FMindMenu& Menu = GetHud().GetMenu();
 	const UMindMatch& Match = UMindMatch::Get(World);
 	const UMindHorde& Horde = UMindHorde::Get(World);
@@ -270,7 +278,14 @@ void UMindMonkey::Inspect(double Delta)
 	Watch(TEXT("parado sem tela aberta"), World.IsPaused() && !Menu.IsOpen(), 0.5, Delta);
 	Watch(TEXT("a luta anda atrás da pausa"), bRunning && Menu.GetKind() == EMindMenu::Pause, 0.5, Delta);
 	Watch(TEXT("o cursor do mouse ficou na luta"), Player.ShouldShowMouseCursor() && !Menu.IsOpen(), 0.5, Delta);
-	Watch(TEXT("o herói não obedece"), bRunning && Match.GetScene() != EMindScene::Result && !Hero.bControlEnabled, 1.0, Delta);
+	const EMindCameraMode Mode = CastChecked<AMindCameraManager>(Player.PlayerCameraManager)->GetMode();
+	const bool bArsenal = Menu.GetKind() == EMindMenu::Arsenal;
+	Watch(TEXT("o herói não obedece"), bRunning && Match.GetScene() != EMindScene::Result && Match.GetScene() != EMindScene::Menu && !Hero.bControlEnabled, 1.0, Delta);
+	Watch(TEXT("o herói obedece atrás da primeira tela"), Match.GetScene() == EMindScene::Menu && Hero.bControlEnabled, 0.5, Delta);
+	Watch(TEXT("a primeira tela fechou e nada começou"), Match.GetScene() == EMindScene::Menu && !Menu.IsOpen(), 0.5, Delta);
+	Watch(TEXT("a vitrine ficou na luta"), Match.GetScene() != EMindScene::Menu && !bArsenal && Hero.IsShowcase(), 0.5, Delta);
+	Watch(TEXT("a câmera não voltou para trás do herói"), Match.GetScene() != EMindScene::Menu && !bArsenal && Mode != EMindCameraMode::Follow, 0.5, Delta);
+	Watch(TEXT("o arsenal fechou e o jogador continua solto na pausa"), Player.RunsInPause() && !bArsenal, 0.5, Delta);
 	Watch(TEXT("o herói ficou intocável sem especial"), bRunning && Hero.IsGhost() && !bSpecial, 1.0, Delta);
 	Watch(TEXT("o herói entrou no cenário"), bRunning && IsBuried(Hero), 0.3, Delta);
 	Watch(TEXT("o corpo do herói sumiu"), bRunning && !Hero.Parts[0]->IsVisible() && !bSpecial, 1.0, Delta);

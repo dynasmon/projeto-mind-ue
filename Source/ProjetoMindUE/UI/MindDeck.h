@@ -32,14 +32,11 @@ public:
 	/** O anúncio que está na tela, ou nada. */
 	FString GetSpeech() const { return SpeechAge < SpeechTime ? SpeechTitle : FString(); }
 
-	/** O que cada tecla faz, no aparelho em uso. */
-	/** As habilidades mudam com a classe e a arma. */
+	/** O que cada tecla faz, no aparelho em uso. As habilidades mudam com a classe e a arma. */
 	static TArray<FMindControl> GetControls(const AMindHero& Hero, bool bPad);
 
 	/** Mostra os nomes dos botões do controle no lugar das teclas. */
 	bool bPad = false;
-	/** A folha de controles aparece no treino. */
-	bool bShowHelp = true;
 
 private:
 	/** Quatro habilidades e a esquiva, na ordem da barra. */
@@ -71,7 +68,6 @@ private:
 	void DrawWeapon(FMindPainter& Painter) const;
 	void DrawStarter(FMindPainter& Painter) const;
 	void DrawLife(FMindPainter& Painter) const;
-	void DrawHelp(FMindPainter& Painter) const;
 	void DrawHorde(FMindPainter& Painter) const;
 	void DrawSpeech(FMindPainter& Painter) const;
 	void DrawBoss(FMindPainter& Painter) const;

@@ -1,6 +1,7 @@
 #include "UI/MindDeck.h"
 
 #include "Audio/MindAudio.h"
+#include "Audio/MindMusic.h"
 #include "Combat/MindCombat.h"
 #include "Combat/MindGuns.h"
 #include "Combat/MindMage.h"
@@ -18,6 +19,7 @@
 #include "Misc/App.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
+#include "UI/MindArsenal.h"
 #include "UI/MindInk.h"
 #include "UI/MindKeys.h"
 #include "UI/MindPainter.h"
@@ -40,7 +42,6 @@ namespace
 	constexpr double LowLife = 0.30;
 
 	const TCHAR* const SlotActions[] = { TEXT("Skill1"), TEXT("Skill2"), TEXT("Skill3"), TEXT("SkillQ"), TEXT("Dash") };
-	const TCHAR* const SwordSkills[] = { TEXT("Ascensão"), TEXT("Ciclone"), TEXT("Rajada"), TEXT("Onda Carmesim") };
 	/** O som de cada classificação sobe sem sair do tom da música: acordes de sol, dó e fá menor. */
 	constexpr double RankTones[] = { 1.0, 0.7492, 0.7492, 1.0, 1.0, 1.3348, 1.4983, 1.4983 };
 	const TCHAR* const Roman[] = { TEXT(""), TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI"), TEXT("VII"), TEXT("VIII"), TEXT("IX"), TEXT("X") };
@@ -56,8 +57,6 @@ namespace
 	{
 		return Hero.IsMage() ? MindData::Rules().Mage.Special : MindData::Rules().Warrior.Special;
 	}
-
-	FName GetIcon(const FString& Name) { return *(TEXT("icon_") + Name); }
 
 	const TArray<FVector2D>& Lancet()
 	{
@@ -334,7 +333,7 @@ void FMindDeck::AdvanceStyle(double Delta)
 	// ao subir de classificação a rosácea recomeça do zero
 	const double Progress = Score.GetProgress();
 	Petals = MindMath::Approach(Progress < Petals - 0.5 ? 0.0 : Petals, Progress, 12.0, Delta);
-	Rosace->SetVectorParameterValue(TEXT("Look"), FLinearColor(Petals, 1.0 + 1.6 * RankPunch * RankPunch, 0.0f, 0.72f));
+	Rosace->SetVectorParameterValue(TEXT("Look"), FLinearColor(Petals, 1.0 + 1.6 * RankPunch * RankPunch + 0.45 * UMindMusic::Get(*Hero.GetWorld()).GetPulse(), 0.0f, 0.72f));
 	Rosace->SetVectorParameterValue(TEXT("Tint"), MindData::Rules().Style.RankColors[FMath::Min(Score.GetRank() + 1, UMindScore::Highest)]);
 }
 
@@ -382,10 +381,6 @@ void FMindDeck::Draw(FMindPainter& Painter) const
 	{
 		DrawLife(Painter);
 		DrawHorde(Painter);
-	}
-	else if (bShowHelp)
-	{
-		DrawHelp(Painter);
 	}
 	DrawBoss(Painter);
 	DrawSpeech(Painter);
@@ -438,7 +433,7 @@ void FMindDeck::DrawSlot(FMindPainter& Painter, int32 Index, const FVector2D& At
 	const double Left = GetCooldown(Index);
 	const EMindSkill Skill = static_cast<EMindSkill>(Index);
 	const double Whole = bDash ? static_cast<double>(Hero.Movement().DashCooldownTime) : Hero.Combat().GetCooldownTime(Skill);
-	const FName Icon = GetIcon(bDash ? FString(TEXT("dash")) : Hero.IsMage() ? Hero.GetWeapon().Skills[Index].Icon.ToString() : UMindCombat::GetSkillId(Skill).ToString());
+	const FName Icon = bDash ? FName(TEXT("icon_dash")) : MindArsenal::GetSkillIcon(Hero.GetWeapon(), Index);
 	const bool bMissing = Skill == EMindSkill::Barrage && !Hero.IsMage() && !Hero.HasPistols();
 	const bool bStarter = bDash && Hero.Combat().IsStarterReady();
 	const bool bReady = Left <= 0.0 && !bMissing;
@@ -487,7 +482,7 @@ void FMindDeck::DrawSpecial(FMindPainter& Painter, const FVector2D& At) const
 			const double Ripple = (1.0 - Full) * FMath::Sin(FApp::GetCurrentTime() * 4.0) * 1.2;
 			Fluid(Painter, FMath::Lerp(Sill, -80.0, Filled) + Ripple, Clear(Blood, FMath::Lerp(0.50, 0.75 + 0.25 * Pulse, Full)), Clear(Darker(Blood, 0.35), 0.90), Clear(Mix(Blood, FLinearColor::White, 0.4), Full < 1.0 ? 0.9 : 0.0));
 		}
-		Painter.Picture(GetIcon(GetSpecial(Hero).Icon.ToString()), { -28.0, -44.0 }, { 56.0, 56.0 }, Mix(Clear(Kit().Muted, 0.55), MindEffects::Hex(TEXT("fff4e2")), FMath::Max(Full, Filled * 0.45)));
+		Painter.Picture(*(TEXT("icon_") + GetSpecial(Hero).Icon.ToString()), { -28.0, -44.0 }, { 56.0, 56.0 }, Mix(Clear(Kit().Muted, 0.55), MindEffects::Hex(TEXT("fff4e2")), FMath::Max(Full, Filled * 0.45)));
 		const FLinearColor Iron = Mix(MindEffects::Color(0.78, 0.76, 0.78), FLinearColor::White, Full * (0.6 + 0.4 * Pulse));
 		Painter.Picture(TEXT("slot"), { -52.0, -Above }, { 104.0, 172.0 }, Mix(Iron, MindEffects::Color(1.0, 0.32, 0.32), SpecialDenied));
 		if (Full < 0.5)
@@ -608,7 +603,7 @@ void FMindDeck::DrawLife(FMindPainter& Painter) const
 TArray<FMindControl> FMindDeck::GetControls(const AMindHero& Hero, bool bPad)
 {
 	const bool bMage = Hero.IsMage();
-	const auto Skill = [&](int32 Index) { return bMage ? Hero.GetWeapon().Skills[Index].DisplayName.ToString() : FString(SwordSkills[Index]); };
+	const auto Skill = [&](int32 Index) { return MindArsenal::GetSkillName(Hero.GetWeapon(), Index); };
 	const auto Of = [bPad](std::initializer_list<const TCHAR*> Actions)
 	{
 		TArray<FString> Keys;
@@ -620,40 +615,12 @@ TArray<FMindControl> FMindDeck::GetControls(const AMindHero& Hero, bool bPad)
 	};
 	const auto Either = [bPad](TArray<FString> Keyboard, TArray<FString> Pad) { return bPad ? Pad : Keyboard; };
 	return {
-		{ TEXT("Mover"), Either({ TEXT("W"), TEXT("A"), TEXT("S"), TEXT("D") }, { TEXT("L") }) }, { TEXT("Correr"), Of({ TEXT("Run") }) }, { TEXT("Pular / pulo duplo / parede"), Of({ TEXT("Jump") }) },
+		{ TEXT("Mover"), MindKeys::GetMoveLabels(bPad) }, { TEXT("Correr"), Of({ TEXT("Run") }) }, { TEXT("Pular / pulo duplo / parede"), Of({ TEXT("Jump") }) },
 		{ TEXT("Agachar"), Either(Of({ TEXT("Crouch") }), Of({ TEXT("CrouchToggle") })) }, { TEXT("Esquiva"), Of({ TEXT("Dash") }) }, { bMage ? TEXT("Combo de magias") : TEXT("Combo de espada"), Of({ TEXT("Attack") }) },
 		{ TEXT("Iniciador"), Of({ TEXT("Dash"), TEXT("Attack") }) }, { (bMage ? Hero.GetWeapon().Channel->DisplayName.ToString() : FString(TEXT("Pistolas"))) + TEXT(" (segurar)"), Of({ TEXT("Shoot") }) },
 		{ Skill(0), Of({ TEXT("Skill1") }) }, { Skill(1), Of({ TEXT("Skill2") }) }, { Skill(2), Of({ TEXT("Skill3") }) }, { Skill(3), Of({ TEXT("SkillQ") }) },
-		{ TEXT("Especial: ") + GetSpecial(Hero).Name.ToString(), Of({ TEXT("Special") }) }, { bMage ? TEXT("Trocar de foco") : TEXT("Trocar de espada"), Either({ TEXT("RODA") }, { TEXT("← →") }) } };
-}
-
-/** No treino, o lugar da vida fica com os controles e o convite para a luta. */
-void FMindDeck::DrawHelp(FMindPainter& Painter) const
-{
-	const TArray<FMindControl> Controls = GetControls(Hero, bPad);
-	const FMindPainter::FAt Here(Painter, { 48.0, 40.0 });
-	constexpr double Step = 33.0;
-	Painter.Shade({ -230.0, -160.0 }, { 860.0, 330.0 + Step * Controls.Num() });
-	Painter.Write(TEXT("Treino"), { 0.0, 26.0 }, { .Font = EMindFont::Strong, .Size = 36.0, .Color = Kit().Ivory, .Outline = 2.0 });
-	Painter.Fade({ 0.0, 42.0 }, { 400.0, 42.0 }, Clear(Kit().Gold, 0.55), Clear(Kit().Gold, 0.0), 1.4);
-	const auto Row = [&](double Y, const FString& Text, const TArray<FString>& Keys, const FLinearColor& Color)
-	{
-		Painter.Write(Text, { 0.0, Y }, { .Font = EMindFont::Body, .Size = 25.0, .Color = Color, .Outline = 1.0 });
-		double X = Painter.Measure(Text, EMindFont::Body, 25.0) + 14.0;
-		for (const FString& Key : Keys)
-		{
-			const double Wide = Painter.GetKeyWidth(Key, 18.0);
-			Painter.Key(Key, { X, Y - 20.0 }, { Wide, 26.0 }, 18.0);
-			X += Wide + 5.0;
-		}
-	};
-	Row(74.0, TEXT("Escolher o portão e lutar"), { bPad ? TEXT("START") : TEXT("G") }, Kit().Gold);
-	double Y = 74.0 + Step + 6.0;
-	for (const FMindControl& Control : Controls)
-	{
-		Row(Y, Control.Text, Control.Keys, Kit().Text);
-		Y += Step;
-	}
+		{ TEXT("Especial: ") + GetSpecial(Hero).Name.ToString(), Of({ TEXT("Special") }) }, { TEXT("Trocar de arma"), Either({ TEXT("RODA") }, { TEXT("← →") }) },
+		{ TEXT("Arsenal e classe"), Of({ TEXT("Inventory") }) } };
 }
 
 /** Sob a vida, a onda e quantos faltam. Nos últimos segundos da pausa, a contagem no meio da tela. */

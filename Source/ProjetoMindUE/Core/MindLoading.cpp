@@ -1,7 +1,9 @@
 #include "Core/MindLoading.h"
 
 #include "ContentStreaming.h"
+#include "Core/MindMatch.h"
 #include "Core/MindMath.h"
+#include "Core/MindVideo.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Engine/GameViewportClient.h"
@@ -141,6 +143,10 @@ void UMindLoading::Tick(float DeltaTime)
 			UMindHorde::Get(*GetWorld()).EndParade();
 			Hero->View = View;
 			CastChecked<AMindCameraManager>(CastChecked<APlayerController>(Hero->GetController())->PlayerCameraManager)->Snap();
+			if (bToMenu)
+			{
+				UMindMatch::Get(*GetWorld()).Menu();
+			}
 			Go(EStage::Settle);
 		}
 		break;
@@ -150,10 +156,10 @@ void UMindLoading::Tick(float DeltaTime)
 		FStreamingManagerCollection& Streaming = IStreamingManager::Get();
 		const bool bTexturesReady = !Streaming.IsTextureStreamingEnabled() || Streaming.GetTextureStreamingManager().GetNumWantingResources() == 0 || Clock > StreamPatience;
 		Goal = FMath::Lerp(ShowDone, 1.0, FMath::Min(1.0, static_cast<double>(Frames) / SettleFrames));
-		if (Frames >= SettleFrames && bTexturesReady)
+		if (Frames >= SettleFrames && bTexturesReady && MindVideo::Tune())
 		{
 			Go(EStage::Over);
-			Hero->bControlEnabled = true;
+			Hero->bControlEnabled = !bToMenu;
 			OnOver.Broadcast();
 		}
 		break;

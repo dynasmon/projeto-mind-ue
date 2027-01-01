@@ -1,7 +1,10 @@
 #include "Core/MindScore.h"
 
 #include "Algo/Count.h"
+#include "Algo/BinarySearch.h"
 #include "Combat/MindCombat.h"
+#include "Data/MindData.h"
+#include "Data/MindRules.h"
 #include "Engine/World.h"
 
 namespace
@@ -64,6 +67,11 @@ void UMindScore::Reset()
 	Style = Time = Hold = 0.0;
 	BestRank = Kills = Damage = Hurt = Evades = 0;
 	Recent.Reset();
+}
+
+int32 UMindScore::GetIntensity(int32 Combo) const
+{
+	return FMath::Max(GetRank(), static_cast<int32>(Algo::UpperBound(MindData::Rules().Style.HitsFor, Combo)) - 1);
 }
 
 int32 UMindScore::GetGrade(bool bVictory, int32 BestCombo, double MaxHp, double Par) const

@@ -12,6 +12,6 @@ public class ProjetoMindUE : ModuleRules
 		PublicIncludePaths.Add("ProjetoMindUE");
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "EnhancedInput", "InputCore" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "AudioMixer", "Json", "NavigationSystem", "PhysicsCore", "RenderCore", "RHI", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "AudioMixer", "Json", "MetasoundEngine", "MetasoundFrontend", "NavigationSystem", "PhysicsCore", "RenderCore", "RHI", "Slate", "SlateCore" });
 	}
 }

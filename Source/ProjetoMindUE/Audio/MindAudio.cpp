@@ -2,6 +2,7 @@
 
 #include "AudioMixerBlueprintLibrary.h"
 #include "Components/AudioComponent.h"
+#include "Core/MindOptions.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
@@ -9,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundEffectSubmix.h"
+#include "Sound/SoundSubmix.h"
 #include "Sound/SoundWave.h"
 
 namespace
@@ -56,6 +58,25 @@ void UMindAudio::OnWorldBeginPlay(UWorld& World)
 	if (World.GetAudioDevice())
 	{
 		UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(this, MindData::Catalog(TEXT("Sounds")).Find<USoundEffectSubmixPreset>(TEXT("limiter")));
+		Following = MindOptions::OnChanged().AddUObject(this, &UMindAudio::SetVolumes);
+		SetVolumes();
+	}
+}
+
+void UMindAudio::Deinitialize()
+{
+	MindOptions::OnChanged().Remove(Following);
+	Super::Deinitialize();
+}
+
+void UMindAudio::SetVolumes() const
+{
+	const FMindSettingsDefaults& Options = MindOptions::Get();
+	// os sons da interface acompanham os efeitos
+	const TPair<const TCHAR*, float> Channels[] = { { TEXT("submix_Musica"), Options.AudioMusic }, { TEXT("submix_Ambiente"), Options.AudioAmbience }, { TEXT("submix_Efeitos"), Options.AudioSfx }, { TEXT("submix_Interface"), Options.AudioSfx } };
+	for (const auto& [Channel, Slider] : Channels)
+	{
+		MindData::Catalog(TEXT("Sounds")).Find<USoundSubmix>(Channel)->SetSubmixOutputVolume(this, MindOptions::GetVolume(Options.AudioMaster) * MindOptions::GetVolume(Slider));
 	}
 }
 

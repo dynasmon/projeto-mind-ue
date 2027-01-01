@@ -11,6 +11,7 @@
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/MindOptions.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Data/MindUnits.h"
@@ -401,6 +402,10 @@ UMindFx::FStain& UMindFx::Stamp(bool bSigil, const FVector& At, double Radius, d
 
 void UMindFx::Mark(EMindMark Kind, const FVector& At, double Radius, const FLinearColor& Color, double Time, double Open)
 {
+	if (Kind == EMindMark::Blood && !MindOptions::Get().bGameBlood)
+	{
+		return;
+	}
 	UMaterialInstanceDynamic& Material = *Stamp(false, At, Radius, Time).Mark;
 	Material.SetVectorParameterValue(TEXT("Tint"), Color);
 	Material.SetScalarParameterValue(TEXT("Mode"), static_cast<float>(Kind));

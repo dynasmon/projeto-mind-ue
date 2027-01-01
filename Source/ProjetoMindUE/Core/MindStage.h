@@ -33,8 +33,8 @@ public:
 	/** De 0 a 1: o céu e a lua se apagam. */
 	double Dusk = 0.0;
 
-	/** Golpe, esquiva, preto e branco e trinca, na ordem do material da tela. */
-	FVector4 GetScreen() const { return FVector4(Hit * Hit, Speed, Noir, Shatter); }
+	/** Golpe, esquiva, preto e branco e trinca, na ordem do material da tela. Com os efeitos de tela desligados nas opções, só o preto e branco. */
+	FVector4 GetScreen() const;
 	const FLinearColor& GetHitColor() const { return HitColor; }
 
 	virtual void Tick(float DeltaTime) override;

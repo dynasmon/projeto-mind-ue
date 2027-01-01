@@ -66,6 +66,11 @@ bool MindRobot::IsPlaying()
 	return Algo::AnyOf(TArray<const TCHAR*>{ TEXT("-MindEnsaio="), TEXT("-MindEquilibrio="), TEXT("-MindAcaso=") }, [](const TCHAR* Option) { return FCString::Stristr(FCommandLine::Get(), Option) != nullptr; });
 }
 
+bool MindRobot::IsPerson()
+{
+	return !IsPlaying() && !GIsAutomationTesting;
+}
+
 void MindRobot::Press(const UWorld& World, const FKey& Key, EInputEvent Event)
 {
 	UGameViewportClient& View = *World.GetGameViewport();

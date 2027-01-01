@@ -27,6 +27,8 @@ public:
 
 	/** De 0 (nada) a 7 (`SSS`). */
 	int32 GetRank() const { return static_cast<int32>(Style); }
+	/** O que a luta pede da música, de 0 a 7: a classificação na tela ou a sequência de golpes, a maior das duas. */
+	int32 GetIntensity(int32 Combo) const;
 	/** Quanto falta para a próxima classificação, de 0 a 1. */
 	double GetProgress() const { return GetRank() < Highest ? FMath::Frac(Style) : 1.0; }
 	/** Nota de 1 (D) a 7 (SSS): estilo, combo, golpes sofridos, esquivas e, para quem vence, o tempo. */

@@ -43,6 +43,7 @@ enum class EMindGameMode : uint8 { Horde, Training };
 UENUM()
 enum class EMindPlayerState : uint8 { Ground, Crouch, Air, Dash, Latch };
 
+/** Atrás do herói; o arsenal, com ele de frente à esquerda do painel; e a primeira tela, com a catedral à direita. */
 UENUM()
 enum class EMindCameraMode : uint8 { Follow, Showcase, Menu };
 
@@ -52,6 +53,7 @@ enum class EMindEnemyState : uint8 { Off, Emerge, Hunt, Attack, Stagger, Air, Do
 UENUM()
 enum class EMindHordePhase : uint8 { Off, Breath, Fight, Over };
 
+/** Uma linha das telas: chave, lista, controle deslizante ou tecla. */
 UENUM()
 enum class EMindSettingKind : uint8 { Toggle, Choice, Slider, Bind };
 

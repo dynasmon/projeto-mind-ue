@@ -10,6 +10,8 @@ namespace MindRobot
 {
 	/** Há um roteiro ou um robô no lugar do jogador. */
 	bool IsPlaying();
+	/** Há uma pessoa jogando: nem roteiro, nem robô, nem teste. Só então o jogo abre no menu e guarda as opções. */
+	bool IsPerson();
 	/** Uma tecla de verdade, como se viesse do aparelho. */
 	void Press(const UWorld& World, const FKey& Key, EInputEvent Event);
 }

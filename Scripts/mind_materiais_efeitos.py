@@ -472,6 +472,13 @@ def portao_da_tela():
     return g
 
 
+def arco_do_menu():
+    g = _da_interface("M_Arcade")
+    s = g.codigo("MindScreen.ush", "MindArcade", 3, {"Uv": g.uv(), "Arch": g.ajuste("Arch", (540.0, 994.0, 414.8, 0.84)), "Rose": g.canais(g.ajuste("Rose", (270.0, 158.0, 0.0, 0.0)), "rg"), "Time": g.tempo()}, {"Opacity": 1})
+    g.na_tela("SubstrateUI", s["return"], s["Opacity"])
+    return g
+
+
 # a luz é medida em cada canto do quadrado: os postes, o vitral, o relâmpago e os clarões dos golpes acendem as gotas
 ILUMINADO = dict(**SOMA, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_PER_VERTEX_NON_DIRECTIONAL)
 
@@ -514,4 +521,4 @@ def respingo():
 
 
 MESTRES = (faisca, brasa, palha, petala, pedaco, sangue, gota, fumaca, fumo, figura, crescente, rastro, fantasma, onda, marca_no_chao, chuva, respingo,
-           tiro, raio, cauda, coluna, esfera, caveira, assombracao, selo, vortice, corpo, abismo, sol_negro, vidro, corvo, tela, rosacea, fundo_dos_menus, portao_da_tela)
+           tiro, raio, cauda, coluna, esfera, caveira, assombracao, selo, vortice, corpo, abismo, sol_negro, vidro, corvo, tela, rosacea, fundo_dos_menus, portao_da_tela, arco_do_menu)

@@ -77,6 +77,8 @@ private:
 	AMindCameraManager* Camera() const;
 	/** Tremor e soco no campo de visão, se houver câmera. */
 	void Shake(double Trauma, double FovKick = 0.0) const;
+	/** Treme o controle nas mãos do jogador: motor fraco, motor forte e segundos. */
+	void Rumble(double Weak, double Strong, double Seconds) const;
 	/** Daqui a tantos segundos do jogo, se este mundo ainda existir. */
 	void Later(double Seconds, TFunction<void()> Do);
 

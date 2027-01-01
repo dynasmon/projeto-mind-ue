@@ -3,6 +3,7 @@
 #include "Combat/MindCombat.h"
 #include "Combat/MindTarget.h"
 #include "Core/MindMath.h"
+#include "Core/MindOptions.h"
 #include "Core/MindStage.h"
 #include "Data/MindEnemyData.h"
 #include "Enemies/MindEnemy.h"
@@ -65,6 +66,10 @@ void FMindOverlay::Listen()
 		FPlate& Plate = Plates.FindOrAdd(Hit.Target);
 		Plate.Hold = BarTime;
 		Plate.Hit = 1.0;
+		if (!MindOptions::Get().bGameDamageNumbers)
+		{
+			return;
+		}
 		if (Numbers.Num() >= MindData::Rules().Overlay.MaxNumbers)
 		{
 			Numbers.RemoveAt(0);

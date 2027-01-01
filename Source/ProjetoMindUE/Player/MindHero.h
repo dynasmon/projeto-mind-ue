@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Data/MindHeroRules.h"
 #include "Data/MindTypes.h"
 #include "GameFramework/Character.h"
 #include "MindHero.generated.h"
@@ -70,12 +71,30 @@ public:
 	void SetHeroClass(EMindHeroClass Class);
 	/** Uma arma da outra classe troca também a classe. */
 	void Equip(FName WeaponId);
+	/** O mesmo, por escolha do jogador: quem ouve `OnEquipped` fica sabendo. */
+	void Pick(FName WeaponId);
 	/** A arma seguinte (1) ou a anterior (-1) da classe. */
 	void SwapWeapon(int32 Step);
 	/** O mesmo, no meio da luta: só se o herói obedecer. */
 	void CycleWeapon(int32 Step);
+	/** As armas da classe em uso, na ordem do arsenal. */
+	TArray<FName> GetArsenal() const;
 	/** O coldre, e com ele as pistolas, faz parte da roupa do Guerreiro. */
 	bool HasPistols() const;
+	const FMindLook& GetLook() const { return Look; }
+	/** Troca a roupa e o cabelo. */
+	void Wear(const FMindLook& NewLook);
+
+	// --- vitrine: a primeira tela e o arsenal ---
+	/** Parado, em pose de exibição e sem seguir a mira; `bPaused`: animado também com o mundo parado. */
+	void SetShowcase(bool bOn, bool bPaused = false);
+	bool IsShowcase() const { return bShowcase; }
+	/** Na vitrine, mostra a arma em punho. */
+	bool bShowcaseArmed = false;
+	/** Na vitrine, quanto o corpo está virado em relação ao rumo dele, em graus. */
+	double ShowcaseTurn = 0.0;
+	/** Com o mundo parado, leva adiante o corpo e as armas; a pose é da própria malha. */
+	void AdvanceShowcase(double Real);
 
 	// --- vida ---
 	/** Falso se a esquiva ou a invulnerabilidade anularam o golpe. `Push` em cm/s. */
@@ -97,6 +116,8 @@ public:
 	/** O especial é dono do corpo: nada o atinge e ele não obedece ao jogador. */
 	bool IsGhost() const { return bGhost; }
 	void SetGhost(bool bOn) { bGhost = bOn; }
+	/** De pé no chão, sem apanhar, esquivar nem usar o especial: dá para parar e abrir o arsenal. */
+	bool IsCalm() const;
 	/** Esconde o corpo e tudo o que ele carrega. */
 	void SetBodyShown(bool bShown);
 	double GetHp() const { return Hp; }
@@ -185,9 +206,11 @@ public:
 	TObjectPtr<UMindBladeTrail> Trail;
 
 private:
-	/** Os nomes das partes de uma classe no catálogo. */
-	static TSet<FName> GetOutfit(EMindHeroClass Class);
+	/** Os nomes das partes de uma classe no catálogo, com a roupa em uso. */
+	TSet<FName> GetOutfit(EMindHeroClass Class) const;
 	void Dress();
+	/** Cria as partes que a roupa pede e ainda não existem. */
+	void MakeParts();
 	/** Mostra o que a classe em uso veste. */
 	void ShowOutfit();
 	void Die(const FVector& Away);
@@ -226,6 +249,9 @@ private:
 
 	/** A última arma usada em cada classe. */
 	TMap<EMindHeroClass, FName> LastWeapon;
+
+	FMindLook Look;
+	bool bShowcase = false;
 
 	double MaxHp = 100.0;
 	double Hp = 100.0;

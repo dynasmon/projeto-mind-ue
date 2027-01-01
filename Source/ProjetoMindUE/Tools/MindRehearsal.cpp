@@ -1,5 +1,6 @@
 #include "Tools/MindRehearsal.h"
 
+#include "Audio/MindMusic.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -9,6 +10,9 @@
 #include "Core/MindLoading.h"
 #include "Core/MindMatch.h"
 #include "Core/MindMath.h"
+#include "Core/MindOptions.h"
+#include "Core/MindScore.h"
+#include "Core/MindVideo.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Data/MindEnemyData.h"
@@ -85,6 +89,16 @@ void UMindRehearsal::OnWorldBeginPlay(UWorld& World)
 	{
 		Openings = Numbers(*Json, TEXT("abertura"));
 	}
+	Json->TryGetBoolField(TEXT("menu"), World.GetSubsystem<UMindLoading>()->bToMenu);
+	if (Json->HasField(TEXT("opcoes")))
+	{
+		for (const auto& Pair : Json->GetObjectField(TEXT("opcoes"))->Values)
+		{
+			Options.Add(FName(*FString(Pair.Key)), Pair.Value->AsString());
+		}
+		// a classe, a arma e a roupa têm de valer antes de o herói nascer
+		SetOptions();
+	}
 	Folder = FPaths::ConvertRelativePathToFull(Json->HasField(TEXT("saida")) ? Json->GetStringField(TEXT("saida")) : FPaths::ProjectSavedDir() / TEXT("Ensaios"));
 	for (const TSharedPtr<FJsonValue>& Step : Json->GetArrayField(TEXT("cena")))
 	{
@@ -93,6 +107,14 @@ void UMindRehearsal::OnWorldBeginPlay(UWorld& World)
 	for (const TCHAR* Id : { TEXT("Hero"), TEXT("Goblin"), TEXT("Ork"), TEXT("Portal"), TEXT("Weapons"), TEXT("Dummies"), TEXT("Fx") })
 	{
 		MindData::Catalog(Id);
+	}
+}
+
+void UMindRehearsal::SetOptions() const
+{
+	for (const auto& [Field, Value] : Options)
+	{
+		MindOptions::Set(Field, Value);
 	}
 }
 
@@ -105,6 +127,7 @@ AMindHero* UMindRehearsal::GetHero() const
 void UMindRehearsal::Do(const FString& What)
 {
 	AMindHero& Hero = *GetHero();
+	AMindHud& Hud = *CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD());
 	const TMap<FString, TFunction<void()>> Actions = {
 		{ TEXT("pular"), [&] { Hero.PressJump(); } },
 		{ TEXT("esquivar"), [&] { Hero.PressDash(); } },
@@ -129,13 +152,10 @@ void UMindRehearsal::Do(const FString& What)
 					Enemy->GetTarget().Strike({ 99999, EMindHitKind::Heavy, 300.0, Enemy->GetTarget().GetCenter(), MindMath::Flat(Enemy->GetFeet() - Hero.GetFeet()).GetSafeNormal() });
 				}
 			} },
-		{ TEXT("portoes"), [&] { CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD())->PressGates(); } },
-		{ TEXT("pausar"), [&] { CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD())->PressPause(); } },
-		{ TEXT("limpar"), [&]
-			{
-				AMindHud& Hud = *CastChecked<AMindHud>(GetWorld()->GetFirstPlayerController()->GetHUD());
-				Hud.bShowPanels = Hud.bShowFps = false;
-			} },
+		{ TEXT("menu"), [&] { UMindMatch::Get(*GetWorld()).Menu(); } },
+		{ TEXT("arsenal"), [&] { Hud.PressArsenal(); } },
+		{ TEXT("pausar"), [&] { Hud.PressPause(); } },
+		{ TEXT("limpar"), [&] { Hud.bShowPanels = false; } },
 		{ TEXT("treino"), [&] { UMindMatch::Get(*GetWorld()).Practice(); } } };
 	if (const TFunction<void()>* Action = Actions.Find(What))
 	{
@@ -228,6 +248,11 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 		{
 			Axes.Add(FKey(*FString(Pair.Key)), Pair.Value->AsNumber());
 		}
+	}
+	if (Step.HasField(TEXT("estilo")))
+	{
+		const double Value = Step.GetNumberField(TEXT("estilo"));
+		Style = Value < 0.0 ? TOptional<double>() : Value;
 	}
 	if (Step.HasField(TEXT("gravar")))
 	{
@@ -322,6 +347,8 @@ void UMindRehearsal::Record()
 	Frame.Gpu = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
 	Frame.Hero = Hero.GetFeet();
 	Frame.Living = UMindHorde::Get(*GetWorld()).Living.Num();
+	Frame.Level = UMindMusic::Get(*GetWorld()).GetLevel();
+	Frame.Music = UMindMusic::Get(*GetWorld()).GetClock();
 	for (const AMindEnemy* Enemy : UMindHorde::Get(*GetWorld()).Living)
 	{
 		const double Distance = FVector::Dist2D(Enemy->GetFeet(), Hero.GetFeet());
@@ -331,10 +358,10 @@ void UMindRehearsal::Record()
 
 void UMindRehearsal::Finish()
 {
-	FString Table = TEXT("t;trecho;quadro_ms;jogo_ms;desenho_ms;gpu_ms;x;y;z;inimigo_cm;vivos\n");
+	FString Table = TEXT("t;trecho;quadro_ms;jogo_ms;desenho_ms;gpu_ms;x;y;z;inimigo_cm;vivos;arranjo;musica_s\n");
 	for (const FFrame& F : Frames)
 	{
-		Table += FString::Printf(TEXT("%.4f;%s;%.3f;%.3f;%.3f;%.3f;%.1f;%.1f;%.1f;%.0f;%d\n"), F.Time, *F.Part, F.Frame, F.Game, F.Render, F.Gpu, F.Hero.X, F.Hero.Y, F.Hero.Z, F.Nearest, F.Living);
+		Table += FString::Printf(TEXT("%.4f;%s;%.3f;%.3f;%.3f;%.3f;%.1f;%.1f;%.1f;%.0f;%d;%d;%.4f\n"), F.Time, *F.Part, F.Frame, F.Game, F.Render, F.Gpu, F.Hero.X, F.Hero.Y, F.Hero.Z, F.Nearest, F.Living, F.Level, F.Music);
 	}
 	if (bRecording)
 	{
@@ -347,6 +374,12 @@ void UMindRehearsal::Finish()
 
 void UMindRehearsal::WatchOpening()
 {
+	if (OpeningTime == 0.0 && !Options.IsEmpty())
+	{
+		// de novo: ao abrir, o vídeo adota o que já está ligado
+		SetOptions();
+		MindVideo::Apply();
+	}
 	OpeningTime += FApp::GetDeltaTime();
 	if (Openings.IsValidIndex(Opened) && Openings[Opened] <= OpeningTime)
 	{
@@ -397,6 +430,10 @@ void UMindRehearsal::Tick(float DeltaTime)
 	if (Steps.IsEmpty())
 	{
 		return;
+	}
+	if (Style)
+	{
+		UMindScore::Get(*GetWorld()).Style = *Style;
 	}
 	if (bKeyboard)
 	{

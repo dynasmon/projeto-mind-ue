@@ -21,6 +21,10 @@
 			"Enabled": false
 		},
 		{
+			"Name": "Metasound",
+			"Enabled": true
+		},
+		{
 			"Name": "ModelContextProtocol",
 			"Enabled": true,
 			"TargetAllowList": [ "Editor" ]

@@ -3,6 +3,7 @@
 #include "Combat/MindCombat.h"
 #include "Core/MindMatch.h"
 #include "Core/MindMath.h"
+#include "Core/MindRecords.h"
 #include "Core/MindScore.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindWeaponData.h"
@@ -13,7 +14,7 @@
 #include "Player/MindHero.h"
 #include "UI/MindDeck.h"
 #include "UI/MindInk.h"
-#include "UI/MindMenu.h"
+#include "UI/MindKeys.h"
 #include "UI/MindPainter.h"
 
 using namespace MindInk;
@@ -33,8 +34,22 @@ namespace
 
 	double GetFadeTime(EMindMenu Kind)
 	{
-		return Kind == EMindMenu::Result ? 0.5 : Kind == EMindMenu::Gates ? 0.22 : 0.16;
+		switch (Kind)
+		{
+		case EMindMenu::Main:
+			return 0.9;
+		case EMindMenu::Result:
+			return 0.5;
+		case EMindMenu::Gates:
+		case EMindMenu::Arsenal:
+			return 0.22;
+		default:
+			return 0.16;
+		}
 	}
+
+	/** Abre por cima de outra: ao voltar dela, a de baixo já estava lá. */
+	bool IsSheet(EMindMenu Kind) { return Kind == EMindMenu::Gates || Kind == EMindMenu::Options || Kind == EMindMenu::Credits; }
 }
 
 FMindMenuView::FMindMenuView(AMindHero& InHero, FMindMenu& InMenu)
@@ -42,7 +57,7 @@ FMindMenuView::FMindMenuView(AMindHero& InHero, FMindMenu& InMenu)
 	, Menu(InMenu)
 	, Backdrop(Make(TEXT("backdrop")))
 	, Medal(Make(TEXT("rosace")))
-	, Shown(EMindMenu::None)
+	, Arcade(Make(TEXT("arcade")))
 {
 	const FLinearColor Shape(FVector4(540.0 * GateScale, GateSize.Y - 100.0 * GateScale - GateFoot, 414.8 * GateScale, 0.84));
 	for (const FMindDifficulty& Rank : MindData::Rules().Horde.Ranks)
@@ -71,13 +86,34 @@ TArray<FMindTally> FMindMenuView::ReadResult(const AMindHero& Hero)
 		{ TEXT("Dano sofrido"), FString::FromInt(Score.Hurt) } };
 }
 
+FString FMindMenuView::ReadRecord(int32 Level)
+{
+	const TOptional<FMindRecord> Record = MindRecords::Get(Level);
+	if (!Record)
+	{
+		return TEXT("Ainda não desafiado");
+	}
+	return (Record->bWon ? TEXT("Selado em ") + Clock(Record->Seconds) : FString::Printf(TEXT("Melhor: %d de %d hordas"), Record->Waves, MindData::Rules().Horde.Ranks[Level].Waves)) + FString::Printf(TEXT("  ·  maior combo %d"), Record->Combo);
+}
+
 void FMindMenuView::Follow()
 {
-	if (Shown != Menu.GetKind() || Glow.Num() != Menu.Items.Num())
+	const EMindMenu Kind = Menu.GetKind();
+	const bool bNew = Shown != Kind;
+	if (bNew)
 	{
-		Shown = Menu.GetKind();
+		const bool bReturned = IsSheet(Shown) && !IsSheet(Kind);
+		FadeTime = bReturned ? 0.16 : GetFadeTime(Kind);
+		MainAge = Kind == EMindMenu::Main && !bReturned ? 0.0 : MainAge;
+		Shown = Kind;
 		Age = 0.0;
-		Glow.Init(0.0, Menu.Items.Num());
+		Note = {};
+	}
+	if (bNew || Tab != Menu.GetTab() || Glow.Num() != Menu.GetItems().Num())
+	{
+		Tab = Menu.GetTab();
+		Glow.Init(0.0, Menu.GetItems().Num());
+		Scrolled = 0.0;
 	}
 }
 
@@ -85,11 +121,35 @@ void FMindMenuView::Advance(double Delta)
 {
 	Follow();
 	Age += Delta;
+	MainAge += Delta;
 	for (int32 I = 0; I < Glow.Num(); ++I)
 	{
 		// enquanto se escolhe a arma, o portão marcado continua aceso
 		const bool bGate = Shown == EMindMenu::Gates && I < FMindMenu::GateCount;
-		Glow[I] = MindMath::Approach(Glow[I], I == Menu.GetMarkedIndex() || (bGate && I == Menu.GetGate()) ? 1.0 : 0.0, bGate ? 9.0 : 16.0, Delta);
+		const double Want = I == Menu.GetMarkedIndex() || (bGate && I == Menu.GetGate()) ? 1.0 : 0.0;
+		const EMindChoice Choice = Menu.GetItems()[I].Choice;
+		const bool bLinear = Choice == EMindChoice::Row || Choice == EMindChoice::Become || Choice == EMindChoice::Equip || Choice == EMindChoice::Holster;
+		Glow[I] = bLinear ? MindMath::MoveToward(Glow[I], Want, Delta * 8.0) : MindMath::Approach(Glow[I], Want, bGate ? 9.0 : 16.0, Delta);
+	}
+	AdvanceScroll(Delta);
+	if (Shown == EMindMenu::Main)
+	{
+		// a rosácea se acende devagar quando o jogo abre
+		const double Lit = 0.5 - 0.5 * FMath::Cos(UE_DOUBLE_PI * FMath::Clamp((MainAge - 0.3) / 2.4, 0.0, 1.0));
+		Medal->SetScalarParameterValue(TEXT("Inner"), 0.32);
+		Medal->SetVectorParameterValue(TEXT("Look"), FLinearColor(1.0f, Lit, 1.0f, 0.0f));
+		Medal->SetVectorParameterValue(TEXT("Tint"), FLinearColor::White);
+	}
+	if (Shown == EMindMenu::Arsenal)
+	{
+		if (const TOptional<FMindArsenalNote> Next = MindArsenal::Describe(Hero, Menu.GetMarked()); Next || Note.Bars.IsEmpty())
+		{
+			Note = Next.Get(FMindArsenalNote{ FString(), FString(), MindArsenal::GetBars(Hero.GetWeapon()), &Hero.GetWeapon() });
+		}
+		for (int32 I = 0; I < Note.Bars.Num(); ++I)
+		{
+			Bars[I] = MindMath::Approach(Bars[I], Note.Bars[I], 12.0, Delta);
+		}
 	}
 	if (Shown == EMindMenu::Gates)
 	{
@@ -105,6 +165,7 @@ void FMindMenuView::Advance(double Delta)
 	if (Shown == EMindMenu::Result)
 	{
 		const double After = Age - 1.8;
+		Medal->SetScalarParameterValue(TEXT("Inner"), 0.48);
 		Medal->SetVectorParameterValue(TEXT("Look"), FLinearColor(MindMath::SmoothStep(0.3, 1.8, Age), 1.0 + (After > 0.0 ? 0.6 * FMath::Exp(-3.0 * After) : 0.0), 0.0f, 0.75f));
 		Medal->SetVectorParameterValue(TEXT("Tint"), MindData::Rules().Style.RankColors[UMindMatch::Get(*Hero.GetWorld()).GetGrade()]);
 	}
@@ -116,14 +177,29 @@ void FMindMenuView::Draw(FMindPainter& Painter)
 {
 	Follow();
 	const double Before = Painter.Alpha;
-	Painter.Alpha *= 1.0 - FMath::Square(1.0 - FMath::Min(Age / GetFadeTime(Shown), 1.0));
-	if (Shown != EMindMenu::None)
+	Painter.Alpha *= Presence * (1.0 - FMath::Square(1.0 - FMath::Min(Age / FadeTime, 1.0)));
+	// nestas duas a praça aparece ao lado
+	if (Shown != EMindMenu::None && Shown != EMindMenu::Main && Shown != EMindMenu::Arsenal)
 	{
-		DrawBackdrop(Painter, Shown == EMindMenu::Gates ? 1.0 : 0.9);
+		DrawBackdrop(Painter, Shown == EMindMenu::Pause || Shown == EMindMenu::Result ? 0.9 : 1.0);
+	}
+	if (Shown == EMindMenu::Main)
+	{
+		// o arco vai de alto a baixo em qualquer janela
+		DrawMain(Painter);
 	}
 	const FMindPainter::FAt Page(Painter, { 0.0, Painter.GetPageTop() });
 	switch (Shown)
 	{
+	case EMindMenu::Options:
+		DrawOptions(Painter);
+		break;
+	case EMindMenu::Credits:
+		DrawCredits(Painter);
+		break;
+	case EMindMenu::Arsenal:
+		DrawArsenal(Painter);
+		break;
 	case EMindMenu::Pause:
 		DrawPause(Painter);
 		break;
@@ -149,7 +225,7 @@ void FMindMenuView::DrawBackdrop(FMindPainter& Painter, double Strength) const
 /** A adaga aponta para a opção marcada, e uma faixa de sangue cresce por trás do texto. */
 void FMindMenuView::DrawItem(FMindPainter& Painter, int32 Index, const FVector2D& At, double Wide, bool bLarge) const
 {
-	FMindMenuItem& Item = Menu.Items[Index];
+	FMindMenuItem& Item = Menu.GetItems()[Index];
 	const double Tall = bLarge ? 66.0 : 52.0;
 	const double Lit = Glow[Index];
 	Item.Area = FBox2D(Painter.Locate(At), Painter.Locate(At + FVector2D(Wide, Tall)));
@@ -181,11 +257,12 @@ void FMindMenuView::DrawPause(FMindPainter& Painter) const
 {
 	const UMindScore& Score = UMindScore::Get(*Hero.GetWorld());
 	constexpr double Left = 130.0;
-	double Y = 540.0 - (270.0 + 70.0 * Menu.Items.Num()) * 0.5;
+	const int32 Count = Menu.GetItems().Num();
+	double Y = 540.0 - (270.0 + 70.0 * Count) * 0.5;
 	Painter.Write(TEXT("Pausa"), { Left, Y + 84.0 }, { .Font = EMindFont::Logo, .Size = 104.0, .Color = Kit().Ivory });
 	Painter.Ornament({ Left + 75.0, Y + 134.0 }, 620.0);
 	Y += 170.0;
-	for (int32 I = 0; I < Menu.Items.Num(); ++I)
+	for (int32 I = 0; I < Count; ++I)
 	{
 		DrawItem(Painter, I, { Left, Y });
 		Y += 70.0;
@@ -247,6 +324,7 @@ void FMindMenuView::DrawGates(FMindPainter& Painter) const
 		Painter.Write(Line, { TextLeft, Y }, { .Font = EMindFont::Body, .Size = 27.0, .Color = Kit().Text });
 		Y += 34.0;
 	}
+	Painter.Write(ReadRecord(Menu.GetGate()), { TextLeft, Y + 8.0 }, { .Font = EMindFont::Bold, .Size = 25.0, .Color = Kit().Gold });
 
 	const double BarLeft = Middle + 120.0;
 	const FLinearColor Lit = Mix(Rank.Color, FLinearColor::White, 0.15);
@@ -273,8 +351,9 @@ void FMindMenuView::DrawGates(FMindPainter& Painter) const
 	DrawTurn(Painter, FMindMenu::ClassRow, { Middle - 290.0, 926.0 }, Hero.IsMage() ? TEXT("icon_classe_mago") : TEXT("icon_classe_guerreiro"), Class.Name.ToString());
 	DrawTurn(Painter, FMindMenu::WeaponRow, { Middle - 290.0, 988.0 }, Weapon.Id, Weapon.DisplayName.ToString());
 	DrawItem(Painter, FMindMenu::BackRow, { Middle - 720.0, 990.0 }, 260.0, false);
-	const FString Hint = bPad ? TEXT("A luta    B volta") : TEXT("Enter luta    Esc volta");
-	Painter.Write(Hint, { Middle + 720.0, 1024.0 }, { .Font = EMindFont::Body, .Size = 24.0, .Color = Clear(Kit().Muted, 0.95), .Anchor = 1.0 });
+	const FMindText Hint = { .Font = EMindFont::Body, .Size = 24.0, .Color = Clear(Kit().Muted, 0.95), .Anchor = 1.0 };
+	Painter.Write(FString::Printf(TEXT("Arsenal durante a luta: %s"), *MindKeys::GetLabel(TEXT("Inventory"), bPad)), { Middle + 720.0, 962.0 }, Hint);
+	Painter.Write(bPad ? TEXT("A luta    B volta") : TEXT("Enter luta    Esc volta"), { Middle + 720.0, 1024.0 }, Hint);
 }
 
 /** Um portão: arco de ferro, vórtice na cor da classificação e a letra acesa no meio. */
@@ -284,7 +363,7 @@ void FMindMenuView::DrawGate(FMindPainter& Painter, int32 Level, const FVector2D
 	const double Lit = Glow[Level];
 	const double Tall = GateSize.Y - GateFoot;
 	const double Middle = GateSize.X * 0.5;
-	Menu.Items[Level].Area = FBox2D(Painter.Locate(At), Painter.Locate(At + GateSize));
+	Menu.GetItems()[Level].Area = FBox2D(Painter.Locate(At), Painter.Locate(At + GateSize));
 	const FMindPainter::FAt Here(Painter, At);
 	Painter.Pane(*Panes[Level], FVector2D(60.0, 100.0) * GateScale, { 540.0 * GateScale, Tall - 100.0 * GateScale });
 	const FLinearColor Iron = Mix(MindEffects::Color(0.62, 0.60, 0.63), FLinearColor::White, Lit);
@@ -310,7 +389,7 @@ void FMindMenuView::DrawTurn(FMindPainter& Painter, int32 Index, const FVector2D
 {
 	const FVector2D Size(580.0, 56.0);
 	const double Lit = Glow[Index];
-	Menu.Items[Index].Area = FBox2D(Painter.Locate(At), Painter.Locate(At + Size));
+	Menu.GetItems()[Index].Area = FBox2D(Painter.Locate(At), Painter.Locate(At + Size));
 	const FMindPainter::FAt Here(Painter, At);
 	const double Middle = Size.X * 0.5;
 	if (Lit > 0.01)
@@ -374,7 +453,7 @@ void FMindMenuView::DrawResult(FMindPainter& Painter) const
 		Row += Step;
 	}
 	double Y = At.Y + Size.Y + 30.0;
-	for (int32 I = 0; I < Menu.Items.Num(); ++I)
+	for (int32 I = 0; I < Menu.GetItems().Num(); ++I)
 	{
 		DrawItem(Painter, I, { Middle - 215.0, Y });
 		Y += 68.0;

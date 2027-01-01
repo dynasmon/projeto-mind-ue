@@ -17,6 +17,7 @@ class PROJETOMINDUE_API UMindAudio : public UWorldSubsystem
 
 public:
 	virtual void OnWorldBeginPlay(UWorld& World) override;
+	virtual void Deinitialize() override;
 	virtual bool DoesSupportWorldType(const EWorldType::Type Type) const override { return Type == EWorldType::Game || Type == EWorldType::PIE; }
 
 	/** Toca num ponto do mundo. Falso se o som acabou de tocar ou se já há vozes demais dele. `Volume` em dB, somado ao do banco. */
@@ -34,6 +35,8 @@ public:
 
 private:
 	bool Start(FName Id, const FVector* At, double Volume, double Pitch);
+	/** Os volumes das opções, um por canal. */
+	void SetVolumes() const;
 
 	struct FVoice
 	{
@@ -47,6 +50,7 @@ private:
 		int32 Variation = 0;
 	};
 
+	FDelegateHandle Following;
 	TArray<FVoice> Voices;
 	TMap<FName, FRecent> Recent;
 

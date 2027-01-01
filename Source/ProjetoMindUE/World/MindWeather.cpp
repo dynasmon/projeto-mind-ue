@@ -4,6 +4,7 @@
 #include "Components/LightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/MindOptions.h"
 #include "Core/MindStage.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
@@ -98,7 +99,8 @@ void UMindWeather::Wet(int32 Part, const FVector& Center, double Radius)
 
 void UMindWeather::Strike()
 {
-	Bolt = FMath::FRandRange(0.65, 1.0);
+	// com os relâmpagos fortes desligados, só um tremor de luz no céu
+	Bolt = FMath::FRandRange(0.65, 1.0) * (MindOptions::Get().bGameFlashes ? 1.0 : 0.18);
 	OnStruck.Broadcast(FMath::FRandRange(0.5, 1.8));
 }
 

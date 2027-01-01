@@ -345,7 +345,11 @@ void UMindHeroAnim::Locomote(const AMindHero& Hero, double Delta)
 		}
 		break;
 	default:
-		if (Speed < 25.0)
+		if (Hero.IsShowcase())
+		{
+			Loop(Hero.bShowcaseArmed ? Hero.GetWeapon().IdleClip : FName(TEXT("idle_a")), 0.35);
+		}
+		else if (Speed < 25.0)
 		{
 			Loop(Hero.Combat().IsAiming() ? Hero.GetWeapon().AimClip : Hero.Combat().IsWeaponOut() ? Hero.GetWeapon().IdleClip : FName(TEXT("idle_a")), 0.24);
 			Fidget(Hero, Delta);
@@ -424,7 +428,7 @@ void UMindHeroAnim::UpdateRig(const AMindHero& Hero, double Delta)
 	RigInput.Vigor = MindMath::Approach(RigInput.Vigor, IsAttacking() || bReacting ? 1.0 : CalmVigor, 14.0, Delta);
 	RigInput.WeaponMass = MindMath::Approach(RigInput.WeaponMass, !bInHand ? 0.0 : Weapon.bHeavy ? 1.0 : Weapon.bTwoHanded ? 0.7 : 0.45, 14.0, Delta);
 
-	const bool bLooks = bCalm && !Movement.IsLatched() && !Hero.IsAttacking();
+	const bool bLooks = bCalm && !Movement.IsLatched() && !Hero.IsAttacking() && !Hero.IsShowcase();
 	RigInput.LookWeight = MindMath::MoveToward(RigInput.LookWeight, bLooks ? 0.8 : 0.0, Delta * 4.0);
 	RigInput.LookPoint = Body.InverseTransformPosition(Hero.GetPawnViewLocation() + Hero.View.Vector() * 1000.0);
 	RigInput.Wind = UMindWeather::GetWind(GetWorld(), Hero.GetActorLocation());
@@ -439,7 +443,8 @@ void UMindHeroAnim::UpdateRig(const AMindHero& Hero, double Delta)
 		{
 			const FVector Foot = Body.TransformPosition(FVector(Last.Foot[Side].X, Last.Foot[Side].Y, 0.0));
 			FHitResult Hit;
-			if (GetWorld()->LineTraceSingleByChannel(Hit, Foot + FVector(0.0, 0.0, FootRayUp), Foot - FVector(0.0, 0.0, FootRayDown), ECC_WorldStatic, FCollisionQueryParams(SCENE_QUERY_STAT(MindFoot), false, &Hero)))
+			// só o cenário sustenta os pés: pelo canal, o raio também batia no corpo dos inimigos, até no dos que esperam escondidos
+			if (GetWorld()->LineTraceSingleByObjectType(Hit, Foot + FVector(0.0, 0.0, FootRayUp), Foot - FVector(0.0, 0.0, FootRayDown), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(MindFoot), false, &Hero)))
 			{
 				Offset = FMath::Clamp(Hit.ImpactPoint.Z - Foot.Z, -MaxFootOffset, MaxFootOffset);
 				Normal = Hit.ImpactNormal.Z >= 0.6 ? FVector(Body.InverseTransformVectorNoScale(Hit.ImpactNormal)) : FVector::UpVector;

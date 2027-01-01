@@ -11,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/MindLighting.h"
 #include "Core/MindMath.h"
+#include "Core/MindOptions.h"
 #include "Core/MindPrimitiveData.h"
 #include "Core/MindScore.h"
 #include "Data/MindCatalog.h"
@@ -104,9 +105,12 @@ AMindHero::AMindHero(const FObjectInitializer& Initializer)
 
 void AMindHero::BeginPlay()
 {
+	const FMindSettingsDefaults& Chosen = MindOptions::Get();
+	Look = { .bBoots = Chosen.bPlayerBoots, .Chest = Chosen.PlayerChest, .bGloves = Chosen.bPlayerGloves, .Hair = Chosen.PlayerHair, .bHolster = Chosen.bPlayerHolster, .Legs = Chosen.PlayerLegs };
+	LastWeapon = { { EMindHeroClass::Warrior, Chosen.PlayerWeapon }, { EMindHeroClass::Mage, Chosen.PlayerFocus } };
 	Dress();
 	Super::BeginPlay();
-	Equip(MindData::Rules().Player.Classes[EMindHeroClass::Warrior].Weapon);
+	Equip(LastWeapon[Chosen.PlayerClass]);
 	LastFeetZ = GetFeet().Z;
 	GetMesh()->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &AMindHero::SampleTrail, GetMesh()));
 }
@@ -118,9 +122,8 @@ UMindHeroAnim* AMindHero::Anim() const
 
 // --- aparência ----------------------------------------------------------------------------------
 
-TSet<FName> AMindHero::GetOutfit(EMindHeroClass Class)
+TSet<FName> AMindHero::GetOutfit(EMindHeroClass Class) const
 {
-	const FMindLook& Look = MindData::Rules().Wardrobe.DefaultLook;
 	TSet<FString> Worn = { TEXT("body"), TEXT("eyes"), TEXT("brow"), TEXT("lash"), TEXT("hair_") + Look.Hair.ToString() };
 	EMindGarment Covered = EMindGarment::None;
 	const auto Wear = [&](const TCHAR* Part, EMindGarment Garment)
@@ -192,28 +195,9 @@ void AMindHero::Dress()
 	// todas as partes usam a caixa do corpo inteiro, que cabe qualquer golpe: com a da pose parada, as botas sumiam de perto quando ele abria a passada
 	Leader->bComponentUseFixedSkelBounds = true;
 	Wardrobe = { Leader };
-	// as partes das duas classes existem desde o começo: a troca só mostra umas e esconde outras
-	for (const FName Name : GetOutfit(EMindHeroClass::Warrior).Union(GetOutfit(EMindHeroClass::Mage)))
-	{
-		if (Name == BodyName)
-		{
-			continue;
-		}
-		USkeletalMeshComponent* Part = NewObject<USkeletalMeshComponent>(this, Name);
-		Part->SetSkeletalMesh(Art.Find<USkeletalMesh>(Name));
-		Part->SetupAttachment(Leader);
-		Part->SetLeaderPoseComponent(Leader);
-		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part->RegisterComponent();
-		Wardrobe.Add(Part);
-		RingPart = Name == RingName ? Part : RingPart.Get();
-		GlovePart = Name == GloveName ? Part : GlovePart.Get();
-	}
-	for (USkeletalMeshComponent* Part : Wardrobe)
-	{
-		MindLighting::MarkCharacter(*Part);
-		MindPrimitiveData::Reset(*Part);
-	}
+	MindLighting::MarkCharacter(*Leader);
+	MindPrimitiveData::Reset(*Leader);
+	MakeParts();
 	HandWeapon->AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, TEXT("weapon_r"));
 	BackWeapon->AttachToComponent(Leader, FAttachmentTransformRules::KeepRelativeTransform, TEXT("back_weapon"));
 
@@ -227,6 +211,36 @@ void AMindHero::Dress()
 			MindPrimitiveData::Reset(*Gun);
 		}
 	}
+}
+
+void AMindHero::MakeParts()
+{
+	// as partes das duas classes existem desde o começo: a troca só mostra umas e esconde outras
+	for (const FName Name : GetOutfit(EMindHeroClass::Warrior).Union(GetOutfit(EMindHeroClass::Mage)))
+	{
+		if (Name == BodyName || Wardrobe.ContainsByPredicate([&](const USkeletalMeshComponent* Part) { return Part->GetFName() == Name; }))
+		{
+			continue;
+		}
+		USkeletalMeshComponent* Part = NewObject<USkeletalMeshComponent>(this, Name);
+		Part->SetSkeletalMesh(MindData::Catalog(TEXT("Hero")).Find<USkeletalMesh>(Name));
+		Part->SetupAttachment(GetMesh());
+		Part->SetLeaderPoseComponent(GetMesh());
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		MindLighting::MarkCharacter(*Part);
+		Part->RegisterComponent();
+		MindPrimitiveData::Reset(*Part);
+		Wardrobe.Add(Part);
+		RingPart = Name == RingName ? Part : RingPart.Get();
+		GlovePart = Name == GloveName ? Part : GlovePart.Get();
+	}
+}
+
+void AMindHero::Wear(const FMindLook& NewLook)
+{
+	Look = NewLook;
+	MakeParts();
+	ShowOutfit();
 }
 
 TArray<TObjectPtr<USkeletalMeshComponent>> AMindHero::GetParts(EMindHeroClass Class) const
@@ -257,15 +271,22 @@ EMindHeroClass AMindHero::GetHeroClass() const
 
 bool AMindHero::HasPistols() const
 {
-	return !IsMage() && MindData::Rules().Wardrobe.DefaultLook.bHolster;
+	return !IsMage() && Look.bHolster;
 }
 
 void AMindHero::SetHeroClass(EMindHeroClass Class)
 {
 	if (Class != GetHeroClass())
 	{
-		const FName* Last = LastWeapon.Find(Class);
-		Equip(Last ? *Last : MindData::Rules().Player.Classes[Class].Weapon);
+		Pick(LastWeapon[Class]);
+	}
+}
+
+void AMindHero::Pick(FName WeaponId)
+{
+	if (WeaponId != Weapon->Id)
+	{
+		Equip(WeaponId);
 		OnEquipped.Broadcast(*Weapon);
 	}
 }
@@ -311,12 +332,45 @@ void AMindHero::CycleWeapon(int32 Step)
 	}
 }
 
+TArray<FName> AMindHero::GetArsenal() const
+{
+	return MindData::Rules().Player.Weapons.FilterByPredicate([this](FName Id) { return MindData::Weapon(Id).HeroClass == GetHeroClass(); });
+}
+
 void AMindHero::SwapWeapon(int32 Step)
 {
-	const TArray<FName> Arsenal = MindData::Rules().Player.Weapons.FilterByPredicate([this](FName Id) { return MindData::Weapon(Id).HeroClass == GetHeroClass(); });
+	const TArray<FName> Arsenal = GetArsenal();
 	const int32 Count = Arsenal.Num();
-	Equip(Arsenal[(Arsenal.Find(Weapon->Id) + Step + Count) % Count]);
-	OnEquipped.Broadcast(*Weapon);
+	Pick(Arsenal[(Arsenal.Find(Weapon->Id) + Step + Count) % Count]);
+}
+
+// --- vitrine ------------------------------------------------------------------------------------
+
+bool AMindHero::IsCalm() const
+{
+	return bControlEnabled && !bGhost && !IsStunned() && !IsDodging() && !HeroCombat->IsInSpecial() && HeroMovement->IsMovingOnGround();
+}
+
+void AMindHero::SetShowcase(bool bOn, bool bPaused)
+{
+	bShowcase = bOn;
+	bShowcaseArmed = false;
+	GetMesh()->SetTickableWhenPaused(bOn && bPaused);
+	if (bOn)
+	{
+		ShowcaseTurn = 0.0;
+		HeroMovement->StopMovementImmediately();
+		HeroMovement->ClearPushes();
+		HeroCombat->Interrupt();
+		HeroCombat->DrawWeapon(false);
+	}
+}
+
+void AMindHero::AdvanceShowcase(double Real)
+{
+	UpdateMesh(Real);
+	UpdateWeapons(Real);
+	UpdateGuns();
 }
 
 double AMindHero::GetBladeReach() const
@@ -364,7 +418,7 @@ FVector AMindHero::GetFocusPoint() const
 
 bool AMindHero::IsWeaponInHand() const
 {
-	return HeroCombat->IsWeaponOut() && !HeroGuns->IsAiming() && (!IsMage() || Weapon->Id == MindFocus::Staff);
+	return (bShowcase ? bShowcaseArmed : HeroCombat->IsWeaponOut() && !HeroGuns->IsAiming()) && (!IsMage() || Weapon->Id == MindFocus::Staff);
 }
 
 void AMindHero::SetBodyShown(bool bShown)
@@ -618,7 +672,7 @@ void AMindHero::UpdateMesh(double Delta)
 	{
 		Target.X = 0.30;
 	}
-	else if (bGrounded && !IsStunned() && !IsAttacking() && !bGhost)
+	else if (bGrounded && !IsStunned() && !IsAttacking() && !bGhost && !bShowcase)
 	{
 		// mais que no original: o corpo se joga na arrancada, na freada e na curva
 		Target.X = FMath::Clamp(Acceleration.X * 0.0050, -0.15, 0.15) + Speed * 0.006;
@@ -642,7 +696,9 @@ void AMindHero::UpdateMesh(double Delta)
 	LastFeetZ = FeetZ;
 	StepOffset *= FMath::Exp(-14.0 * Delta);
 
-	const double Spin = Anim() ? Anim()->GetBodySpin() : 0.0;
+	// ao sair da vitrine, o corpo volta ao rumo dele pelo caminho mais curto
+	ShowcaseTurn = bShowcase ? ShowcaseTurn : MindMath::Approach(FRotator::NormalizeAxis(ShowcaseTurn), 0.0, 12.0, Delta);
+	const double Spin = (Anim() ? Anim()->GetBodySpin() : 0.0) + ShowcaseTurn;
 	const FQuat Tilt = FQuat(FVector::XAxisVector, -Lean.X) * FQuat(FVector::YAxisVector, Lean.Y);
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, StepOffset - GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - UMindHeroMovement::GetFloorGap()), FRotator(0.0, MeshYaw + Spin, 0.0).Quaternion() * Tilt);
 }
@@ -653,7 +709,7 @@ void AMindHero::UpdateWeapons(double Delta)
 	const bool bInHand = IsWeaponInHand();
 	const bool bStriking = bGhost || HeroMage->IsChanneling() || (Anim() && Anim()->IsAttacking());
 	// o foco do mago já brilha ao ser sacado
-	const double Idle = IsMage() && HeroCombat->IsWeaponOut() ? 0.35 : 0.10;
+	const double Idle = IsMage() && (bShowcase || HeroCombat->IsWeaponOut()) ? 0.35 : 0.10;
 	HandDissolve = MindMath::MoveToward(HandDissolve, bInHand ? 0.0 : 1.0, Delta / 0.13);
 	BackDissolve = MindMath::MoveToward(BackDissolve, bInHand ? 1.0 : 0.0, Delta / 0.20);
 	WeaponCharge = MindMath::Approach(WeaponCharge, bStriking ? 1.0 : Idle, IsMage() ? 9.0 : 10.0, Delta);
