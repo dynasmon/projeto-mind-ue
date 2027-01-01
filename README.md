@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar -Config Ship
 ```
 O jogo fica em `Builds\Shipping\Windows\ProjetoMindUE.exe`. A primeira abertura em cada computador demora cerca de um minuto, para preparar os efeitos para a placa de vídeo.
 
-O `CREDITOS.md` e a pasta `licencas` vão junto: quem distribuir o jogo tem de mantê-los.
+O `LICENSE`, o `CREDITOS.md` e a pasta `licencas` vão junto: quem distribuir o jogo tem de mantê-los.
 
 ## Testar e fotografar
 ```powershell
@@ -59,3 +59,8 @@ powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 montar
 
 ## Mudar a arte
 Os modelos em alta saem de scripts do Blender (`Scripts\blender\`), que partem dos originais e de objetos e texturas livres da Poly Haven. `Scripts\baixar_acervo.py` baixa o que está em `Dados\acervo.json` (2,4 GB), e o que o Blender gera fica em `C:\Dev\Acervo\feito`. As escolhas de cor, material e luz estão em `Scripts\receitas.py`. O `CLAUDE.md` explica a ordem.
+
+## Licenças
+O código e os recursos criados para este projeto (catedral, prédios, armas, armaduras dos inimigos, bonecos, efeitos, interface e composição musical) estão sob a licença [MIT](LICENSE).
+
+Os recursos de terceiros **não** são cobertos por ela: cada um mantém a licença listada em [CREDITOS.md](CREDITOS.md). Cabelos, sobretudo, botas e as gravações de bateria e guitarra são CC BY e exigem que a atribuição acompanhe o jogo. A Unreal Engine tem licença própria, da Epic Games.
