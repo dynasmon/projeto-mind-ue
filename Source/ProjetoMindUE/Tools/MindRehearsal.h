@@ -6,6 +6,7 @@
 
 class AMindHero;
 class FJsonObject;
+struct FMindFakePadWire;
 class FJsonValue;
 
 /**
@@ -31,6 +32,9 @@ class FJsonValue;
  *   {"t": 2, "ponteiro": [0.5, 0.5]}               põe o ponteiro neste ponto da tela, de 0 a 1, para os menus
  *   {"t": 2, "aponta": "Opções", "parte": 0.5}     põe o ponteiro nesta opção ou aba do menu aberto, a esta parte da largura; num controle deslizante, do trilho
  *   {"t": 2, "eixos": {"Gamepad_LeftY": 1}}        direcionais e gatilhos do controle; ficam assim até mudar
+ *   {"t": 2, "foco": false}                        outra janela passa para a frente; true, o jogo volta
+ *   {"t": 2, "controle": "DualSense"}              liga um controle de PlayStation de mentira, por cabo; "DualShock 4" é o outro, e "" o tira da tomada
+ *   {"t": 2, "mensagem": "01 80 80 80 80 00 00 00 28"}   o que este controle manda, byte a byte, como chegaria do Windows (ver MindPads); o resto é zero
  *   {"t": 2, "confere": {"tela": "pausa", "passo": [530, 550]}}   cobra o que deve valer agora, com um valor ou [mínimo, máximo]; os nomes estão em `Read`.
  *                                                  O que não bater vai para o registro como erro, e no fim ele diz quantas foram e quantas erradas
  *   {"t": 2, "estilo": 4.5}                        segura a classificação neste valor, de 0 a 7, com a música e a rosácea; menor que zero, solta
@@ -103,6 +107,8 @@ private:
 	bool bRecording = false;
 	/** O mouse, os direcionais e os gatilhos: quanto cada um manda por quadro. */
 	TMap<FKey, double> Axes;
+	/** O controle de mentira que está ligado. */
+	TSharedPtr<FMindFakePadWire> Wire;
 	double Clock = 0.0;
 	/** Quadros até a cena estar pronta: materiais compilados e luz assentada. */
 	int32 Wait = 0;

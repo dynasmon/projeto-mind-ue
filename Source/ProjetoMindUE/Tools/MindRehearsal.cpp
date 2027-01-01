@@ -26,6 +26,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
@@ -42,6 +43,7 @@
 #include "Player/MindHeroMovement.h"
 #include "Player/MindPlayerController.h"
 #include "ProjetoMindUE.h"
+#include "Tools/MindFakePad.h"
 #include "UI/MindHud.h"
 #include "UI/MindKeys.h"
 #include "UI/MindPainter.h"
@@ -262,6 +264,8 @@ TSharedPtr<FJsonValue> UMindRehearsal::Read(const FString& What) const
 		{ TEXT("parado"), [&] { return Say(World.IsPaused()); } },
 		{ TEXT("cursor"), [&] { return Say(Player.ShouldShowMouseCursor()); } },
 		{ TEXT("controle"), [&] { return Say(Player.IsPad()); } },
+		{ TEXT("tremor"), [&] { return Say(Wire && !Wire->Sent.IsEmpty() && Wire->Sent.Last() != MindPads::Shake(Wire->Model, false, 0.0, 0.0)); } },
+		{ TEXT("tremeu"), [&] { return Say(Wire && !Wire->Sent.IsEmpty()); } },
 		{ TEXT("abafada"), [&] { return Say(UMindMusic::Get(World).IsMuffled()); } },
 		{ TEXT("obedece"), [&] { return Say(Hero.bControlEnabled); } },
 		{ TEXT("vitrine"), [&] { return Say(Hero.IsShowcase()); } },
@@ -420,6 +424,33 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 		const FKey Key(*Step.GetStringField(TEXT("toca")));
 		MindRobot::Press(*GetWorld(), Key, IE_Pressed);
 		MindRobot::Press(*GetWorld(), Key, IE_Released);
+	}
+	if (Step.HasField(TEXT("foco")))
+	{
+		CastChecked<AMindPlayerController>(GetWorld()->GetFirstPlayerController())->WatchFocus();
+		FSlateApplication::Get().OnApplicationActivationChanged(Step.GetBoolField(TEXT("foco")));
+	}
+	if (Step.HasField(TEXT("controle")))
+	{
+		const FString Model = Step.GetStringField(TEXT("controle"));
+		if (Wire)
+		{
+			Wire->bAlive = false;
+		}
+		Wire.Reset();
+		if (!Model.IsEmpty() && FMindPads::Get())
+		{
+			Wire = MakeShared<FMindFakePadWire>();
+			Wire->Model = Model == TEXT("DualSense") ? EMindPad::DualSense : EMindPad::DualShock4;
+			FMindPads::Get()->Connect(MakeUnique<FMindFakePad>(Wire.ToSharedRef()));
+		}
+	}
+	if (Step.HasField(TEXT("mensagem")))
+	{
+		const FString Digits = Step.GetStringField(TEXT("mensagem")).Replace(TEXT(" "), TEXT(""));
+		TArray<uint8>& Report = Wire->Incoming.AddDefaulted_GetRef();
+		Report.SetNumZeroed(64);
+		HexToBytes(Digits, Report.GetData());
 	}
 	if (Step.HasField(TEXT("aponta")))
 	{
@@ -641,7 +672,9 @@ void UMindRehearsal::Tick(float DeltaTime)
 		UGameViewportClient& View = *GetWorld()->GetGameViewport();
 		for (const auto& [Axis, Amount] : Axes)
 		{
-			View.InputAxis(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, Amount, DeltaTime, 1, FPlatformTime::Cycles64()));
+			// como a janela da Unreal faz com um controle de verdade
+			const double Sent = Axis == EKeys::Gamepad_RightY ? -Amount : Amount;
+			View.InputAxis(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, Sent, DeltaTime, 1, FPlatformTime::Cycles64()));
 		}
 	}
 	else if (Bot)

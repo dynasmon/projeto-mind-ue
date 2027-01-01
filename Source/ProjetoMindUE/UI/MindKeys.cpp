@@ -4,6 +4,12 @@
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "Player/MindBindings.h"
+#include "Player/MindPads.h"
+
+namespace
+{
+	EMindPad Pad = EMindPad::None;
+}
 
 FString MindKeys::GetLabel(const FKey& Key)
 {
@@ -19,7 +25,15 @@ FString MindKeys::GetLabel(const FKey& Key)
 		{ EKeys::Gamepad_Special_Left, TEXT("BACK") }, { EKeys::Gamepad_Special_Right, TEXT("START") }, { EKeys::Gamepad_LeftThumbstick, TEXT("L3") }, { EKeys::Gamepad_RightThumbstick, TEXT("R3") },
 		{ EKeys::Gamepad_LeftShoulder, TEXT("LB") }, { EKeys::Gamepad_RightShoulder, TEXT("RB") }, { EKeys::Gamepad_LeftTrigger, TEXT("LT") }, { EKeys::Gamepad_RightTrigger, TEXT("RT") }, { EKeys::Gamepad_LeftTriggerAxis, TEXT("LT") }, { EKeys::Gamepad_RightTriggerAxis, TEXT("RT") },
 		{ EKeys::Gamepad_DPad_Up, TEXT("↑") }, { EKeys::Gamepad_DPad_Down, TEXT("↓") }, { EKeys::Gamepad_DPad_Left, TEXT("←") }, { EKeys::Gamepad_DPad_Right, TEXT("→") } };
-	const FString* Name = Names.Find(Key);
+	static const TMap<FKey, FString> Sony = {
+		{ EKeys::Gamepad_FaceButton_Bottom, TEXT("✕") }, { EKeys::Gamepad_FaceButton_Right, TEXT("○") }, { EKeys::Gamepad_FaceButton_Left, TEXT("□") }, { EKeys::Gamepad_FaceButton_Top, TEXT("△") }, { EKeys::Gamepad_Special_Right, TEXT("OPTIONS") },
+		{ EKeys::Gamepad_LeftShoulder, TEXT("L1") }, { EKeys::Gamepad_RightShoulder, TEXT("R1") }, { EKeys::Gamepad_LeftTrigger, TEXT("L2") }, { EKeys::Gamepad_RightTrigger, TEXT("R2") }, { EKeys::Gamepad_LeftTriggerAxis, TEXT("L2") }, { EKeys::Gamepad_RightTriggerAxis, TEXT("R2") } };
+	if (Pad != EMindPad::None && Key == EKeys::Gamepad_Special_Left)
+	{
+		return Pad == EMindPad::DualSense ? TEXT("CREATE") : TEXT("SHARE");
+	}
+	const FString* Name = Pad != EMindPad::None ? Sony.Find(Key) : nullptr;
+	Name = Name ? Name : Names.Find(Key);
 	return Name ? *Name : Key.IsValid() ? Key.GetDisplayName(false).ToString().ToUpper() : FString(TEXT("—"));
 }
 
@@ -28,6 +42,11 @@ FString MindKeys::GetLabel(FName Action, bool bPad)
 	const FName Name(TEXT("IA_") + Action.ToString());
 	const FEnhancedActionKeyMapping* Found = MindBindings::GetContext().GetMappings().FindByPredicate([&](const FEnhancedActionKeyMapping& Mapping) { return Mapping.Action && Mapping.Action->GetFName() == Name && Mapping.Key.IsGamepadKey() == bPad; });
 	return GetLabel(Found ? Found->Key : EKeys::Invalid);
+}
+
+void MindKeys::UsePad(EMindPad Model)
+{
+	Pad = Model;
 }
 
 TArray<FString> MindKeys::GetMoveLabels(bool bPad)

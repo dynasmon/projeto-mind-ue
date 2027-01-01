@@ -145,7 +145,7 @@ public:
 	void Oval(const FVector2D& Center, const FVector2D& Half, TConstArrayView<TPair<double, FLinearColor>> Stops, int32 Parts = 40);
 
 	// --- teclas ---
-	/** Largura da tecla com este nome. Botões do mouse e o direcional são desenhos de largura fixa. */
+	/** Largura da tecla com este nome. Botões do mouse, o direcional e os símbolos de PlayStation são desenhos de largura fixa. */
 	double GetKeyWidth(const FString& Name, double Size, double Least = 26.0) const;
 	void Key(const FString& Name, const FVector2D& At, const FVector2D& Size, double Letter, double Force = 1.0);
 
@@ -175,6 +175,8 @@ private:
 	void Quad(FBatch& Batch, const FVector2D& At, const FVector2D& Size, const FVector2D& From, const FVector2D& To, const FLinearColor& First, const FLinearColor& Second, bool bAcross = false) const;
 	void Mouse(const FVector2D& Center, double Tall, int32 Side, double Force);
 	void Pad(const FVector2D& Center, double Tall, const FString& Arrows, double Force);
+	/** Um botão redondo de PlayStation: ✕, ○, □ ou △. */
+	void Sign(const FVector2D& Center, double Tall, TCHAR Mark, double Force);
 
 	FMindArt& Art;
 	FSlateWindowElementList& Elements;

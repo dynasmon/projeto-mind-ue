@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
@@ -54,6 +55,7 @@ void UMindWeather::OnWorldBeginPlay(UWorld& World)
 void UMindWeather::FindLights()
 {
 	Flames.Reset();
+	Beams.Reset();
 	for (const ADirectionalLight* Light : TActorRange<ADirectionalLight>(GetWorld()))
 	{
 		// das luzes direcionais, só a lua ilumina a neblina
@@ -66,12 +68,16 @@ void UMindWeather::FindLights()
 	{
 		Sky = Light->GetLightComponent();
 	}
-	for (const AActor* Actor : TActorRange<AActor>(GetWorld()))
+	for (AActor* Actor : TActorRange<AActor>(GetWorld()))
 	{
 		ULightComponent* Light = Actor->ActorHasTag(TEXT("chama")) ? Actor->FindComponentByClass<ULightComponent>() : nullptr;
 		if (Light)
 		{
 			Flames.Add({ Light, Light->Intensity });
+		}
+		if (Actor->ActorHasTag(TEXT("feixe_falso")))
+		{
+			Beams.Add(Actor);
 		}
 		if (Actor->ActorHasTag(TEXT("Ambiente/Ceu")))
 		{
@@ -136,6 +142,23 @@ void UMindWeather::Flicker()
 	}
 }
 
+void UMindWeather::ShowBeams()
+{
+	static const IConsoleVariable* const LitFog = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VolumetricFog"));
+	const bool bWanted = LitFog->GetInt() == 0;
+	if (bWanted != bBeams)
+	{
+		bBeams = bWanted;
+		for (const TWeakObjectPtr<AActor>& Beam : Beams)
+		{
+			if (Beam.IsValid())
+			{
+				Beam->SetActorHiddenInGame(!bBeams);
+			}
+		}
+	}
+}
+
 void UMindWeather::MoveRain(double Delta)
 {
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
@@ -156,6 +179,7 @@ void UMindWeather::Tick(float DeltaTime)
 	Send(TEXT("SkyTime"), GetWorld()->GetTimeSeconds());
 	MoveRain(DeltaTime);
 	Flicker();
+	ShowBeams();
 
 	NextBolt -= bStorm ? DeltaTime : 0.0;
 	if (NextBolt <= 0.0)

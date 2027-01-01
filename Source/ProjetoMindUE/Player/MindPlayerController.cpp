@@ -15,6 +15,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "InputAction.h"
 #include "InputKeyEventArgs.h"
 #include "InputMappingContext.h"
@@ -22,8 +23,10 @@
 #include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
+#include "Player/MindPads.h"
 #include "Tools/MindBot.h"
 #include "UI/MindHud.h"
+#include "UI/MindKeys.h"
 #include "UI/MindPainter.h"
 
 namespace
@@ -72,8 +75,9 @@ void AMindPlayerController::BeginPlay()
 	// no editor a janela perde o foco a toda hora
 	if (FSlateApplication::IsInitialized() && !GetWorld()->IsPlayInEditor() && MindRobot::IsPerson())
 	{
-		Focus = FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(this, &AMindPlayerController::HandleFocus);
+		WatchFocus();
 	}
+	Devices = IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this, &AMindPlayerController::HandleDevice);
 }
 
 void AMindPlayerController::EndPlay(const EEndPlayReason::Type Reason)
@@ -82,12 +86,21 @@ void AMindPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		FSlateApplication::Get().OnApplicationActivationStateChanged().Remove(Focus);
 	}
+	IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().Remove(Devices);
 	Super::EndPlay(Reason);
 }
 
 AMindHud& AMindPlayerController::Hud() const
 {
 	return *CastChecked<AMindHud>(GetHUD());
+}
+
+void AMindPlayerController::WatchFocus()
+{
+	if (!Focus.IsValid())
+	{
+		Focus = FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(this, &AMindPlayerController::HandleFocus);
+	}
 }
 
 void AMindPlayerController::HandleFocus(bool bActive)
@@ -98,11 +111,37 @@ void AMindPlayerController::HandleFocus(bool bActive)
 	}
 }
 
+void AMindPlayerController::HandleDevice(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device)
+{
+	if (State == EInputDeviceConnectionState::Disconnected && bPad && Device == LastPad)
+	{
+		Hud().Pause();
+	}
+}
+
 bool AMindPlayerController::InputKey(const FInputKeyEventArgs& Event)
 {
+	if (Event.Key.IsGamepadKey() && !FSlateApplication::Get().IsActive())
+	{
+		// com outra janela na frente o controle é dela: para o jogo, ele está largado
+		LeftStick = FVector2D::ZeroVector;
+		FInputKeyEventArgs Idle = Event;
+		Idle.AmountDepressed = 0.0f;
+		return (Event.Event != IE_Axis && Event.Event != IE_Released) || Super::InputKey(Idle);
+	}
 	if (Event.Key.IsGamepadKey())
 	{
-		bPad = bPad || Event.Event != IE_Axis || FMath::Abs(Event.AmountDepressed) > 0.4f;
+		if (Event.Key == EKeys::Gamepad_LeftX || Event.Key == EKeys::Gamepad_LeftY)
+		{
+			(Event.Key == EKeys::Gamepad_LeftX ? LeftStick.X : LeftStick.Y) = Event.AmountDepressed;
+		}
+		const bool bMeant = Event.Event != IE_Axis || FMath::Abs(Event.AmountDepressed) > 0.4f;
+		bPad = bPad || bMeant;
+		if (bMeant && Event.InputDevice != LastPad)
+		{
+			LastPad = Event.InputDevice;
+			MindKeys::UsePad(MindPads::Identify(LastPad));
+		}
 	}
 	else
 	{
@@ -165,6 +204,7 @@ void AMindPlayerController::SetMenuMode(bool bOn)
 	SetShowMouseCursor(bOn && !bPad);
 	if (bOn)
 	{
+		bStickFree = false;
 		FInputModeGameAndUI Mode;
 		Mode.SetHideCursorDuringCapture(false);
 		SetInputMode(Mode);
@@ -185,16 +225,19 @@ void AMindPlayerController::Steer(FMindMenu& Menu, double Real)
 {
 	const auto Held = [this](std::initializer_list<FKey> Keys) { return Algo::AnyOf(Keys, [this](const FKey& Key) { return PlayerInput->IsPressed(Key) || PlayerInput->WasJustPressed(Key); }) ? 1 : 0; };
 	const auto Struck = [this](std::initializer_list<FKey> Keys) { return Algo::AnyOf(Keys, [this](const FKey& Key) { return PlayerInput->WasJustPressed(Key); }); };
-	const auto Push = [this](const FKey& Axis) { const double Lean = PlayerInput->GetKeyValue(Axis); return FMath::Abs(Lean) > StickPush ? FMath::RoundToInt32(FMath::Sign(Lean)) : 0; };
+	const auto Push = [](double Lean) { return FMath::Abs(Lean) > StickPush ? FMath::RoundToInt32(FMath::Sign(Lean)) : 0; };
 	SetShowMouseCursor(!bPad);
 	if (Menu.IsListening())
 	{
 		MenuWay = FIntPoint::ZeroValue;
 		return;
 	}
+	FIntPoint Tilt(Push(LeftStick.X), -Push(LeftStick.Y));
+	bStickFree = bStickFree || Tilt == FIntPoint::ZeroValue;
+	Tilt = bStickFree ? Tilt : FIntPoint::ZeroValue;
 	const FIntPoint Way(
-		FMath::Clamp(Held({ EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right }) - Held({ EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left }) + Push(EKeys::Gamepad_LeftX), -1, 1),
-		FMath::Clamp(Held({ EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down }) - Held({ EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up }) - Push(EKeys::Gamepad_LeftY), -1, 1));
+		FMath::Clamp(Held({ EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right }) - Held({ EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left }) + Tilt.X, -1, 1),
+		FMath::Clamp(Held({ EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down }) - Held({ EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up }) + Tilt.Y, -1, 1));
 	MenuRepeat -= Real;
 	if (Way != MenuWay || (Way != FIntPoint::ZeroValue && MenuRepeat <= 0.0))
 	{
@@ -316,7 +359,8 @@ void AMindPlayerController::Look(AMindHero& Hero, double Real)
 	const FMindCameraRules& Rules = MindData::Rules().Camera;
 	const FMindSettingsDefaults& Options = MindOptions::Get();
 	const FVector2D Mouse(Input->GetRawKeyValue(EKeys::MouseX), Input->GetRawKeyValue(EKeys::MouseY));
-	FVector2D Stick = Input->GetActionValue(Actions[TEXT("Look")]).Get<FVector2D>();
+	// a Unreal entrega a vertical do direcional direito ao contrário (FSceneViewport::OnAnalogValueChanged)
+	FVector2D Stick = Input->GetActionValue(Actions[TEXT("Look")]).Get<FVector2D>() * FVector2D(1.0, -1.0);
 	Stick *= Stick.Size();
 	const FVector2D Turn = (Mouse * Rules.MouseSens + Stick * Rules.StickSpeed * Real) * Options.InputSensitivity;
 	Hero.View.Yaw = FRotator::NormalizeAxis(Hero.View.Yaw + Turn.X);

@@ -44,6 +44,9 @@ namespace
 		return Brush;
 	}
 
+	/** Os quatro botões de PlayStation, que viram desenho. */
+	bool IsSign(const FString& Name) { return Name.Len() == 1 && FCString::Strchr(TEXT("✕○□△"), Name[0]) != nullptr; }
+
 	FSlateFontMeasure& Ruler()
 	{
 		return *FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
@@ -520,7 +523,7 @@ void FMindPainter::Shade(const FVector2D& At, const FVector2D& Size, double Forc
 double FMindPainter::GetKeyWidth(const FString& Name, double Size, double Least) const
 {
 	const FMindUiKitRules& Kit = MindData::Rules().UiKit;
-	return Kit.Mouse.Contains(FName(Name)) || Kit.Pad.Contains(Name.Left(1)) ? Least : FMath::Max(Least, Measure(Name, EMindFont::Bold, Size) + 16.0);
+	return Kit.Mouse.Contains(FName(Name)) || Kit.Pad.Contains(Name.Left(1)) || IsSign(Name) ? Least : FMath::Max(Least, Measure(Name, EMindFont::Bold, Size) + 16.0);
 }
 
 void FMindPainter::Key(const FString& Name, const FVector2D& At, const FVector2D& Size, double Letter, double Force)
@@ -535,6 +538,11 @@ void FMindPainter::Key(const FString& Name, const FVector2D& At, const FVector2D
 	if (Kit.Pad.Contains(Name.Left(1)))
 	{
 		Pad(Center, Size.Y * 0.92, Name, Force);
+		return;
+	}
+	if (IsSign(Name))
+	{
+		Sign(Center, Size.Y * 0.92, Name[0], Force);
 		return;
 	}
 	Fill(At + 1.5, Size - 3.0, MindEffects::Color(0.075, 0.055, 0.060, 0.92 * Force), MindEffects::Color(0.030, 0.022, 0.026, 0.92 * Force));
@@ -576,6 +584,44 @@ void FMindPainter::Mouse(const FVector2D& Center, double Tall, int32 Side, doubl
 	if (Side == 0)
 	{
 		Line({ Center.X, Top + Tall * 0.12 }, { Center.X, Middle - Tall * 0.08 }, Hot, Tall * 0.16);
+	}
+}
+
+void FMindPainter::Sign(const FVector2D& Center, double Tall, TCHAR Mark, double Force)
+{
+	const FMindUiKitRules& Kit = MindData::Rules().UiKit;
+	const FLinearColor Dark = MindEffects::Color(0.055, 0.040, 0.045, 0.85 * Force);
+	const FLinearColor Ink = Kit.Ivory.CopyWithNewOpacity(0.9f * Force);
+	const FLinearColor Hot = Kit.CrimsonHot.CopyWithNewOpacity(Force);
+	const double Reach = Tall * 0.21;
+	const double Thick = Tall * 0.10;
+	const auto Ring = [&](double Radius, const FLinearColor& Color, double Width)
+	{
+		TArray<FVector2D, TInlineAllocator<40>> Path;
+		for (int32 I = 0; I <= 32; ++I)
+		{
+			const double Angle = UE_DOUBLE_TWO_PI * I / 32;
+			Path.Add(Center + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius);
+		}
+		Line(Path, [&](double) { return Color; }, Width);
+	};
+	Oval(Center, FVector2D(Tall * 0.5), { { 0.0, Dark }, { 1.0, Dark } });
+	Ring(Tall * 0.5, Ink, 1.5);
+	const auto Corner = [&](double X, double Y) { return Center + FVector2D(X, Y) * Reach; };
+	switch (Mark)
+	{
+	case TEXT('✕'):
+		Line(Corner(-1.0, -1.0), Corner(1.0, 1.0), Hot, Thick);
+		Line(Corner(1.0, -1.0), Corner(-1.0, 1.0), Hot, Thick);
+		break;
+	case TEXT('□'):
+		Line({ Corner(0.0, -1.0), Corner(1.0, -1.0), Corner(1.0, 1.0), Corner(-1.0, 1.0), Corner(-1.0, -1.0), Corner(0.0, -1.0) }, [&](double) { return Hot; }, Thick);
+		break;
+	case TEXT('△'):
+		Line({ Corner(0.0, 0.85), Corner(-1.1, 0.85), Corner(0.0, -1.1), Corner(1.1, 0.85), Corner(0.0, 0.85) }, [&](double) { return Hot; }, Thick);
+		break;
+	default:
+		Ring(Reach * 1.1, Hot, Thick);
 	}
 }
 

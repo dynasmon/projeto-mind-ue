@@ -54,6 +54,8 @@ private:
 
 	void MoveRain(double Delta);
 	void Flicker();
+	/** Sem a neblina que recebe luz, nas duas qualidades mais baixas, os postes ganham o feixe falso do original. */
+	void ShowBeams();
 	/** O relâmpago clareia a praça e a Missa do Eclipse a apaga. */
 	void ShowSky();
 	void Send(FName Name, double Value);
@@ -71,6 +73,8 @@ private:
 
 	FLamp Moon;
 	TArray<FLamp> Flames;
+	TArray<TWeakObjectPtr<AActor>> Beams;
+	bool bBeams = false;
 	/** Caminho que a chuva já fez, em cm. */
 	FVector Drift = FVector::ZeroVector;
 	double Bolt = 0.0;

@@ -171,7 +171,7 @@ void FMindMenuView::DrawTabs(FMindPainter& Painter, const FVector2D& At) const
 		}
 		X += Wide + 46.0;
 	}
-	for (const TCHAR* Key : { bPad ? TEXT("LB") : TEXT("Q"), bPad ? TEXT("RB") : TEXT("E") })
+	for (const FString& Key : { MindKeys::GetLabel(bPad ? EKeys::Gamepad_LeftShoulder : EKeys::Q), MindKeys::GetLabel(bPad ? EKeys::Gamepad_RightShoulder : EKeys::E) })
 	{
 		const double Wide = Painter.GetKeyWidth(Key, 17.0, 26.0);
 		Painter.Key(Key, { X, At.Y + 23.0 }, { Wide, 26.0 }, 17.0, 0.7);

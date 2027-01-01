@@ -38,6 +38,9 @@ public:
 	void RunInPause(bool bOn) { bShouldPerformFullTickWhenPaused = bOn; }
 	bool RunsInPause() const { return bShouldPerformFullTickWhenPaused; }
 
+	/** Passa a pausar a partida quando outra janela vem para a frente. Com um robô jogando, só se o roteiro pedir. */
+	void WatchFocus();
+
 	/** Treme o controle, se for ele que está em uso e a opção deixar. Os motores vão de 0 a 1: o fraco é o agudo, o forte o grave. */
 	void Rumble(double Weak, double Strong, double Seconds);
 
@@ -48,15 +51,22 @@ private:
 	void SteerSpin(const FVector2D& Moved, double Real);
 	/** Perder o foco pausa a partida: o mouse não fica preso e ninguém apanha sem ver. */
 	void HandleFocus(bool bActive);
+	/** O controle em uso saiu da tomada ou ficou sem bateria: a partida também espera. */
+	void HandleDevice(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device);
 	AMindHud& Hud() const;
 
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UInputAction>> Actions;
 
 	bool bPad = false;
+	FInputDeviceId LastPad = INPUTDEVICEID_NONE;
 	/** A direção que as telas estão recebendo, e o tempo até ela se repetir. */
 	FIntPoint MenuWay = FIntPoint::ZeroValue;
 	double MenuRepeat = 0.0;
+	/** O direcional esquerdo, como o controle o mandou por último: abrir uma tela esquece as teclas apertadas, mas ele continua inclinado. */
+	FVector2D LeftStick = FVector2D::ZeroVector;
+	/** Quem abre uma tela andando só mexe na marca depois de largar o direcional. */
+	bool bStickFree = true;
 	/** Parado, o mouse não tira a marca de onde as setas a puseram. Em pixels. */
 	FVector2D MouseAt = FVector2D::ZeroVector;
 	/** O botão prendeu o herói do arsenal, e não uma opção. */
@@ -65,4 +75,5 @@ private:
 	/** Graus por segundo que restam depois de soltar. */
 	double SpinSpeed = 0.0;
 	FDelegateHandle Focus;
+	FDelegateHandle Devices;
 };

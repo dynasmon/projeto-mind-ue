@@ -133,8 +133,8 @@ switch ($Acao) {
 		Update-Modulo
 		$errados = @()
 		foreach ($r in $roteiros) {
-			# o mouse aponta para o que está desenhado; o teclado e o controle não precisam da placa de vídeo
-			$video = @(if (-not (Select-String -Quiet -SimpleMatch '"aponta"' $r.FullName)) { '-nullrhi' })
+			# o mouse aponta para o que está desenhado, e a Unreal só ouve um controle por uma janela com tamanho; os outros não precisam da placa de vídeo
+			$video = @(if (-not (Select-String -Quiet '"(aponta|mensagem)"' $r.FullName)) { '-nullrhi' })
 			$linhas = @(Invoke-Editor (@('/Game/Mind/Maps/L_Praca', '-game', '-DisablePython', '-RenderOffscreen', '-ResX=1280', '-ResY=720', '-UseFixedTimeStep', '-FPS=60', '-ExecCmds=t.MaxFPS 0', "-MindEnsaio=$($r.FullName)") + $video))
 			$linhas -match 'Ensaio:' | ForEach-Object { "$($r.BaseName): $($_ -replace '^.*Ensaio: ', '')" }
 			if (-not ($linhas -match ' 0 erradas')) { $errados += $r.BaseName }
