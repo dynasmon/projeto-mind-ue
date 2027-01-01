@@ -163,7 +163,7 @@ Antes de anotar um desempenho, conferir numa foto se a tela diz `imagem 100%` (`
 
 **Um quadro lento que se repete em toda rodada tem nome:** gravar o perfil no pacote `Development` com `-trace=cpu,frame -tracefile=<arquivo.utrace> -statnamedevents` e tirar a lista com `UnrealInsights.exe -OpenTraceFile=<arquivo> -NoUI -AutoQuit -ExecOnAnalysisCompleteCmd=@=<arquivo de comandos>`, com `TimingInsights.ExportTimingEvents <saida.csv> -threads=GameThread` dentro dele.
 
-Outro programa que use a placa de vídeo dobra o tempo de alguns quadros. Medir duas vezes e olhar se os lentos aparecem também antes de começar a luta.
+Outro programa que use a placa de vídeo dobra o tempo de alguns quadros. Abrir o editor ao mesmo tempo também atrapalha, mesmo com `-nullrhi`: três de uma vez deram quadros de 100 a 245 ms, que sozinho o jogo não tem. Medir duas vezes e olhar se os lentos aparecem também antes de começar a luta.
 
 A média de quadros por segundo sai certa sem janela (`-RenderOffscreen`), mas o pior quadro não: sem a fila da tela o processador corre à frente da placa e trava em seguida, com quadros de 200 ms que ninguém veria. Ritmo e engasgos se medem com a janela de verdade.
 
