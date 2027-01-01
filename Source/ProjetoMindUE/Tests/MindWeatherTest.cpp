@@ -9,8 +9,11 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/ScopeExit.h"
 #include "World/MindWeather.h"
 
 namespace
@@ -123,6 +126,40 @@ bool FMindWeatherTest::RunTest(const FString&)
 		Arena.Near(Drop.B, Arena.World().GetTimeSeconds(), 0.001, TEXT("a onda nasce agora"));
 	}
 	Arena.Check(Places.Num() == 8 && !Places.Contains(0) && !Places.Contains(2) && Places.Contains(3) && Places.Contains(10), TEXT("ficam as oito ondas mais novas"));
+	return true;
+}
+
+/** Na Baixa os lampiões perdem a sombra e as luzes de detalhe se apagam; a lua e a rosácea não mudam. Tudo volta quando a qualidade sobe. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindLevelsTest, "ProjetoMind.Clima.NiveisDeQualidade", MindGameTestFlags)
+bool FMindLevelsTest::RunTest(const FString&)
+{
+	IConsoleVariable* Detail = IConsoleManager::Get().FindConsoleVariable(TEXT("mind.LightDetail"));
+	ON_SCOPE_EXIT { Detail->Unset(ECVF_SetByCode); };
+	FMindArena Arena(*this, 60.0);
+	const auto Make = [&](const TCHAR* Tag)
+	{
+		APointLight* Light = Arena.World().SpawnActor<APointLight>();
+		Light->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+		Light->Tags.Add(Tag);
+		return Light->GetLightComponent();
+	};
+	const ULightComponent* Lamp = Make(TEXT("luz_sombra"));
+	const ULightComponent* Torch = Make(TEXT("chama"));
+	const ULightComponent* Alley = Make(TEXT("luz_detalhe"));
+	const ULightComponent* Rose = Make(TEXT("rosacea"));
+	Arena.World().GetSubsystem<UMindWeather>()->FindLights();
+
+	for (const int32 Level : { 3, 0, 1, 0, 2 })
+	{
+		const FString Name = FString::Printf(TEXT("nível %d"), Level);
+		int32 Value = -1;
+		Arena.Check(GConfig->GetInt(*FString::Printf(TEXT("ShadowQuality@%d"), Level), TEXT("mind.LightDetail"), Value, GScalabilityIni), TEXT("todo nível diz o que quer"), Name);
+		Detail->Set(Value, ECVF_SetByCode);
+		Arena.Step();
+		Arena.Check(Lamp->CastShadows == (Level > 0) && Torch->CastShadows == (Level > 0), TEXT("sombra dos lampiões e dos braseiros"), Name);
+		Arena.Check(Alley->GetVisibleFlag() == (Level > 0), TEXT("luzes de detalhe"), Name);
+		Arena.Check(Rose->CastShadows && Rose->GetVisibleFlag() && Lamp->GetVisibleFlag(), TEXT("as outras não mudam"), Name);
+	}
 	return true;
 }
 

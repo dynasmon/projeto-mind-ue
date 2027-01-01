@@ -30,6 +30,16 @@ namespace
 	constexpr double FirstBolt = 9.0;
 	/** Parâmetro de M_Sky que multiplica só o céu visto, e não a luz que vem dele. */
 	const FName DomeName = TEXT("ThroughFog");
+
+	TAutoConsoleVariable<int32> LightDetail(TEXT("mind.LightDetail"), 1, TEXT("1: lampiões e braseiros fazem sombra, e as luzes dos becos e do campanário ficam acesas."), ECVF_Scalability);
+
+	/** Verdadeiro só quando o valor muda. */
+	bool Update(bool& bNow, bool bWanted)
+	{
+		const bool bChanged = bNow != bWanted;
+		bNow = bWanted;
+		return bChanged;
+	}
 }
 
 FVector UMindWeather::GetWind(const UWorld* World, const FVector& At)
@@ -56,6 +66,10 @@ void UMindWeather::FindLights()
 {
 	Flames.Reset();
 	Beams.Reset();
+	Shading.Reset();
+	Details.Reset();
+	bBeams = false;
+	bLightDetail = true;
 	for (const ADirectionalLight* Light : TActorRange<ADirectionalLight>(GetWorld()))
 	{
 		// das luzes direcionais, só a lua ilumina a neblina
@@ -70,10 +84,19 @@ void UMindWeather::FindLights()
 	}
 	for (AActor* Actor : TActorRange<AActor>(GetWorld()))
 	{
-		ULightComponent* Light = Actor->ActorHasTag(TEXT("chama")) ? Actor->FindComponentByClass<ULightComponent>() : nullptr;
-		if (Light)
+		ULightComponent* Light = Actor->FindComponentByClass<ULightComponent>();
+		const bool bFlame = Light && Actor->ActorHasTag(TEXT("chama"));
+		if (bFlame)
 		{
 			Flames.Add({ Light, Light->Intensity });
+		}
+		if (bFlame || (Light && Actor->ActorHasTag(TEXT("luz_sombra"))))
+		{
+			Shading.Add(Light);
+		}
+		if (Light && Actor->ActorHasTag(TEXT("luz_detalhe")))
+		{
+			Details.Add(Light);
 		}
 		if (Actor->ActorHasTag(TEXT("feixe_falso")))
 		{
@@ -142,18 +165,33 @@ void UMindWeather::Flicker()
 	}
 }
 
-void UMindWeather::ShowBeams()
+void UMindWeather::FollowQuality()
 {
 	static const IConsoleVariable* const LitFog = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VolumetricFog"));
-	const bool bWanted = LitFog->GetInt() == 0;
-	if (bWanted != bBeams)
+	if (Update(bBeams, LitFog->GetInt() == 0))
 	{
-		bBeams = bWanted;
 		for (const TWeakObjectPtr<AActor>& Beam : Beams)
 		{
 			if (Beam.IsValid())
 			{
 				Beam->SetActorHiddenInGame(!bBeams);
+			}
+		}
+	}
+	if (Update(bLightDetail, LightDetail.GetValueOnGameThread() != 0))
+	{
+		for (const TWeakObjectPtr<ULightComponent>& Light : Shading)
+		{
+			if (Light.IsValid())
+			{
+				Light->SetCastShadows(bLightDetail);
+			}
+		}
+		for (const TWeakObjectPtr<ULightComponent>& Light : Details)
+		{
+			if (Light.IsValid())
+			{
+				Light->SetVisibility(bLightDetail);
 			}
 		}
 	}
@@ -179,7 +217,7 @@ void UMindWeather::Tick(float DeltaTime)
 	Send(TEXT("SkyTime"), GetWorld()->GetTimeSeconds());
 	MoveRain(DeltaTime);
 	Flicker();
-	ShowBeams();
+	FollowQuality();
 
 	NextBolt -= bStorm ? DeltaTime : 0.0;
 	if (NextBolt <= 0.0)

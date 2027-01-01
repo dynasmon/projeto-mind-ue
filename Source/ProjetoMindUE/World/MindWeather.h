@@ -54,8 +54,11 @@ private:
 
 	void MoveRain(double Delta);
 	void Flicker();
-	/** Sem a neblina que recebe luz, nas duas qualidades mais baixas, os postes ganham o feixe falso do original. */
-	void ShowBeams();
+	/**
+	 * O que muda na praça com o nível de qualidade (Config/DefaultScalability.ini). Sem a neblina que recebe luz, os postes ganham o feixe
+	 * falso do original; na Baixa, os lampiões perdem a sombra e as luzes de detalhe se apagam.
+	 */
+	void FollowQuality();
 	/** O relâmpago clareia a praça e a Missa do Eclipse a apaga. */
 	void ShowSky();
 	void Send(FName Name, double Value);
@@ -74,7 +77,11 @@ private:
 	FLamp Moon;
 	TArray<FLamp> Flames;
 	TArray<TWeakObjectPtr<AActor>> Beams;
+	/** Lampiões e braseiros, e as luzes dos becos e do campanário. */
+	TArray<TWeakObjectPtr<ULightComponent>> Shading;
+	TArray<TWeakObjectPtr<ULightComponent>> Details;
 	bool bBeams = false;
+	bool bLightDetail = true;
 	/** Caminho que a chuva já fez, em cm. */
 	FVector Drift = FVector::ZeroVector;
 	double Bolt = 0.0;

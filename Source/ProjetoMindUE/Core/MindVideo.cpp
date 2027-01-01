@@ -13,6 +13,7 @@
 #include "ProjetoMindUE.h"
 #include "RHIGlobals.h"
 #include "RHIStats.h"
+#include "SceneUtils.h"
 
 namespace
 {
@@ -24,15 +25,18 @@ namespace
 	/** Medida da placa: quadros para a imagem assentar e quadros na conta. */
 	constexpr int32 RestFrames = 45;
 	constexpr int32 CountFrames = 30;
-	/** Tempo da praça vazia, em ms, acima do qual a qualidade desce um nível. Com a resolução dinâmica ainda há para onde encolher. */
-	constexpr double FixedLimit = 13.0;
-	constexpr double DynamicLimit = 20.0;
+	/**
+	 * Tempo da primeira tela, em ms, acima do qual a qualidade desce um nível. A luta mais cheia pesa 1,25 vez isto, e 1,33 nos piores
+	 * quadros: tem de caber em 16,7 ms. Com a resolução dinâmica, cabe com a imagem 3D a 85% do tamanho.
+	 */
+	constexpr double FixedLimit = 12.5;
+	constexpr double DynamicLimit = 15.0;
 
 	bool IsOurs() { return FPlatformProperties::RequiresCookedData() && UGameUserSettings::GetGameUserSettings(); }
 
 	void SetVariable(const TCHAR* Name, double Value)
 	{
-		IConsoleManager::Get().FindConsoleVariable(Name)->Set(static_cast<float>(Value), ECVF_SetByGameSetting);
+		IConsoleManager::Get().FindConsoleVariable(Name)->Set(static_cast<float>(Value), ECVF_SetByProjectSetting);
 	}
 
 	void LimitDynamicResolution(const UGameUserSettings& Settings)
@@ -136,6 +140,8 @@ void MindVideo::Apply()
 		Settings.ApplyResolutionSettings(false);
 	}
 	Settings.SetOverallScalabilityLevel(GetLevel());
+	// na Baixa, o antisserrilhado mais leve, que a Unreal não deixa pôr na tabela de níveis: 0,6 ms a menos numa RTX 5060, e o dobro ou o triplo numa placa de entrada
+	SetVariable(TEXT("r.AntiAliasingMethod"), GetLevel() == 0 ? AAM_TemporalAA : AAM_TSR);
 	Settings.ScalabilityQuality.ResolutionQuality = GetLargestScale(Options.VideoRenderScale, Options.VideoQuality, GetLevel(), CountPixels()) * Percent;
 	Settings.SetVSyncEnabled(Options.bVideoVsync);
 	Settings.SetFrameRateLimit(Options.VideoFpsLimit);
