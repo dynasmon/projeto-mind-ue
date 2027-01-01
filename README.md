@@ -17,6 +17,10 @@ Precisa de Windows 10 ou 11 de 64 bits e de placa de vídeo com DirectX 12 (Shad
 |:-:|:-:|:-:|
 | ![Praça da catedral à noite, sob chuva](docs/praca.jpg) | ![Três goblins à frente de três orks](docs/inimigos.jpg) | ![A Missa do Eclipse sobre a horda](docs/eclipse.jpg) |
 
+| O menu | Os portões | O arsenal |
+|:-:|:-:|:-:|
+| ![Menu principal, com o Guerreiro diante da catedral](docs/menu.jpg) | ![Os quatro portões, com o recorde de Penitência](docs/portoes.jpg) | ![Arsenal do Mago, com o Cajado do Eclipse escolhido](docs/arsenal.jpg) |
+
 ## Para abrir o projeto
 - Unreal Engine 5.8.4, pelo Epic Games Launcher, com "Engine Source" e "Templates and Feature Packs"
 - Visual Studio 2026 com desenvolvimento de jogos em C++
