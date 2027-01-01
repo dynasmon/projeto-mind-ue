@@ -24,3 +24,5 @@
 
 # As fotos da página do projeto ficam no git comum: no LFS, cada visita gastaria a cota de tráfego
 docs/*.jpg -filter -diff -merge -text
+# a lista de shaders (mind.ps1 gravar) é pequena e não é texto
+*.spc binary

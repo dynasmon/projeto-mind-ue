@@ -13,10 +13,10 @@
 #include "GameFramework/PlayerController.h"
 #include "Horde/MindHorde.h"
 #include "Misc/App.h"
-#include "PipelineStateCache.h"
 #include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
 #include "ProjetoMindUE.h"
+#include "ShaderPipelineCache.h"
 
 namespace
 {
@@ -105,7 +105,7 @@ void UMindLoading::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	const double Real = FApp::GetDeltaTime();
-	const int32 Pending = PipelineStateCache::NumActivePrecacheRequests();
+	const int32 Pending = FShaderPipelineCache::NumPrecompilesRemaining();
 	Clock += Real;
 	++Frames;
 	Quiet = Pending > 0 ? 0 : Quiet + 1;
