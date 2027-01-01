@@ -3,13 +3,13 @@
 Reconstrução em Unreal do jogo feito em Godot (v1.2.0). Conversas, comentários, textos do jogo e documentação em português do Brasil.
 
 ## Estado
-Fases 0 a 5 fechadas e aprovadas pelo usuário. Fase 6 (arte definitiva) **pronta em 31/12/2026**, à espera de o usuário jogar e aprovar: ver `FASE6.md`. Depois vem a Fase 7: interface, música, opções e treino. Ela só começa com o pedido do usuário.
+Fases 0 a 6 fechadas e aprovadas pelo usuário. Fase 7 (interface, música, opções e treino) **pronta em 01/01/2027**, à espera de o usuário jogar e aprovar: ver `FASE7.md`. Depois vem a Fase 8: desempenho e entrega. Ela só começa com o pedido do usuário.
 
 ## Onde está cada coisa
 O plano e os relatórios ficam na pasta de trabalho do autor (`Project-Mind`), fora deste repositório:
 - **Plano e regras do jogo:** `ProjetoMind-Migracao\MIGRACAO.md`. Cada fase só termina com o critério dela cumprido e mostrado ao usuário.
 - **Bugs medidos e melhorias:** `migracao-ue\CORRECOES.md`. Ao portar uma função, portar a versão corrigida, que está em `correcoes-godot.patch`.
-- **Relatório de cada fase, com medidas e fotos lado a lado:** `migracao-ue\FASE2.md` a `FASE6.md`.
+- **Relatório de cada fase, com medidas e fotos lado a lado:** `migracao-ue\FASE2.md` a `FASE7.md`.
 - `ProjetoMind-Migracao\` é referência, somente leitura.
 
 Em caso de conflito, vale nesta ordem: o código em `godot/scripts/` já com o patch, os números em `dados/*.json`, o `MIGRACAO.md`.
@@ -26,6 +26,7 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 | `equilibrar` | O robô joga as hordas na praça, sem placa de vídeo, e dá tempo, dano e nota. `-Robo "sword_1m,sword_2m:0,1:2:0.6"` são armas (`sword_1m`, `sword_2m`, `sword_heavy`, `staff`, `ring`, `glove`), dificuldades, partidas e reflexo |
 | `acaso` | O robô aleatório procura falhas. `-Robo "7:120"` são a semente e os segundos |
 | `cercar` | Procura lugares da praça em que um inimigo não alcança o herói parado. `-Robo "ork_bruto:0/6"` é a classe e a parte do trabalho |
+| `conferir` | Joga os roteiros de `Dados\ensaios` com teclado, mouse e controle como se fossem de verdade, e cobra o que tem de estar na tela a cada passo. `-Roteiro telas` joga um só |
 | `fotografar` | Grava em `Saved\Fotos` a praça vista de cada ponto de `Dados\vistas.json`. `-Vista menu` tira uma só |
 | `empacotar` | Deixa em `Builds\<Config>\Windows` o jogo que abre sem o editor. `-Config Shipping` faz a versão final |
 | `abrir` | Abre o editor com o servidor MCP em `http://127.0.0.1:8000/mcp` |
@@ -56,7 +57,7 @@ Todos são `powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 <ação>`:
 - `praca_ajustes.json` é o que a praça tem **de propósito** diferente do original: peças a mais, muros virados, cerca, degraus. Os testes o conhecem; corrigir um defeito da praça é mudar este arquivo e rodar `montar`.
 - Na guia e na escadaria se anda numa rampa invisível (perfil `PracaRampa`). Os corpos caídos e os pés do herói ficam nos degraus que se veem (`PracaDegrau`, canal `Steps`).
 - Há duas malhas de navegação: `Mind`, de quem tem o corpo estreito, e `Ork`. Mudou colisão, caminho ou peça da praça: rodar `cercar` com as seis classes.
-- O visual de referência é o original em Alta e Ultra. As fotos de `godot/docs/` são de Média ou Baixa, sem a neblina que recebe luz. Os feixes falsos dos postes (etiqueta `feixe_falso`) só aparecem nesses dois níveis: ligar quando houver níveis de qualidade.
+- O visual de referência é o original em Alta e Ultra. As fotos de `godot/docs/` são de Média ou Baixa, sem a neblina que recebe luz. Os feixes falsos dos postes (etiqueta `feixe_falso`) só aparecem nesses dois níveis: `UMindWeather` os liga quando a neblina que recebe luz está desligada.
 
 ## Arte definitiva
 A arte em alta é uma **camada por cima** dos dados do original, que continuam intactos:
@@ -75,14 +76,33 @@ A arte em alta é uma **camada por cima** dos dados do original, que continuam i
 ## Abertura e vídeo
 - `Core/MindLoading.h` cobre a tela até os shaders ficarem prontos e mostra uma vez cada efeito e inimigo. **Efeito novo entra em `UMindFx::WarmUp`** e inimigo novo no desfile da tela de carregamento (`UMindHorde::Parade`); senão, o primeiro uso engasga. Os menus também passam por lá uma vez.
 - `Core/MindVideo.h` aplica as opções de vídeo de `settings.gd`. Sem ele, fora do editor a Unreal escolhe sozinha a resolução da imagem 3D (73% em 1080p).
-- As opções ficam em `Saved\Config\Windows\GameUserSettings.ini`: ao lado do jogo em `Development` e em `%LOCALAPPDATA%\ProjetoMindUE` em `Shipping`. Apagar a pasta `Saved` refaz a primeira abertura.
+- As escolhas do jogador ficam em `Saved\Opcoes.ini`, uma por linha: opções, teclas trocadas, classe, arma, aparência e recordes (`Core/MindOptions.h`). A pasta `Saved` fica ao lado do jogo em `Development` e em `%LOCALAPPDATA%\ProjetoMindUE` em `Shipping`; apagá-la refaz a primeira abertura. O `GameUserSettings.ini` é da Unreal: só guarda a janela e os níveis para a abertura seguinte.
+- **Testes, ensaios e robôs nunca leem nem mudam o arquivo do jogador.** Opção nova: campo em `FMindSettingsDefaults`, alcance em `MindOptions.cpp` e linha em `UI/MindSheets.cpp`. O teste `ProjetoMind.Opcoes.Linhas` reprova a opção que não tem linha e a linha que não muda nada.
+- **Os níveis de qualidade só valem no jogo empacotado**; no editor os quatro dão a mesma imagem. A automática mede a placa de vídeo uma vez, atrás da tela de carregamento, e só repete se a placa mudar.
 
 ## Interface
-- É desenhada em Slate, à mão: `UI/MindPainter.h` tem as formas e as letras, e as telas ficam em `MindDeck` (luta), `MindOverlay` (nomes, barras e números sobre a cena), `MindMenuView` (menus) e `MindHud` (quem abre e fecha).
+- É desenhada em Slate, à mão: `UI/MindPainter.h` tem as formas e as letras, e as telas ficam em `MindDeck` (luta), `MindLessonBoard` (lições), `MindOverlay` (nomes, barras e números sobre a cena), `MindMenuView` e `MindSheetView` (menus, opções e arsenal) e `MindHud` (quem abre e fecha).
+- `MindMenu` é só a lógica: que itens há, qual está marcado e o que cada tecla faz. `MindSheets` lista as opções e `MindArsenal`, as armas e a aparência. Testa-se sem desenhar nada.
+- **Abrir uma tela esquece as teclas apertadas, mas o direcional do controle continua inclinado:** ele só mexe na marca depois de largado (`bStickFree`). Sem isso, pausar andando marcava "Sair do jogo".
 - A página tem no mínimo 1920 × 1080 unidades e cresce para o lado ou para baixo conforme a tela: nunca prender uma medida em 1920 ou em 1080.
 - As cores de `MindInk.h` e `MindEffects::Color` são lineares. As do original são sRGB: converter ao portar.
 - As letras são de peso fixo, geradas por `Scripts/mind_fontes.py` a partir das duas fontes variáveis: o motor não muda o peso delas.
+- **Texto que cresce ou encolhe:** mudar a escala do lugar (`FMindPainter::FAt`), e não o tamanho da letra. Cada tamanho novo gera letras novas no álbum do motor. De fábrica ele só tem uma página e, quando ela enche, é apagado e refeito num quadro de 27 ms; `Slate.MaxFontAtlasPagesBeforeFlush` o deixa crescer, e todo ensaio acusa erro se ele for apagado.
 - O menu pode mudar entre a lógica e o desenho do mesmo quadro: quem desenha não guarda índice de item do quadro anterior.
+
+## Controles
+- `Player/MindBindings` troca as teclas do jogador por cima do `IMC_Mind`, que continua como o original manda. Os nomes que a tela mostra saem de `UI/MindKeys`.
+- **A Unreal só lê de fábrica os controles que falam como o de Xbox.** DualSense e DualShock 4 são lidos por `Player/MindPads`, direto do Windows, por cabo ou Bluetooth, com vibração. Ele se cala quando há um de Xbox ligado: programas como o DS4Windows e o Steam apresentam o mesmo controle duas vezes. O Switch Pro não é lido.
+- **Os roteiros mandam as mensagens do controle byte a byte** (`"mensagem"`), e passam por tudo que um aparelho de verdade passaria. Foi assim que apareceram a câmera invertida e a marca que pulava na pausa; os que entram pelo jogo (`"toca"`, `"eixos"`) não pegavam.
+- **A Unreal inverte a vertical do direcional direito** antes de entregá-la ao jogo (`FSceneViewport::OnAnalogValueChanged`), e só ouve botões por uma janela com tamanho: com `-nullrhi` eles somem e os direcionais, não.
+- Com outra janela na frente, o jogo ignora o controle (`AMindPlayerController::InputKey`); a Unreal, por padrão, não.
+- `Config/Windows/WindowsInput.ini` entrega todos os controles ao mesmo jogador. Sem ele, o segundo a ser ligado é ignorado.
+
+## Som e música
+- A música da luta são oito arranjos do mesmo tema tocando juntos no MetaSound `MS_Luta`, e só o volume de cada um muda. Quem decide é `Audio/MindConductor`, pela nota e pelos golpes seguidos: sobe na batida e desce no compasso. `Audio/MindMusic` passa de uma música à outra.
+- `Scripts/importar_sons.py` traz as músicas e monta o `MS_Luta`. Um MetaSound não pode ser regravado por cima: para mudar as ligações dele, apagar o asset antes de importar.
+- As nove músicas somam cerca de 110 MB no Git LFS.
+- Para gravar o som sem tocar nos alto-falantes: `-DeterministicAudio -UseFixedTimeStep -FPS=30`. Sai sempre igual.
 
 ## Efeitos e magias
 - As regras do Mago estão em `Combat/MindMage` e `Combat/MindEclipse`; o que se vê, em `Fx/MindMageView` e `Fx/MindEclipseView`, que só ouvem os avisos delas.
@@ -114,6 +134,8 @@ A arte em alta é uma **camada por cima** dos dados do original, que continuam i
 - **Canais de luz:** 0 é a praça, 1 só o casario do fundo e 2 os personagens (`Core/MindLighting.h`). Luz num ator escondido não acende, e o gerente de câmera nasce escondido.
 - **Cabelo:** o modelo de luz dele ignora o `SpecularScale` das luzes. O brilho se ajusta no material (`MindHair`).
 - **Câmera ortográfica:** precisa de `SetUseCameraHeightAsViewTarget(false)`; sem isso o motor corta o que está acima do chão.
+- **Raio que procura o chão:** usar `...ByObjectType(ECC_WorldStatic)`. Pelo canal, ele também bate no corpo invisível dos inimigos guardados, e o herói dobra os joelhos.
+- **Arquivo `.cpp` novo:** às vezes a compilação não o percebe e termina sem erro. Tocar em `ProjetoMindUE.Build.cs` e compilar de novo.
 - **Editar código durante a compilação ou o empacotamento:** mistura versões do mesmo cabeçalho e o jogo trava em lugares sem relação. Esperar terminar; se aconteceu, tocar no cabeçalho e refazer.
 - **`DefaultScalability.ini`:** só aceita variáveis que o motor marca como de qualidade. As outras param o empacotamento e vão em `[SystemSettings]`.
 - **Imagem de abertura do Windows:** no jogo empacotado, só `Content/Splash/Splash.bmp`.
@@ -133,7 +155,9 @@ A arte em alta é uma **camada por cima** dos dados do original, que continuam i
 ## Ver o jogo sem jogar
 `-MindEnsaio=<roteiro.json>` joga um roteiro sozinho, fotografa, grava o som e o tempo de cada quadro em `quadros.csv` (`Tools/MindRehearsal.h` explica o formato). No editor, rodar com `-game -RenderOffscreen -DisablePython` e, para sair sempre igual, `-UseFixedTimeStep -FPS=60`. Funciona também no jogo empacotado, inclusive em `Shipping`: é assim que se mede.
 
-Antes de anotar um desempenho, conferir numa foto se a tela diz `imagem 100%`: o `F4` fica gravado em `GameUserSettings.ini`, e uma medida com a imagem em 70% parece ótima. No ensaio, as teclas só valem com `"teclado": true`.
+Antes de anotar um desempenho, conferir numa foto se a tela diz `imagem 100%` (`F3` mostra): uma medida com a imagem em 70% parece ótima. No ensaio, as teclas só valem com `"teclado": true`, e `"opcoes"` diz as opções dele (`{"VideoQuality": "3"}`), porque as do jogador não são lidas.
+
+**Um quadro lento que se repete em toda rodada tem nome:** gravar o perfil no pacote `Development` com `-trace=cpu,frame -tracefile=<arquivo.utrace> -statnamedevents` e tirar a lista com `UnrealInsights.exe -OpenTraceFile=<arquivo> -NoUI -AutoQuit -ExecOnAnalysisCompleteCmd=@=<arquivo de comandos>`, com `TimingInsights.ExportTimingEvents <saida.csv> -threads=GameThread` dentro dele.
 
 Outro programa que use a placa de vídeo dobra o tempo de alguns quadros. Medir duas vezes e olhar se os lentos aparecem também antes de começar a luta.
 

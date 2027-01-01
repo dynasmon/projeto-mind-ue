@@ -26,7 +26,7 @@ class FJsonValue;
  *   {"t": 2, "ataca": "esmagar"}                   todos os que têm esse ataque o começam agora
  *   {"t": 2, "abate": [x, y, lançamento], "forte": true}   mata todos com um golpe nesta direção, que ainda os lança a tantos cm/s para cima
  *   {"t": 0, "luta": 2, "sorteio": 7}              começa as hordas na dificuldade pedida, de 0 a 3
- *   {"t": 0, "robo": 0.6}                          daqui em diante joga o robô, com este reflexo; menor que zero, ele para
+ *   {"t": 0, "robo": 0.6}                          daqui em diante joga o robô, com este reflexo, e a entrada não manda no herói; menor que zero, ele para
  *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro
  *   {"t": 2, "toca": "W"}                          aperta e solta
  *   {"t": 2, "ponteiro": [0.5, 0.5]}               põe o ponteiro neste ponto da tela, de 0 a 1, para os menus
@@ -36,7 +36,8 @@ class FJsonValue;
  *   {"t": 2, "controle": "DualSense"}              liga um controle de PlayStation de mentira, por cabo; "DualShock 4" é o outro, e "" o tira da tomada
  *   {"t": 2, "mensagem": "01 80 80 80 80 00 00 00 28"}   o que este controle manda, byte a byte, como chegaria do Windows (ver MindPads); o resto é zero
  *   {"t": 2, "confere": {"tela": "pausa", "passo": [530, 550]}}   cobra o que deve valer agora, com um valor ou [mínimo, máximo]; os nomes estão em `Read`.
- *                                                  O que não bater vai para o registro como erro, e no fim ele diz quantas foram e quantas erradas
+ *                                                  O que não bater vai para o registro como erro, e no fim ele diz quantas foram e quantas erradas.
+ *                                                  Também é erro o motor apagar e refazer as letras da interface, que é um engasgo
  *   {"t": 2, "estilo": 4.5}                        segura a classificação neste valor, de 0 a 7, com a música e a rosácea; menor que zero, solta
  *   {"t": 0, "gravar": true}                       grava em som.wav o que sai nas caixas, até o fim
  *   {"t": 3, "foto": "nome"}   {"t": 3, "comando": "stat gpu"}   {"t": 4, "medir": "trecho"}   {"t": 9, "fim": true}
@@ -104,6 +105,8 @@ private:
 	int32 Checked = 0;
 	int32 Wrong = 0;
 	bool bKeyboard = false;
+	/** O roteiro mandou o herói cair, e ele ainda está de pé. */
+	bool bFalling = false;
 	bool bRecording = false;
 	/** O mouse, os direcionais e os gatilhos: quanto cada um manda por quadro. */
 	TMap<FKey, double> Axes;

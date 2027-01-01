@@ -4,10 +4,12 @@ Hack and slash em terceira pessoa numa praça gótica, à noite e sob chuva, com
 
 ![O Guerreiro gira a espada na praça, com um portal aberto ao fundo](docs/luta.jpg)
 
-**Hoje:** dá para jogar o combate completo com o Guerreiro (três espadas, pistolas, quatro habilidades e o especial) e com o Mago (três focos, 23 magias e o especial), contra seis inimigos em hordas de quatro dificuldades, com estilo e nota no fim. A arte é a definitiva. Faltam o menu principal, as opções, o arsenal, as lições do treino e a música.
+**Hoje:** o jogo está completo. Duas classes: o Guerreiro (três espadas, pistolas, quatro habilidades e o especial) e o Mago (três focos, 23 magias e o especial). Seis inimigos em hordas de quatro dificuldades, com estilo, nota e recordes. Menu, arsenal, opções, teclas trocáveis e treino com lições. A música da luta tem oito arranjos e cresce com o estilo. Falta a última fase, de desempenho e entrega.
+
+Joga-se com teclado e mouse ou com controle: os de Xbox e, por cabo ou Bluetooth, o DualSense e o DualShock 4.
 
 ## Baixar para testar
-A [página de versões](https://github.com/dynasmon/projeto-mind-ue/releases) tem o jogo pronto para Windows, em 1,2 GB. Extraia tudo e abra `ProjetoMindUE.exe`. As teclas e o que ainda falta estão no `LEIA-ME.txt`.
+A [página de versões](https://github.com/dynasmon/projeto-mind-ue/releases) tem o jogo pronto para Windows, em 1,2 GB. Extraia tudo e abra `ProjetoMindUE.exe`. As teclas e o que ainda falta estão no `LEIA-ME.txt`. Ela pode estar uma fase atrás deste código.
 
 Precisa de Windows 10 ou 11 de 64 bits e de placa de vídeo com DirectX 12 (Shader Model 6). Só foi testado em um computador, com uma GeForce RTX 5060 de 8 GB.
 
@@ -18,7 +20,7 @@ Precisa de Windows 10 ou 11 de 64 bits e de placa de vídeo com DirectX 12 (Shad
 ## Para abrir o projeto
 - Unreal Engine 5.8.4, pelo Epic Games Launcher, com "Engine Source" e "Templates and Feature Packs"
 - Visual Studio 2026 com desenvolvimento de jogos em C++
-- Git com LFS: rode `git lfs install` antes de clonar, senão os arquivos de `Content` vêm vazios. São 0,8 GB
+- Git com LFS: rode `git lfs install` antes de clonar, senão os arquivos de `Content` vêm vazios. São 0,9 GB
 - Só para refazer os modelos: Blender 4.5 LTS e o acervo da Poly Haven (ver "Mudar a arte")
 
 ## Abrir
@@ -42,6 +44,11 @@ powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 testar
 powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 fotografar
 ```
 Os testes comparam cada valor importado com os JSON de `Dados\` e jogam as regras em quatro taxas de quadros. As fotos vão para `Saved\Fotos`.
+
+Os roteiros de `Dados\ensaios\` apertam teclas, mouse e controle como uma pessoa faria e conferem o que aparece na tela:
+```powershell
+powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 conferir
+```
 
 Três robôs jogam na praça de verdade: o de equilíbrio, o aleatório e o que procura esconderijos.
 ```powershell

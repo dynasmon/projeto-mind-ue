@@ -26,6 +26,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Fonts/FontCache.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
@@ -104,6 +105,9 @@ namespace
 		return Names[static_cast<int32>(Kind)];
 	}
 
+	/** Onde a interface guarda as letras já desenhadas. Apagá-las e refazê-las no meio da luta custa um quadro inteiro. */
+	FSlateFontCache& Letters() { return *FSlateApplication::Get().GetRenderer()->GetFontCache(); }
+
 	const TCHAR* GetSceneName(EMindScene Scene)
 	{
 		const TCHAR* const Names[] = { TEXT("primeira"), TEXT("treino"), TEXT("luta"), TEXT("resultado") };
@@ -159,6 +163,15 @@ void UMindRehearsal::OnWorldBeginPlay(UWorld& World)
 	{
 		MindData::Catalog(Id);
 	}
+	Letters().OnReleaseResources().AddWeakLambda(this, [this](const FSlateFontCache&)
+	{
+		// atrás da tela de carregamento ninguém vê; no editor, é lá que o motor acerta o idioma
+		if (GetWorld()->GetSubsystem<UMindLoading>()->IsOver())
+		{
+			++Wrong;
+			UE_LOGF(LogMind, Error, "Ensaio: o motor apagou as letras prontas da interface, aos %.2f s", Clock);
+		}
+	});
 }
 
 void UMindRehearsal::SetOptions() const
@@ -195,7 +208,7 @@ void UMindRehearsal::Do(const FString& What)
 		{ TEXT("curar"), [&] { Hero.Heal(1000.0); } },
 		{ TEXT("relampago"), [&] { GetWorld()->GetSubsystem<UMindWeather>()->Strike(); } },
 		{ TEXT("imortal"), [&] { Hero.Invulnerable = UE_BIG_NUMBER; } },
-		{ TEXT("cair"), [&] { Hero.Invulnerable = 0.0; Hero.TakeHit(9999.0, EMindHitKind::Heavy, Hero.GetFeet() + Hero.View.Vector() * 100.0, 300.0); } },
+		{ TEXT("cair"), [&] { bFalling = true; } },
 		{ TEXT("matar"), [&]
 			{
 				for (AMindEnemy* Enemy : TArray<TObjectPtr<AMindEnemy>>(UMindHorde::Get(*GetWorld()).Living))
@@ -501,6 +514,7 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 		{
 			Bot.Emplace().Reflex = Reflex;
 		}
+		GetWorld()->GetFirstPlayerController()->SetActorTickEnabled(bKeyboard && !Bot);
 		LookTo = Hero.View;
 		LookTime = 0.0;
 	}
@@ -597,6 +611,7 @@ void UMindRehearsal::Finish()
 	}
 	FFileHelper::SaveStringToFile(Table, *(Folder / TEXT("quadros.csv")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	Steps.Reset();
+	Letters().OnReleaseResources().RemoveAll(this);
 	if (Checked > 0)
 	{
 		UE_LOGF(LogMind, Display, "Ensaio: %d conferências, %d erradas", Checked, Wrong);
@@ -667,7 +682,18 @@ void UMindRehearsal::Tick(float DeltaTime)
 	{
 		UMindScore::Get(*GetWorld()).Style = *Style;
 	}
-	if (bKeyboard)
+	bFalling &= Hero->IsAlive();
+	if (bFalling)
+	{
+		// de novo a cada quadro: o que protege o herói vale até o fim do quadro, e a esquiva, até ela acabar
+		Hero->Invulnerable = 0.0;
+		Hero->TakeHit(9999.0, EMindHitKind::Heavy, Hero->GetFeet() + Hero->View.Vector() * 100.0, 300.0);
+	}
+	if (Bot)
+	{
+		Bot->Advance(*Hero, DeltaTime);
+	}
+	else if (bKeyboard)
 	{
 		UGameViewportClient& View = *GetWorld()->GetGameViewport();
 		for (const auto& [Axis, Amount] : Axes)
@@ -676,10 +702,6 @@ void UMindRehearsal::Tick(float DeltaTime)
 			const double Sent = Axis == EKeys::Gamepad_RightY ? -Amount : Amount;
 			View.InputAxis(FInputKeyEventArgs(View.Viewport, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, Sent, DeltaTime, 1, FPlatformTime::Cycles64()));
 		}
-	}
-	else if (Bot)
-	{
-		Bot->Advance(*Hero, DeltaTime);
 	}
 	else
 	{
