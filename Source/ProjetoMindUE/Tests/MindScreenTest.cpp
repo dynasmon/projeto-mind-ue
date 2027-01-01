@@ -2,12 +2,19 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Components/SkeletalMeshComponent.h"
 #include "Core/MindMatch.h"
+#include "Core/MindOptions.h"
 #include "Core/MindScore.h"
+#include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Data/MindRules.h"
+#include "Data/MindWeaponData.h"
+#include "Engine/Texture2D.h"
 #include "Horde/MindHorde.h"
+#include "Misc/ScopeExit.h"
 #include "Player/MindHero.h"
+#include "UI/MindArsenal.h"
 #include "UI/MindDeck.h"
 #include "UI/MindInk.h"
 #include "UI/MindMenu.h"
@@ -151,6 +158,87 @@ bool FMindMenuTest::RunTest(const FString&)
 		Mouse.Menu.Click(FVector2D(110.0, 20.0));
 		TestTrue(TEXT("clicar num portão começa a luta"), Mouse.Last(Fight, 1));
 	}
+	return true;
+}
+
+/** test_estados: as roupas trocam. Cada escolha do arsenal muda o herói na hora, fica guardada e vale na próxima vez. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMindArsenalTest, "ProjetoMind.Tela.Arsenal", MindGameTestFlags)
+bool FMindArsenalTest::RunTest(const FString&)
+{
+	MindOptions::Forget();
+	ON_SCOPE_EXIT { MindOptions::Forget(); };
+	const auto Seen = [](const AMindHero& Hero)
+	{
+		TArray<FString> Names;
+		for (const USkeletalMeshComponent* Part : Hero.Wardrobe)
+		{
+			if (Part->IsVisible())
+			{
+				Names.Add(Part->GetName());
+			}
+		}
+		Names.Sort();
+		return FString::Join(Names, TEXT(" "));
+	};
+	FString Chosen;
+	{
+		FMindArena Arena(*this, 60.0);
+		AMindHero& Hero = *Arena.Hero;
+		const FString First = Seen(Hero);
+		int32 Rows = 0;
+		for (const FMindMenuItem& Item : MindArsenal::Make(Hero, 1))
+		{
+			if (!Item.Row)
+			{
+				continue;
+			}
+			++Rows;
+			const FString Start = Seen(Hero);
+			TSet<FString> Outfits;
+			for (int32 Left = Item.Row->Names.Num(); Left > 0; --Left)
+			{
+				const FString Before = MindOptions::Write();
+				Outfits.Add(Seen(Hero));
+				Arena.Check(Hero.Parts.Num() > 6, Item.Label + TEXT(": o corpo continua inteiro"), Seen(Hero));
+				Item.Row->Nudge(1);
+				TestNotEqual(Item.Label + TEXT(": a escolha fica guardada"), MindOptions::Write(), Before);
+			}
+			TestEqual(Item.Label + TEXT(": cada opção mostra outra coisa"), Outfits.Num(), Item.Row->Names.Num());
+			TestEqual(Item.Label + TEXT(": e dá a volta"), Seen(Hero), Start);
+			Item.Row->Nudge(-1);
+		}
+		TestEqual(TEXT("cabelo, peito, pernas, pés e mãos"), Rows, 5);
+		Chosen = Seen(Hero);
+		TestNotEqual(TEXT("a última de cada"), Chosen, First);
+
+		const UMindCatalog& Pictures = MindData::Catalog(TEXT("Ui"));
+		for (const EMindHeroClass Class : { EMindHeroClass::Warrior, EMindHeroClass::Mage })
+		{
+			Hero.SetHeroClass(Class);
+			const TArray<FMindMenuItem> Items = MindArsenal::Make(Hero, 0);
+			TestEqual(TEXT("duas classes, três armas, as pistolas do Guerreiro e voltar"), Items.Num(), Class == EMindHeroClass::Warrior ? 7 : 6);
+			for (const FMindMenuItem& Item : Items)
+			{
+				const TOptional<FMindArsenalNote> Note = MindArsenal::Describe(Hero, Item);
+				TestEqual(Item.Label + TEXT(": tem ficha"), Note.IsSet(), Item.Choice != EMindChoice::Back);
+				if (!Note)
+				{
+					continue;
+				}
+				TestFalse(Item.Label + TEXT(": com texto"), Note->Title.IsEmpty() || Note->Text.IsEmpty());
+				TestTrue(Item.Label + TEXT(": quatro barras de 0 a 1"), Note->Bars.Num() == 4 && !Note->Bars.ContainsByPredicate([](double Bar) { return Bar < 0.0 || Bar > 1.0; }));
+				for (int32 I = 0; Note->Spells && I < 4; ++I)
+				{
+					TestFalse(Item.Label + TEXT(": nome da habilidade"), MindArsenal::GetSkillName(*Note->Spells, I).IsEmpty());
+					TestNotNull(*(Item.Label + TEXT(": ícone ") + MindArsenal::GetSkillIcon(*Note->Spells, I).ToString()), Pictures.Find<UTexture2D>(MindArsenal::GetSkillIcon(*Note->Spells, I)));
+				}
+				TestEqual(Item.Label + TEXT(": só a arma na mão vem marcada"), Item.bFirst, Item.Choice == EMindChoice::Equip && Hero.GetArsenal()[Item.Value] == Hero.GetWeapon().Id);
+			}
+		}
+	}
+	// outra sessão, com as mesmas opções
+	FMindArena Again(*this, 60.0);
+	TestEqual(TEXT("o herói nasce com a roupa escolhida"), Seen(*Again.Hero), Chosen);
 	return true;
 }
 

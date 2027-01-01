@@ -6,13 +6,15 @@
 
 class AMindHero;
 class FJsonObject;
+class FJsonValue;
 
 /**
  * Joga sozinho um roteiro em JSON, fotografa nos instantes pedidos e grava o tempo de cada quadro. É como se conferem o visual
  * e o desempenho sem ninguém no teclado. Só existe com `-MindEnsaio=<arquivo>` na linha de comando.
  *
- * `cena` é uma lista em ordem de tempo; `t` em segundos do jogo e lugares em cm:
+ * `cena` é uma lista em ordem de tempo; `t` em segundos do jogo, ou `depois` em segundos contados do passo anterior; lugares em cm:
  *   {"t": 0, "lugar": [x, y, z], "guinada": -90}   põe o herói num ponto
+ *   {"t": 0, "boneco": 2, "lado": 90}              o mesmo, a 1,7 m deste boneco do treino e virado para ele
  *   {"t": 0, "olhar": [guinada, altura]}           vira a câmera; com "em": segundos, vira aos poucos
  *   {"t": 0, "vista": [x, y, z, guinada, altura, campo]}   câmera livre; [] volta para a do herói
  *   {"t": 1, "andar": [frente, direita], "correr": true}
@@ -25,8 +27,12 @@ class FJsonObject;
  *   {"t": 0, "luta": 2, "sorteio": 7}              começa as hordas na dificuldade pedida, de 0 a 3
  *   {"t": 0, "robo": 0.6}                          daqui em diante joga o robô, com este reflexo; menor que zero, ele para
  *   {"t": 2, "aperta": "W"}  {"t": 3, "solta": "W"}  {"t": 3, "mouse": [x, y]}   entrada de verdade; o mouse anda isto a cada quadro
+ *   {"t": 2, "toca": "W"}                          aperta e solta
  *   {"t": 2, "ponteiro": [0.5, 0.5]}               põe o ponteiro neste ponto da tela, de 0 a 1, para os menus
+ *   {"t": 2, "aponta": "Opções", "parte": 0.5}     põe o ponteiro nesta opção ou aba do menu aberto, a esta parte da largura; num controle deslizante, do trilho
  *   {"t": 2, "eixos": {"Gamepad_LeftY": 1}}        direcionais e gatilhos do controle; ficam assim até mudar
+ *   {"t": 2, "confere": {"tela": "pausa", "passo": [530, 550]}}   cobra o que deve valer agora, com um valor ou [mínimo, máximo]; os nomes estão em `Read`.
+ *                                                  O que não bater vai para o registro como erro, e no fim ele diz quantas foram e quantas erradas
  *   {"t": 2, "estilo": 4.5}                        segura a classificação neste valor, de 0 a 7, com a música e a rosácea; menor que zero, solta
  *   {"t": 0, "gravar": true}                       grava em som.wav o que sai nas caixas, até o fim
  *   {"t": 3, "foto": "nome"}   {"t": 3, "comando": "stat gpu"}   {"t": 4, "medir": "trecho"}   {"t": 9, "fim": true}
@@ -54,6 +60,10 @@ private:
 	void SetOptions() const;
 	void Play(const FJsonObject& Step);
 	void Do(const FString& What);
+	/** Um valor do jogo neste instante: `tela`, `marcado`, `parado`, `passo`, `tecla.dash`, `opcao.AudioMusic`... Nada se o nome não existir. */
+	TSharedPtr<FJsonValue> Read(const FString& What) const;
+	void Check(const FJsonObject& Wanted);
+	void PointAt(const FString& Label, double Share);
 	void Record();
 	void Finish();
 	/** A tela de carregamento ainda cobre tudo: o tempo do roteiro não começou. */
@@ -87,6 +97,8 @@ private:
 	FString Folder;
 	FString Part;
 	int32 Next = 0;
+	int32 Checked = 0;
+	int32 Wrong = 0;
 	bool bKeyboard = false;
 	bool bRecording = false;
 	/** O mouse, os direcionais e os gatilhos: quanto cada um manda por quadro. */

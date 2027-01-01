@@ -1,0 +1,88 @@
+{
+"teclado": true,
+"cena": [
+{"t": 0.3, "confere": {"cena": "treino"}},
+
+{"depois": 0.3, "boneco": 0, "lado": 0},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 0, "lado": 90},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 0, "lado": 180},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 0, "lado": 270},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 1, "lado": 0},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 1, "lado": 90},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 1, "lado": 180},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 1, "lado": 270},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 2, "lado": 0},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 2, "lado": 90},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 2, "lado": 180},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 2, "lado": 270},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 3, "lado": 0},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 3, "lado": 90},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 3, "lado": 180},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.3, "boneco": 3, "lado": 270},
+{"depois": 0.3, "toca": "Tab"},
+{"depois": 0.8, "confere": {"tela": "arsenal", "vitrine": true, "vista": [125, 10000]}, "toca": "Tab"},
+{"depois": 0.1, "confere": {"tela": "nenhuma", "vitrine": false}},
+
+{"depois": 0.2, "fim": true}
+]
+}

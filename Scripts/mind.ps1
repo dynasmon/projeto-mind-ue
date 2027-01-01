@@ -6,6 +6,7 @@
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 equilibrar [-Robo "sword_1m,sword_2m:0,1:2:0.6"]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 acaso [-Robo "7:120"]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 cercar [-Robo "goblin_ladino:0/6"]
+#   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 conferir [-Roteiro telas]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 fotografar [-Vista menu]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 empacotar [-Config Shipping]
 #   powershell -ExecutionPolicy Bypass -File Scripts\mind.ps1 abrir
@@ -14,13 +15,15 @@
 # equilibrar põe um robô para lutar as hordas em tempo acelerado e escreve uma linha por partida; -Robo é armas:dificuldades (0 a 3):partidas:reflexo.
 # acaso solta um robô que aperta qualquer coisa e confere a cada quadro se o jogo continua são; -Robo é semente:segundos.
 # cercar põe o herói parado em cada lugar apertado da praça e cobra que um inimigo o acerte; -Robo é classe:parte/partes, para dividir os lugares.
+# conferir joga os roteiros de Dados\ensaios com teclado, controle e mouse de verdade, e cobra o que tem de estar na tela a cada passo.
 # fotografar grava em Saved\Fotos a praça vista de cada ponto de Dados\vistas.json.
 # empacotar deixa em Builds\<Config>\Windows o jogo pronto, que abre sem o editor. Development aceita as ferramentas de medir; Shipping é a versão final.
 param(
-	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'equilibrar', 'acaso', 'cercar', 'fotografar', 'empacotar', 'abrir')][string]$Acao,
+	[Parameter(Mandatory)][ValidateSet('compilar', 'importar', 'montar', 'testar', 'equilibrar', 'acaso', 'cercar', 'conferir', 'fotografar', 'empacotar', 'abrir')][string]$Acao,
 	[string]$Filtro = 'ProjetoMind',
 	[string]$Referencia,
 	[string]$Robo,
+	[string]$Roteiro,
 	[string]$Vista,
 	[ValidateSet('Development', 'Shipping')][string]$Config = 'Development'
 )
@@ -123,6 +126,20 @@ switch ($Acao) {
 			$linhas
 			if (-not ($linhas -match $certo)) { exit 1 }
 		}
+	}
+	'conferir' {
+		$roteiros = @(Get-ChildItem "$raiz\Dados\ensaios\*.json" | Where-Object { -not $Roteiro -or $_.BaseName -eq $Roteiro })
+		if (-not $roteiros) { throw "Não há o roteiro '$Roteiro' em Dados\ensaios." }
+		Update-Modulo
+		$errados = @()
+		foreach ($r in $roteiros) {
+			# o mouse aponta para o que está desenhado; o teclado e o controle não precisam da placa de vídeo
+			$video = @(if (-not (Select-String -Quiet -SimpleMatch '"aponta"' $r.FullName)) { '-nullrhi' })
+			$linhas = @(Invoke-Editor (@('/Game/Mind/Maps/L_Praca', '-game', '-DisablePython', '-RenderOffscreen', '-ResX=1280', '-ResY=720', '-UseFixedTimeStep', '-FPS=60', '-ExecCmds=t.MaxFPS 0', "-MindEnsaio=$($r.FullName)") + $video))
+			$linhas -match 'Ensaio:' | ForEach-Object { "$($r.BaseName): $($_ -replace '^.*Ensaio: ', '')" }
+			if (-not ($linhas -match ' 0 erradas')) { $errados += $r.BaseName }
+		}
+		if ($errados) { "Falharam: $($errados -join ', ')"; exit 1 }
 	}
 	'fotografar' {
 		$vistas = (Get-Content -Raw -Encoding UTF8 "$raiz\Dados\vistas.json" | ConvertFrom-Json).PSObject.Properties.Name

@@ -5,23 +5,27 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/MindCombat.h"
+#include "Combat/MindDummy.h"
 #include "Combat/MindGuns.h"
 #include "Combat/MindTarget.h"
 #include "Core/MindLoading.h"
 #include "Core/MindMatch.h"
 #include "Core/MindMath.h"
 #include "Core/MindOptions.h"
+#include "Core/MindRecords.h"
 #include "Core/MindScore.h"
 #include "Core/MindVideo.h"
 #include "Data/MindCatalog.h"
 #include "Data/MindData.h"
 #include "Data/MindEnemyData.h"
+#include "Data/MindWeaponData.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "DynamicRHI.h"
 #include "Enemies/MindEnemy.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
@@ -32,11 +36,15 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Player/MindBindings.h"
 #include "Player/MindCameraManager.h"
 #include "Player/MindHero.h"
 #include "Player/MindHeroMovement.h"
+#include "Player/MindPlayerController.h"
 #include "ProjetoMindUE.h"
 #include "UI/MindHud.h"
+#include "UI/MindKeys.h"
+#include "UI/MindPainter.h"
 #include "RenderTimer.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -61,6 +69,43 @@ namespace
 			Result.Add(Value->AsNumber());
 		}
 		return Result;
+	}
+
+	TSharedPtr<FJsonValue> Say(const FString& Value) { return MakeShared<FJsonValueString>(Value); }
+	TSharedPtr<FJsonValue> Say(const TCHAR* Value) { return Say(FString(Value)); }
+	TSharedPtr<FJsonValue> Say(double Value) { return MakeShared<FJsonValueNumber>(Value); }
+	TSharedPtr<FJsonValue> Say(bool bValue) { return MakeShared<FJsonValueBoolean>(bValue); }
+
+	FString Spell(const FJsonValue& Value)
+	{
+		switch (Value.Type)
+		{
+		case EJson::Number: return FString::SanitizeFloat(Value.AsNumber());
+		case EJson::Boolean: return Value.AsBool() ? TEXT("sim") : TEXT("não");
+		case EJson::Array: return FString::Printf(TEXT("de %s a %s"), *Spell(*Value.AsArray()[0]), *Spell(*Value.AsArray()[1]));
+		default: return FString::Printf(TEXT("'%s'"), *Value.AsString());
+		}
+	}
+
+	bool IsSame(const FJsonValue& Got, const FJsonValue& Want)
+	{
+		if (Want.Type == EJson::Array)
+		{
+			return Got.Type == EJson::Number && Got.AsNumber() >= Want.AsArray()[0]->AsNumber() && Got.AsNumber() <= Want.AsArray()[1]->AsNumber();
+		}
+		return Got.Type == Want.Type && (Got.Type == EJson::Number ? FMath::IsNearlyEqual(Got.AsNumber(), Want.AsNumber(), 0.001) : Spell(Got).Equals(Spell(Want), ESearchCase::CaseSensitive));
+	}
+
+	const TCHAR* GetScreenName(EMindMenu Kind)
+	{
+		const TCHAR* const Names[] = { TEXT("nenhuma"), TEXT("primeira"), TEXT("pausa"), TEXT("portoes"), TEXT("resultado"), TEXT("opcoes"), TEXT("creditos"), TEXT("arsenal") };
+		return Names[static_cast<int32>(Kind)];
+	}
+
+	const TCHAR* GetSceneName(EMindScene Scene)
+	{
+		const TCHAR* const Names[] = { TEXT("primeira"), TEXT("treino"), TEXT("luta"), TEXT("resultado") };
+		return Names[static_cast<int32>(Scene)];
 	}
 }
 
@@ -102,7 +147,11 @@ void UMindRehearsal::OnWorldBeginPlay(UWorld& World)
 	Folder = FPaths::ConvertRelativePathToFull(Json->HasField(TEXT("saida")) ? Json->GetStringField(TEXT("saida")) : FPaths::ProjectSavedDir() / TEXT("Ensaios"));
 	for (const TSharedPtr<FJsonValue>& Step : Json->GetArrayField(TEXT("cena")))
 	{
-		Steps.Add(Step->AsObject());
+		const TSharedPtr<FJsonObject>& Added = Steps.Add_GetRef(Step->AsObject());
+		if (Added->HasField(TEXT("depois")))
+		{
+			Added->SetNumberField(TEXT("t"), Added->GetNumberField(TEXT("depois")) + (Steps.Num() > 1 ? Steps[Steps.Num() - 2]->GetNumberField(TEXT("t")) : 0.0));
+		}
 	}
 	for (const TCHAR* Id : { TEXT("Hero"), TEXT("Goblin"), TEXT("Ork"), TEXT("Portal"), TEXT("Weapons"), TEXT("Dummies"), TEXT("Fx") })
 	{
@@ -167,9 +216,132 @@ void UMindRehearsal::Do(const FString& What)
 	}
 }
 
+TSharedPtr<FJsonValue> UMindRehearsal::Read(const FString& What) const
+{
+	const UWorld& World = *GetWorld();
+	const AMindHero& Hero = *GetHero();
+	const AMindPlayerController& Player = *CastChecked<AMindPlayerController>(World.GetFirstPlayerController());
+	const FMindMenu& Menu = CastChecked<AMindHud>(Player.GetHUD())->GetMenu();
+	FString Group, Name;
+	if (What.Split(TEXT("."), &Group, &Name))
+	{
+		const TMap<FString, TFunction<TSharedPtr<FJsonValue>()>> Groups = {
+			{ TEXT("tecla"), [&] { return Say(MindKeys::GetLabel(MindBindings::GetKey(*Name))); } },
+			{ TEXT("dica"), [&] { return Say(MindKeys::GetLabel(FName(*Name), Player.IsPad())); } },
+			{ TEXT("recorde"), [&] { const TOptional<FMindRecord> Record = MindRecords::Get(FCString::Atoi(*Name)); return Say(Record ? MindRecords::Print(*Record) : FString()); } },
+			{ TEXT("recarga"), [&]
+				{
+					for (int32 I = 0; I < UMindCombat::SkillCount; ++I)
+					{
+						if (UMindCombat::GetSkillId(static_cast<EMindSkill>(I)) == *Name)
+						{
+							return Say(Hero.Combat().GetCooldown(static_cast<EMindSkill>(I)));
+						}
+					}
+					return TSharedPtr<FJsonValue>();
+				} },
+			{ TEXT("opcao"), [&]
+				{
+					TArray<FString> Lines;
+					MindOptions::Write().ParseIntoArrayLines(Lines);
+					const FString* Line = Lines.FindByPredicate([&](const FString& Each) { return Each.StartsWith(Name + TEXT("=")); });
+					return Line ? Say(Line->RightChop(Name.Len() + 1)) : TSharedPtr<FJsonValue>();
+				} } };
+		const TFunction<TSharedPtr<FJsonValue>()>* Found = Groups.Find(Group);
+		return Found ? (*Found)() : nullptr;
+	}
+	const FMindMenuItem* Marked = Menu.IsOpen() ? &Menu.GetMarked() : nullptr;
+	const FVector Speed = Hero.GetVelocity();
+	const TMap<FString, TFunction<TSharedPtr<FJsonValue>()>> All = {
+		{ TEXT("tela"), [&] { return Say(GetScreenName(Menu.GetKind())); } },
+		{ TEXT("cena"), [&] { return Say(GetSceneName(UMindMatch::Get(World).GetScene())); } },
+		{ TEXT("marcado"), [&] { return !Marked ? Say(TEXT("")) : Marked->Choice == EMindChoice::Fight ? Say(FString::Printf(TEXT("portão %d"), Marked->Value)) : Say(Marked->Label); } },
+		{ TEXT("valor"), [&] { return Marked && Marked->Row && Marked->Row->Read ? Say(Marked->Row->Read()) : nullptr; } },
+		{ TEXT("aba"), [&] { return Menu.GetTabs().IsValidIndex(Menu.GetTab()) ? Say(Menu.GetTabs()[Menu.GetTab()]) : Say(TEXT("")); } },
+		{ TEXT("ouvindo"), [&] { return Say(Menu.IsListening()); } },
+		{ TEXT("parado"), [&] { return Say(World.IsPaused()); } },
+		{ TEXT("cursor"), [&] { return Say(Player.ShouldShowMouseCursor()); } },
+		{ TEXT("controle"), [&] { return Say(Player.IsPad()); } },
+		{ TEXT("abafada"), [&] { return Say(UMindMusic::Get(World).IsMuffled()); } },
+		{ TEXT("obedece"), [&] { return Say(Hero.bControlEnabled); } },
+		{ TEXT("vitrine"), [&] { return Say(Hero.IsShowcase()); } },
+		{ TEXT("giro"), [&] { return Say(Hero.ShowcaseTurn); } },
+		{ TEXT("vista"), [&]
+			{
+				const FVector Look = MindMath::Flat(Player.PlayerCameraManager->GetCameraLocation() - Hero.GetFeet());
+				double Least = 10000.0;
+				for (const UMindTarget* Target : UMindTargets::Alive(World))
+				{
+					Least = FMath::Min(Least, FMath::PointDistToSegment(MindMath::Flat(Target->GetFeet() - Hero.GetFeet()), FVector::ZeroVector, Look));
+				}
+				return Say(Least);
+			} },
+		{ TEXT("atacando"), [&] { return Say(Hero.Combat().IsBusy()); } },
+		{ TEXT("atirando"), [&] { return Say(Hero.Combat().IsAiming()); } },
+		{ TEXT("estado"), [&] { return Say(StaticEnum<EMindPlayerState>()->GetNameStringByValue(static_cast<int64>(Hero.Movement().GetState()))); } },
+		{ TEXT("passo"), [&] { return Say(Speed.Size2D()); } },
+		{ TEXT("subida"), [&] { return Say(Speed.Z); } },
+		{ TEXT("guinada"), [&] { return Say(FRotator::NormalizeAxis(Hero.View.Yaw)); } },
+		{ TEXT("altura"), [&] { return Say(FRotator::NormalizeAxis(Hero.View.Pitch)); } },
+		{ TEXT("arma"), [&] { return Say(Hero.GetWeapon().Id.ToString()); } },
+		{ TEXT("vida"), [&] { return Say(Hero.GetHp()); } } };
+	const TFunction<TSharedPtr<FJsonValue>()>* Found = All.Find(What);
+	return Found ? (*Found)() : nullptr;
+}
+
+void UMindRehearsal::Check(const FJsonObject& Wanted)
+{
+	for (const auto& [Key, Want] : Wanted.Values)
+	{
+		const FString What(Key);
+		const TSharedPtr<FJsonValue> Got = Read(What);
+		++Checked;
+		if (!Got || !IsSame(*Got, *Want))
+		{
+			++Wrong;
+			UE_LOGF(LogMind, Error, "Ensaio: em %.2f s, %ls devia ser %ls e é %ls", Clock, *What, *Spell(*Want), Got ? *Spell(*Got) : TEXT("desconhecido"));
+		}
+	}
+}
+
+void UMindRehearsal::PointAt(const FString& Label, double Share)
+{
+	AMindPlayerController& Player = *CastChecked<AMindPlayerController>(GetWorld()->GetFirstPlayerController());
+	FMindMenu& Menu = CastChecked<AMindHud>(Player.GetHUD())->GetMenu();
+	FBox2D Area(ForceInit);
+	if (const int32 Tab = Menu.GetTabs().Find(Label); Tab != INDEX_NONE)
+	{
+		Area = Menu.GetTabAreas()[Tab];
+	}
+	else if (const FMindMenuItem* Item = Menu.GetItems().FindByPredicate([&](const FMindMenuItem& Each) { return Each.Label == Label || (Each.Choice == EMindChoice::Fight && FString::Printf(TEXT("portão %d"), Each.Value) == Label); }))
+	{
+		Area = Item->Area;
+		if (Item->Row && Item->Row->Kind == EMindSettingKind::Slider)
+		{
+			Area.Max.X -= FMindRow::TrackEnd;
+			Area.Min.X = Area.Max.X - FMindRow::Track;
+		}
+	}
+	int32 Wide, Tall;
+	Player.GetViewportSize(Wide, Tall);
+	if (!Area.bIsValid || Tall <= 0)
+	{
+		++Wrong;
+		UE_LOGF(LogMind, Error, "Ensaio: em %.2f s, '%ls' não está na tela", Clock, *Label);
+		return;
+	}
+	const FVector2D At = FVector2D(FMath::Lerp(Area.Min.X, Area.Max.X, Share), Area.GetCenter().Y) * FMindPainter::GetUnit(FVector2D(Wide, Tall));
+	Player.SetMouseLocation(FMath::RoundToInt32(At.X), FMath::RoundToInt32(At.Y));
+}
+
 void UMindRehearsal::Play(const FJsonObject& Step)
 {
 	AMindHero& Hero = *GetHero();
+	// primeiro cobra o que já devia valer, e só depois mexe
+	if (Step.HasField(TEXT("confere")))
+	{
+		Check(*Step.GetObjectField(TEXT("confere")));
+	}
 	if (Step.HasField(TEXT("lugar")))
 	{
 		const TArray<double> At = Numbers(Step, TEXT("lugar"));
@@ -179,6 +351,21 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 		LookTime = 0.0;
 		Hero.View = LookTo;
 		CastChecked<AMindCameraManager>(GetWorld()->GetFirstPlayerController()->PlayerCameraManager)->Snap();
+	}
+	if (Step.HasField(TEXT("boneco")))
+	{
+		// a um passo de um boneco de treino, de frente para ele
+		const double Yaw = Step.GetNumberField(TEXT("lado"));
+		int32 Left = Step.GetIntegerField(TEXT("boneco"));
+		for (const AMindDummy* Dummy : TActorRange<AMindDummy>(GetWorld()))
+		{
+			if (Left-- == 0)
+			{
+				Hero.PlaceAt(Dummy->GetTarget().GetFeet() - FRotator(0.0, Yaw, 0.0).Vector() * 170.0, Yaw);
+				Hero.View = LookTo = FRotator(-7.0, Yaw, 0.0);
+				LookTime = 0.0;
+			}
+		}
 	}
 	if (Step.HasField(TEXT("vista")))
 	{
@@ -227,6 +414,16 @@ void UMindRehearsal::Play(const FJsonObject& Step)
 	if (Step.HasField(TEXT("solta")))
 	{
 		MindRobot::Press(*GetWorld(), FKey(*Step.GetStringField(TEXT("solta"))), IE_Released);
+	}
+	if (Step.HasField(TEXT("toca")))
+	{
+		const FKey Key(*Step.GetStringField(TEXT("toca")));
+		MindRobot::Press(*GetWorld(), Key, IE_Pressed);
+		MindRobot::Press(*GetWorld(), Key, IE_Released);
+	}
+	if (Step.HasField(TEXT("aponta")))
+	{
+		PointAt(Step.GetStringField(TEXT("aponta")), Step.HasField(TEXT("parte")) ? Step.GetNumberField(TEXT("parte")) : 0.5);
 	}
 	if (Step.HasField(TEXT("mouse")))
 	{
@@ -369,6 +566,10 @@ void UMindRehearsal::Finish()
 	}
 	FFileHelper::SaveStringToFile(Table, *(Folder / TEXT("quadros.csv")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	Steps.Reset();
+	if (Checked > 0)
+	{
+		UE_LOGF(LogMind, Display, "Ensaio: %d conferências, %d erradas", Checked, Wrong);
+	}
 	FPlatformMisc::RequestExit(false);
 }
 
